@@ -266,8 +266,28 @@ declare namespace tuiImageEditor {
     resizeEditor(dimension: IEditorSize): Promise<void>;
   }
 
+  interface IFeatureFlagsConfig {
+    menus: Record<string, boolean>;
+    helpMenus: Record<string, boolean>;
+    panels: {
+      layer: boolean;
+      [key: string]: boolean;
+    };
+  }
+
   class ImageEditor {
     public static localeZhCN: Record<string, string>;
+    public static FEATURE_FLAGS: IFeatureFlagsConfig;
+    public static isMenuEnabled(menuName: string, flags?: IFeatureFlagsConfig): boolean;
+    public static isMenuDisabled(menuName: string, flags?: IFeatureFlagsConfig): boolean;
+    public static isHelpMenuEnabled(menuName: string, flags?: IFeatureFlagsConfig): boolean;
+    public static isHelpMenuDisabled(menuName: string, flags?: IFeatureFlagsConfig): boolean;
+    public static isPanelEnabled(panelName: string, flags?: IFeatureFlagsConfig): boolean;
+    public static isPanelDisabled(panelName: string, flags?: IFeatureFlagsConfig): boolean;
+    public static getEnabledMenus(
+      candidateMenus?: string[],
+      flags?: IFeatureFlagsConfig
+    ): string[];
     constructor(wrapper: string | Element, options: IOptions);
     public ui: UI;
 

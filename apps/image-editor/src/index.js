@@ -31,8 +31,38 @@ import '@/command/changeLayerOpacity';
 import '@/command/cropImageObject';
 
 import zhCN from '@/ui/locale/zh_CN';
+import {
+  FEATURE_FLAGS,
+  isMenuEnabled,
+  isMenuDisabled,
+  isHelpMenuEnabled,
+  isHelpMenuDisabled,
+  isPanelEnabled,
+  isPanelDisabled,
+  getEnabledMenus,
+} from '@/featureFlags/featureFlags';
 
 ImageEditor['default'] = ImageEditor;
 ImageEditor.localeZhCN = zhCN;
+ImageEditor.FEATURE_FLAGS = FEATURE_FLAGS;
+ImageEditor.isMenuEnabled = isMenuEnabled;
+ImageEditor.isMenuDisabled = isMenuDisabled;
+ImageEditor.isHelpMenuEnabled = isHelpMenuEnabled;
+ImageEditor.isHelpMenuDisabled = isHelpMenuDisabled;
+ImageEditor.isPanelEnabled = isPanelEnabled;
+ImageEditor.isPanelDisabled = isPanelDisabled;
+ImageEditor.getEnabledMenus = getEnabledMenus;
+
 export default ImageEditor;
-export { ImageEditor, zhCN as localeZhCN };
+export {
+  ImageEditor,
+  zhCN as localeZhCN,
+  FEATURE_FLAGS,
+  isMenuEnabled,
+  isMenuDisabled,
+  isHelpMenuEnabled,
+  isHelpMenuDisabled,
+  isPanelEnabled,
+  isPanelDisabled,
+  getEnabledMenus,
+};

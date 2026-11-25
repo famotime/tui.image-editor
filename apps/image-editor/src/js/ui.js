@@ -28,6 +28,12 @@ import Locale from '@/ui/locale/locale';
 import { makeHelpMenuWithPartitions, HELP_MENU_TITLE_KEYS } from '@/ui/helpMenu';
 import { layerIcons } from '@/ui/icons/layerIcons';
 import PersistenceManager from '@/ui/persistenceManager';
+import {
+  DEFAULT_MENUS,
+  getEnabledMenus,
+  isMenuEnabled,
+  isPanelEnabled,
+} from '@/featureFlags/featureFlags';
 
 const SUB_UI_COMPONENT = {
   Shape,
@@ -283,13 +289,19 @@ class Ui {
    * @param {string} type - type of zoom button
    */
   toggleZoomButtonStatus(type) {
-    const targetClassList = this._buttonElements[type].classList;
+    const targetBtn = this._buttonElements[type];
+    if (!targetBtn) {
+      return;
+    }
+    const targetClassList = targetBtn.classList;
 
     targetClassList.toggle(CLASS_NAME_ON);
 
     if (type === ZOOM_BUTTON_TYPE.ZOOM_IN) {
-      this._buttonElements[ZOOM_BUTTON_TYPE.HAND].classList.remove(CLASS_NAME_ON);
-    } else {
+      if (this._buttonElements[ZOOM_BUTTON_TYPE.HAND]) {
+        this._buttonElements[ZOOM_BUTTON_TYPE.HAND].classList.remove(CLASS_NAME_ON);
+      }
+    } else if (this._buttonElements[ZOOM_BUTTON_TYPE.ZOOM_IN]) {
       this._buttonElements[ZOOM_BUTTON_TYPE.ZOOM_IN].classList.remove(CLASS_NAME_ON);
     }
   }
@@ -298,7 +310,11 @@ class Ui {
    * Turn off zoom-in button status
    */
   offZoomInButtonStatus() {
-    const zoomInClassList = this._buttonElements[ZOOM_BUTTON_TYPE.ZOOM_IN].classList;
+    const zoomInBtn = this._buttonElements[ZOOM_BUTTON_TYPE.ZOOM_IN];
+    if (!zoomInBtn) {
+      return;
+    }
+    const zoomInClassList = zoomInBtn.classList;
 
     zoomInClassList.remove(CLASS_NAME_ON);
   }
@@ -308,7 +324,11 @@ class Ui {
    * @param {boolean} enabled - status to change
    */
   changeHandButtonStatus(enabled) {
-    const handClassList = this._buttonElements[ZOOM_BUTTON_TYPE.HAND].classList;
+    const handBtn = this._buttonElements[ZOOM_BUTTON_TYPE.HAND];
+    if (!handBtn) {
+      return;
+    }
+    const handClassList = handBtn.classList;
 
     handClassList[enabled ? 'add' : 'remove'](CLASS_NAME_ON);
   }
@@ -320,7 +340,11 @@ class Ui {
    * @ignore
    */
   changeHelpButtonEnabled(buttonType, enableStatus) {
-    const buttonClassList = this._buttonElements[buttonType].classList;
+    const btnEl = this._buttonElements[buttonType];
+    if (!btnEl || !btnEl.classList) {
+      return;
+    }
+    const buttonClassList = btnEl.classList;
 
     buttonClassList[enableStatus ? 'add' : 'remove']('enabled');
     this._syncDropdownItemStatus(buttonType);
@@ -351,7 +375,7 @@ class Ui {
    * @private
    */
   _initializeOption(options) {
-    return extend(
+    const merged = extend(
       {
         loadImage: {
           path: '',
@@ -389,6 +413,12 @@ class Ui {
       },
       options
     );
+    merged.menu = getEnabledMenus(merged.menu || DEFAULT_MENUS);
+    if (merged.initMenu && !isMenuEnabled(merged.initMenu)) {
+      merged.initMenu = '';
+    }
+
+    return merged;
   }
 
   /**
@@ -601,13 +631,23 @@ class Ui {
       '.tui-image-editor-add-image-btn'
     );
 
-    this._historyMenu = new History(this._buttonElements[HISTORY_MENU], {
-      locale: this._locale,
-      makeSvgIcon: this.theme.makeMenSvgIconSet.bind(this.theme),
-    });
+    this._historyMenu = this._buttonElements[HISTORY_MENU]
+      ? new History(this._buttonElements[HISTORY_MENU], {
+          locale: this._locale,
+          makeSvgIcon: this.theme.makeMenSvgIconSet.bind(this.theme),
+        })
+      : null;
+
+    const leftPalette = this._selectedElement.querySelector('.tui-image-editor-left-palette');
+    if (leftPalette && this.options.menu.length === 0) {
+      leftPalette.style.display = 'none';
+    }
 
     const rightPalette = this._selectedElement.querySelector('.tui-image-editor-right-palette');
-    if (rightPalette && this._actions.layer) {
+    const layerEnabled = isPanelEnabled('layer');
+    if (!layerEnabled && rightPalette && rightPalette.parentNode) {
+      rightPalette.parentNode.removeChild(rightPalette);
+    } else if (layerEnabled && rightPalette && this._actions.layer) {
       this.layer = new Layer(
         rightPalette,
         {
@@ -621,8 +661,10 @@ class Ui {
     this._activateZoomMenus();
     this._attachPaletteToggleEvent();
     this._attachPaletteDragEvent();
-    this._attachLayerPaletteToggleEvent();
-    this._attachLayerPaletteDragEvent();
+    if (layerEnabled) {
+      this._attachLayerPaletteToggleEvent();
+      this._attachLayerPaletteDragEvent();
+    }
     this._attachCanvasDropAndPasteEvents();
     this._attachHistoryOutsideClick();
     this._attachSubmenuWheelEvent();
@@ -1859,8 +1901,11 @@ class Ui {
    */
   _addHelpActionEvent() {
     forEach(HELP_MENUS, (helpName) => {
-      this.eventHandler[helpName] = (event) => this._actions.main[helpName](event);
-      this._buttonElements[helpName].addEventListener('click', this.eventHandler[helpName]);
+      const btnEl = this._buttonElements[helpName];
+      if (btnEl) {
+        this.eventHandler[helpName] = (event) => this._actions.main[helpName](event);
+        btnEl.addEventListener('click', this.eventHandler[helpName]);
+      }
     });
   }
 
@@ -1870,7 +1915,10 @@ class Ui {
    */
   _removeHelpActionEvent() {
     forEach(HELP_MENUS, (helpName) => {
-      this._buttonElements[helpName].removeEventListener('click', this.eventHandler[helpName]);
+      const btnEl = this._buttonElements[helpName];
+      if (btnEl) {
+        btnEl.removeEventListener('click', this.eventHandler[helpName]);
+      }
     });
   }
 
@@ -1883,7 +1931,9 @@ class Ui {
       const historyTitle =
         typeof command === 'string' ? { name: command } : getHistoryTitle(command);
 
-      this._historyMenu.add(historyTitle);
+      if (this._historyMenu) {
+        this._historyMenu.add(historyTitle);
+      }
     }
   }
 
@@ -1891,28 +1941,36 @@ class Ui {
    * Init history
    */
   initHistory() {
-    this._historyMenu.init();
+    if (this._historyMenu) {
+      this._historyMenu.init();
+    }
   }
 
   /**
    * Clear history
    */
   clearHistory() {
-    this._historyMenu.clear();
+    if (this._historyMenu) {
+      this._historyMenu.clear();
+    }
   }
 
   /**
    * Select prev history
    */
   _selectPrevHistory() {
-    this._historyMenu.prev();
+    if (this._historyMenu) {
+      this._historyMenu.prev();
+    }
   }
 
   /**
    * Select next history
    */
   _selectNextHistory() {
-    this._historyMenu.next();
+    if (this._historyMenu) {
+      this._historyMenu.next();
+    }
   }
 
   /**
@@ -1927,7 +1985,11 @@ class Ui {
       return;
     }
 
-    const historyButtonClassList = this._buttonElements[HISTORY_MENU].classList;
+    const historyButton = this._buttonElements[HISTORY_MENU];
+    if (!historyButton) {
+      return;
+    }
+    const historyButtonClassList = historyButton.classList;
 
     historyButtonClassList.toggle('opened');
   }
@@ -2109,7 +2171,9 @@ class Ui {
     this._addDownloadEvent();
     this._addMenuEvent();
     this._initMenu();
-    this._historyMenu.addEvent(this._actions.history);
+    if (this._historyMenu) {
+      this._historyMenu.addEvent(this._actions.history);
+    }
     this._initMenuEvent = true;
   }
 
@@ -2124,7 +2188,9 @@ class Ui {
     this._removeLoadEvent();
     this._removeAddImageEvent();
     this._removeMainMenuEvent();
-    this._historyMenu.removeEvent();
+    if (this._historyMenu) {
+      this._historyMenu.removeEvent();
+    }
     if (this._onToggleLayerPalette) {
       const rightPalette =
         this._selectedElement &&
@@ -2204,7 +2270,9 @@ class Ui {
       this[menuName].destroy();
     });
 
-    this._historyMenu.destroy();
+    if (this._historyMenu) {
+      this._historyMenu.destroy();
+    }
     if (this.layer) {
       this.layer.destroy();
     }
