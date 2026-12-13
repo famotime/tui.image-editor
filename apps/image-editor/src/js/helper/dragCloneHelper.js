@@ -196,6 +196,8 @@ function cloneSelectionGroup(graphics, target, dragState, currentLeft, currentTo
     clonedItems.forEach((clonedItem, index) => {
       if (isShape(clonedItem)) {
         shapeComp.processForCopiedObject(clonedItem, originalItems[index]);
+      } else if (clonedItem.type === 'icon') {
+        clonedItem.set({ perPixelTargetFind: true });
       }
       graphics.add(clonedItem);
     });
@@ -221,6 +223,8 @@ function cloneSingleTarget(graphics, target, dragState, currentLeft, currentTop)
   target.clone((cloned) => {
     if (isShape(cloned)) {
       shapeComp.processForCopiedObject(cloned, target);
+    } else if (cloned.type === 'icon') {
+      cloned.set({ perPixelTargetFind: true });
     }
 
     cloned.set(extend({ left: currentLeft, top: currentTop }, graphics.getScaledSelectionStyle()));

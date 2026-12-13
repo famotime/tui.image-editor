@@ -280,12 +280,28 @@ describe('UI Submenus', () => {
     expect(textUi._els).toBeNull();
 
     const iconActions = {
+      registerDefaultIcons: jest.fn(),
       registerCustomIcon: jest.fn(),
       addIcon: jest.fn(),
+      cancelAddIcon: jest.fn(),
       changeColor: jest.fn(),
+      changeSelectableAll: jest.fn(),
+      discardSelection: jest.fn(),
+      stopDrawingMode: jest.fn(),
+      endHandMode: jest.fn(),
     };
-    const iconUi = new Icon(document.createElement('div'), makeOptions());
+    const iconEl = document.createElement('div');
+    const iconUi = new Icon(iconEl, makeOptions());
     iconUi.addEvent(iconActions);
+    iconUi.changeStartMode();
+    expect(iconActions.endHandMode).toHaveBeenCalledTimes(1);
+    expect(iconActions.changeSelectableAll).toHaveBeenCalledWith(true);
+
+    iconEl.querySelector('.tie-icon-add-button [data-icontype="icon-star"]').click();
+    expect(iconActions.endHandMode).toHaveBeenCalledTimes(2);
+    expect(iconActions.changeSelectableAll).toHaveBeenLastCalledWith(true);
+    expect(iconActions.addIcon).toHaveBeenLastCalledWith('icon-star', expect.any(String));
+
     iconUi.destroy();
     expect(iconUi._els).toBeNull();
 

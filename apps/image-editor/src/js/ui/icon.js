@@ -134,13 +134,16 @@ class Icon extends Submenu {
    * Executed when the menu starts.
    */
   changeStartMode() {
+    if (this.actions.endHandMode) {
+      this.actions.endHandMode();
+    }
     this.actions.stopDrawingMode();
     this.actions.discardSelection();
     this.changeStandbyMode();
     const type = this.savedIconType || 'icon-arrow';
     this.iconType = type;
     this._els.addIconButton.classList.add(type);
-    this.actions.changeSelectableAll(false);
+    this.actions.changeSelectableAll(true);
     this.actions.addIcon(type, this._els.iconColorpicker.color);
   }
 
@@ -153,6 +156,9 @@ class Icon extends Submenu {
     color = color || 'transparent';
     this.actions.changeColor(color);
     if (this.iconType) {
+      if (this.actions.endHandMode) {
+        this.actions.endHandMode();
+      }
       this.actions.addIcon(this.iconType, color);
     }
     this._fireConfigChanged();
@@ -170,7 +176,10 @@ class Icon extends Submenu {
       const iconType = button.getAttribute('data-icontype');
       const iconColor = this._els.iconColorpicker.color;
       this.actions.discardSelection();
-      this.actions.changeSelectableAll(false);
+      if (this.actions.endHandMode) {
+        this.actions.endHandMode();
+      }
+      this.actions.changeSelectableAll(true);
       this._els.addIconButton.classList.remove(this.iconType);
       this._els.addIconButton.classList.add(iconType);
 

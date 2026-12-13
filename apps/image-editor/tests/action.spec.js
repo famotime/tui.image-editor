@@ -307,6 +307,19 @@ describe('UI', () => {
       expect(startDrawingModeSpy).toHaveBeenCalledWith('ICON');
       expect(setDrawingIconSpy).toHaveBeenCalledWith('iconTypeA', '#fff');
     });
+
+    it('should end hand mode via endHandMode only when zoomMode is hand', () => {
+      const endHandModeSpy = jest.spyOn(imageEditorMock._graphics, 'endHandMode').mockImplementation(() => {});
+      const getZoomModeSpy = jest.spyOn(imageEditorMock._graphics, 'getZoomMode');
+
+      getZoomModeSpy.mockReturnValue('normal');
+      iconAction.endHandMode();
+      expect(endHandModeSpy).not.toHaveBeenCalled();
+
+      getZoomModeSpy.mockReturnValue('hand');
+      iconAction.endHandMode();
+      expect(endHandModeSpy).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('filterAction', () => {
@@ -595,6 +608,18 @@ describe('UI', () => {
 
         expect(imageEditorMock.ui.changeMenu).toHaveBeenCalledWith('icon', false, false);
         expect(setIconPickerColorSpy).toHaveBeenCalled();
+      });
+
+      it('should stay in icon menu when activating non-icon objects during ICON drawing mode', () => {
+        imageEditorMock.ui.submenu = 'icon';
+        imageEditorMock.ui.changeMenu = jest.fn();
+        jest.spyOn(imageEditorMock, 'getDrawingMode').mockReturnValue('ICON');
+
+        imageEditorMock.fire('objectActivated', { id: 1, type: 'circle' });
+        imageEditorMock.fire('objectActivated', { id: 2, type: 'i-text' });
+        imageEditorMock.fire('objectActivated', { id: 3, type: 'path' });
+
+        expect(imageEditorMock.ui.changeMenu).not.toHaveBeenCalled();
       });
     });
 

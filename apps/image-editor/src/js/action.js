@@ -266,6 +266,15 @@ export default {
           this.startDrawingMode('ICON');
           this.setDrawingIcon(iconType, iconColor);
         },
+        endHandMode: () => {
+          if (
+            this._graphics &&
+            this._graphics.getZoomMode &&
+            this._graphics.getZoomMode() === zoomModes.HAND
+          ) {
+            this._graphics.endHandMode();
+          }
+        },
         cancelAddIcon: () => {
           this.ui.icon.clearIconType();
           this.changeSelectableAll(true);
@@ -698,10 +707,18 @@ export default {
         this.ui.changeHelpButtonEnabled('delete', true);
         this.ui.changeHelpButtonEnabled('deleteAll', true);
 
+        const isIconDrawingStay =
+          this.ui.submenu === 'icon' &&
+          this.getDrawingMode() === drawingModes.ICON &&
+          obj.type !== 'icon' &&
+          obj.type !== 'cropzone';
+
         if (obj.type === 'cropzone') {
           if (this.ui.crop) {
             this.ui.crop.changeApplyButtonStatus(true);
           }
+        } else if (isIconDrawingStay) {
+          return;
         } else if (['rect', 'circle', 'triangle'].indexOf(obj.type) > -1) {
           // obj 是序列化的 props，需要获取真实 fabric 对象才能检查运行时标记
           const fabricObj = this._graphics.getActiveObject();

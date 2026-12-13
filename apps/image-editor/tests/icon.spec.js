@@ -1,6 +1,7 @@
 import { fabric } from 'fabric';
 import Graphics from '@/graphics';
 import Icon from '@/component/icon';
+import { drawingModes, zoomModes } from '@/consts';
 
 describe('Icon', () => {
   let canvas, graphics, mockImage, icon;
@@ -102,5 +103,108 @@ describe('Icon', () => {
     icon.add('cancel');
 
     expect(canvas.getActiveObject().fill).toBe(color);
+  });
+
+  it('should enable perPixelTargetFind on added and deserialized icons', async () => {
+    await icon.add('arrow');
+    const [iconObj] = canvas.getObjects();
+
+    expect(iconObj.perPixelTargetFind).toBe(true);
+
+    await new Promise((resolve) => {
+      fabric.Icon.fromObject(iconObj.toObject(), (restored) => {
+        expect(restored.type).toBe('icon');
+        expect(restored.perPixelTargetFind).toBe(true);
+        resolve();
+      });
+    });
+  });
+
+  describe('drag state & cursor handling', () => {
+    afterEach(() => {
+      icon.end();
+      jest.restoreAllMocks();
+      canvas.defaultCursor = 'default';
+      canvas.discardActiveObject();
+    });
+
+    it('should set crosshair cursor on start when nothing is selected and reset on end', () => {
+      icon.start();
+      expect(canvas.defaultCursor).toBe('crosshair');
+
+      icon.end();
+      expect(canvas.defaultCursor).toBe('default');
+    });
+
+    it('should set default cursor on start when a selectable object is already active', async () => {
+      await icon.add('arrow', { left: 100, top: 100 });
+      const [iconObj] = canvas.getObjects();
+      canvas.setActiveObject(iconObj);
+
+      icon.start();
+      expect(canvas.defaultCursor).toBe('default');
+    });
+
+    it('should not draw a new icon on mousedown when target is selectable (move state)', async () => {
+      await icon.add('arrow', { left: 100, top: 100 });
+      const [existingIcon] = canvas.getObjects();
+      existingIcon.selectable = true;
+
+      icon.setStates('cancel', '#000000');
+      icon.start();
+
+      const addSpy = jest.spyOn(icon, 'add');
+      icon._onFabricMouseDown({ e: {}, target: existingIcon });
+
+      expect(addSpy).not.toHaveBeenCalled();
+    });
+
+    it('should draw a new icon on mousedown when target is non-selectable', async () => {
+      const rect = new fabric.Rect({ left: 100, top: 100, width: 50, height: 50, selectable: false });
+      canvas.add(rect);
+
+      icon.setStates('arrow', '#000000');
+      icon.start();
+
+      const addSpy = jest.spyOn(icon, 'add');
+      jest.spyOn(canvas, 'getPointer').mockReturnValue({ x: 120, y: 120 });
+      icon._onFabricMouseDown({ e: {}, target: rect });
+
+      expect(addSpy).toHaveBeenCalledWith('arrow', {
+        left: 120,
+        top: 120,
+        fill: '#000000',
+      });
+    });
+
+    it('should not draw a new icon when in hand/pan mode or grab cursor state', () => {
+      icon.setStates('arrow', '#000000');
+      icon.start();
+
+      const addSpy = jest.spyOn(icon, 'add');
+      jest.spyOn(graphics, 'getZoomMode').mockReturnValue(zoomModes.HAND);
+
+      icon._onFabricMouseDown({ e: {}, target: null });
+      expect(addSpy).not.toHaveBeenCalled();
+
+      jest.spyOn(graphics, 'getZoomMode').mockReturnValue(zoomModes.DEFAULT);
+      canvas.defaultCursor = 'grab';
+      icon._onFabricMouseDown({ e: {}, target: null });
+      expect(addSpy).not.toHaveBeenCalled();
+    });
+
+    it('should sync defaultCursor on selection changes during ICON drawing mode', async () => {
+      await icon.add('arrow', { left: 100, top: 100 });
+      const [iconObj] = canvas.getObjects();
+      jest.spyOn(graphics, 'getDrawingMode').mockReturnValue(drawingModes.ICON);
+
+      icon.start();
+      canvas.fire('selection:created', { target: iconObj });
+      expect(canvas.defaultCursor).toBe('default');
+
+      canvas.discardActiveObject();
+      canvas.fire('selection:cleared');
+      expect(canvas.defaultCursor).toBe('crosshair');
+    });
   });
 });

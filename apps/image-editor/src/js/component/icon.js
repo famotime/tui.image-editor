@@ -2,7 +2,13 @@ import { fabric } from 'fabric';
 import extend from 'tui-code-snippet/object/extend';
 import forEach from 'tui-code-snippet/collection/forEach';
 import Component from '@/interface/component';
-import { eventNames as events, rejectMessages, componentNames } from '@/consts';
+import {
+  eventNames as events,
+  rejectMessages,
+  componentNames,
+  drawingModes,
+  zoomModes,
+} from '@/consts';
 
 const pathMap = {
   arrow: 'M 0 90 H 105 V 120 L 160 60 L 105 0 V 30 H 0 Z',
@@ -57,6 +63,7 @@ class Icon extends Component {
       mousedown: this._onFabricMouseDown.bind(this),
       mousemove: this._onFabricMouseMove.bind(this),
       mouseup: this._onFabricMouseUp.bind(this),
+      selectionChanged: this._onSelectionChanged.bind(this),
     };
   }
 
@@ -77,8 +84,20 @@ class Icon extends Component {
    */
   start() {
     const canvas = this.getCanvas();
+    const activeObject = canvas.getActiveObject();
+    const isHandMode = this.graphics && this.graphics.getZoomMode() === zoomModes.HAND;
+
+    if (!isHandMode) {
+      canvas.defaultCursor =
+        activeObject && activeObject.selectable !== false ? 'default' : 'crosshair';
+    }
     canvas.selection = false;
-    canvas.on('mouse:down', this._handlers.mousedown);
+    canvas.on({
+      'mouse:down': this._handlers.mousedown,
+      'selection:created': this._handlers.selectionChanged,
+      'selection:updated': this._handlers.selectionChanged,
+      'selection:cleared': this._handlers.selectionChanged,
+    });
   }
 
   /**
@@ -88,12 +107,20 @@ class Icon extends Component {
   end() {
     const canvas = this.getCanvas();
 
-    canvas.selection = true;
-    canvas.off({
-      'mouse:down': this._handlers.mousedown,
-      'mouse:move': this._handlers.mousemove,
-      'mouse:up': this._handlers.mouseup,
-    });
+    if (canvas) {
+      if (!this.graphics || this.graphics.getZoomMode() !== zoomModes.HAND) {
+        canvas.defaultCursor = 'default';
+      }
+      canvas.selection = true;
+      canvas.off({
+        'mouse:down': this._handlers.mousedown,
+        'mouse:move': this._handlers.mousemove,
+        'mouse:up': this._handlers.mouseup,
+        'selection:created': this._handlers.selectionChanged,
+        'selection:updated': this._handlers.selectionChanged,
+        'selection:cleared': this._handlers.selectionChanged,
+      });
+    }
     this._icon = null;
   }
 
@@ -125,6 +152,7 @@ class Icon extends Component {
           {
             type: 'icon',
             fill: this._oColor,
+            perPixelTargetFind: true,
           },
           selectionStyle,
           options,
@@ -185,11 +213,69 @@ class Icon extends Component {
   }
 
   /**
+   * Check whether zoom hand mode is active
+   * @returns {boolean}
+   * @private
+   */
+  _isHandMode() {
+    return Boolean(this.graphics && this.graphics.getZoomMode() === zoomModes.HAND);
+  }
+
+  /**
+   * Check whether ICON drawing mode is active
+   * @returns {boolean}
+   * @private
+   */
+  _isIconDrawingMode() {
+    return Boolean(this.graphics && this.graphics.getDrawingMode() === drawingModes.ICON);
+  }
+
+  /**
+   * Sync canvas default cursor when selection changes during icon mode
+   * @private
+   */
+  _onSelectionChanged() {
+    const canvas = this.getCanvas();
+    if (!canvas || this._isHandMode()) {
+      return;
+    }
+
+    const activeObject = canvas.getActiveObject();
+    if (activeObject && activeObject.selectable !== false) {
+      canvas.defaultCursor = 'default';
+    } else if (this._isIconDrawingMode()) {
+      canvas.defaultCursor = 'crosshair';
+    }
+  }
+
+  /**
+   * Check whether pointer is currently in a drag/pan state where drawing should be skipped
+   * @param {{target: fabric.Object, e: MouseEvent}} [fEvent] - Fabric event object
+   * @returns {boolean}
+   * @private
+   */
+  _isDragState(fEvent) {
+    const canvas = this.getCanvas();
+    const target = fEvent && fEvent.target;
+    const cursor = canvas && canvas.defaultCursor;
+
+    if (this._isHandMode() || ['grab', 'grabbing', 'move'].indexOf(cursor) > -1) {
+      return true;
+    }
+
+    return Boolean(target && target.selectable !== false);
+  }
+
+  /**
    * MouseDown event handler on canvas
    * @param {{target: fabric.Object, e: MouseEvent}} fEvent - Fabric event object
    * @private
    */
   _onFabricMouseDown(fEvent) {
+    if (this._isDragState(fEvent)) {
+      return;
+    }
+
     const canvas = this.getCanvas();
 
     this._startPoint = canvas.getPointer(fEvent.e);
@@ -238,9 +324,10 @@ class Icon extends Component {
   _onFabricMouseUp() {
     const canvas = this.getCanvas();
 
-    this.fire(events.OBJECT_ADDED, this.graphics.createObjectProperties(this._icon));
-
-    this._icon = null;
+    if (this._icon) {
+      this.fire(events.OBJECT_ADDED, this.graphics.createObjectProperties(this._icon));
+      this._icon = null;
+    }
 
     canvas.off('mouse:move', this._handlers.mousemove);
     canvas.off('mouse:up', this._handlers.mouseup);
@@ -254,7 +341,7 @@ const IconObject = fabric.util.createClass(fabric.Path, {
 IconObject.fromObject = function (object, callback) {
   return fabric.Path.fromObject(object, (pathObj, isError) => {
     if (pathObj) {
-      pathObj.set({ type: 'icon' });
+      pathObj.set({ type: 'icon', perPixelTargetFind: true });
     }
     if (typeof callback === 'function') {
       callback(pathObj, isError);
