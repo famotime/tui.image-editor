@@ -151,6 +151,11 @@ export const commandNames = {
   CHANGE_LAYER_OPACITY: 'changeLayerOpacity',
   UPDATE_LAYER: 'updateLayer',
   CROP_IMAGE_OBJECT: 'cropImageObject',
+  UPDATE_ARTBOARD: 'updateArtboard',
+  FIT_CANVAS_TO_LAYERS: 'fitCanvasToLayers',
+  ARRANGE_LAYERS: 'arrangeLayers',
+  GROUP_LAYERS: 'groupLayers',
+  MERGE_LAYERS: 'mergeLayers',
 };
 
 /**
@@ -228,6 +233,11 @@ export const historyNames = {
   CHANGE_LAYER_OPACITY: 'Opacity',
   UPDATE_LAYER: 'Layer',
   CROP_IMAGE_OBJECT: 'Crop',
+  UPDATE_ARTBOARD: 'Artboard',
+  FIT_CANVAS_TO_LAYERS: 'Artboard',
+  ARRANGE_LAYERS: 'Stitch',
+  GROUP_LAYERS: 'Group',
+  MERGE_LAYERS: 'Merge',
 };
 
 /**

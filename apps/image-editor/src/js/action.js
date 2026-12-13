@@ -168,6 +168,9 @@ export default {
               this.ui.resizeEditor({ imageSize: sizeValue });
               this.ui.changeViewOriginalStatus(false);
               this._clearHistory();
+              if (this.ui && this.ui.layer) {
+                this.ui.layer.refresh();
+              }
               this._invoker.fire(eventNames.EXECUTE_COMMAND, historyNames.LOAD_IMAGE);
             })
             ['catch']((message) => Promise.reject(message));
@@ -1234,7 +1237,28 @@ export default {
         },
         getCanvas: () => (this._graphics ? this._graphics.getCanvas() : null),
         getCanvasImage: () => (this._graphics ? this._graphics.getCanvasImage() : null),
+        getLegacyCanvasImage: () => (this._graphics ? this._graphics.canvasImage : null),
         getObject: (id) => (this._graphics ? this._graphics.getObject(id) : null),
+        fitCanvasToLayers: () => this.fitCanvasToLayers(),
+        setArtboardBackground: (background) => this.setArtboardBackground(background),
+        getArtboard: () => (this._graphics ? this._graphics.getArtboard() : null),
+        getArtboard: () => (this._graphics ? this._graphics.getArtboard() : null),
+        fitCanvasToLayers: () =>
+          this.fitCanvasToLayers().then((res) => {
+            this.ui.resizeEditor();
+            refreshLayerPanel();
+
+            return res;
+          }),
+        setArtboardBackground: (background) =>
+          this.setArtboardBackground(background).then(refreshLayerPanel),
+        updateArtboardDimension: (dimension) =>
+          this.updateArtboard('dimension', dimension).then((res) => {
+            this.ui.resizeEditor();
+            refreshLayerPanel();
+
+            return res;
+          }),
       },
       this._commonAction()
     );

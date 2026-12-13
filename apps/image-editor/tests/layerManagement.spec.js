@@ -339,18 +339,16 @@ describe('Layer Management & Multi-Image Addition', () => {
     });
   });
 
-  describe('Smart Scaling for Image Objects', () => {
-    it('scales oversized image down proportionally when added to canvas', () => {
+  describe('1:1 Resolution Preservation for Added Image Objects', () => {
+    it('preserves 1:1 original pixel resolution when oversized image is added to canvas', () => {
       const largeImg = new fabric.Image(null, { width: 1000, height: 800 });
-      // canvas is 400x300, max allowed is 320x240 (80%)
+      // canvas is 400x300; added image should preserve 1:1 scale for stitching fidelity
       graphics._callbackAfterLoadingImageObject(largeImg);
 
-      expect(largeImg.scaleX).toBeLessThan(1);
-      expect(largeImg.scaleY).toBeLessThan(1);
-      // Scaled width should not exceed 80% canvas width (320)
-      expect(largeImg.getScaledWidth()).toBeLessThanOrEqual(320.01);
-      // Scaled height should not exceed 80% canvas height (240)
-      expect(largeImg.getScaledHeight()).toBeLessThanOrEqual(240.01);
+      expect(largeImg.scaleX).toBe(1);
+      expect(largeImg.scaleY).toBe(1);
+      expect(largeImg.getScaledWidth()).toBe(1000);
+      expect(largeImg.getScaledHeight()).toBe(800);
     });
   });
 

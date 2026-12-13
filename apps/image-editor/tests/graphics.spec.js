@@ -397,15 +397,15 @@ describe('Graphics', () => {
       expect(pastedRect.relatedObj).not.toBe(label);
     });
 
-    it('should scale oversized image objects and center them in _callbackAfterLoadingImageObject', () => {
+    it('should preserve 1:1 scale for oversized image objects and center them in _callbackAfterLoadingImageObject', () => {
       canvas.setWidth(500);
       canvas.setHeight(400);
       const largeImg = new fabric.Image(null, { width: 1000, height: 800 });
 
       graphics._callbackAfterLoadingImageObject(largeImg);
 
-      expect(largeImg.scaleX).toBeCloseTo(0.4, 5);
-      expect(largeImg.scaleY).toBeCloseTo(0.4, 5);
+      expect(largeImg.scaleX).toBe(1);
+      expect(largeImg.scaleY).toBe(1);
       expect(largeImg.layerName).toBe('Image');
       expect(canvas.getActiveObject()).toBe(largeImg);
     });

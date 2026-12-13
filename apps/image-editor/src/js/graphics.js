@@ -24,6 +24,11 @@ import {
   relinkRelatedObjects,
   syncRelatedObject,
 } from '@/helper/dragCloneHelper';
+import {
+  applyArtboardBackground,
+  GhostOverflowOverlay,
+  isManageableLayerObject,
+} from '@/helper/artboardClipHelper';
 import { getProperties, includes, isShape, stamp } from '@/util';
 import {
   componentNames as components,
@@ -158,6 +163,12 @@ class Graphics {
     };
 
     this._dragState = null;
+    this._artboard = {
+      width: 0,
+      height: 0,
+      background: 'transparent',
+    };
+    this._ghostOverlay = new GhostOverflowOverlay(this);
 
     this._setObjectCachingToFalse();
     installRefinedSelectionRenderer();
@@ -174,9 +185,15 @@ class Graphics {
   destroy() {
     const { wrapperEl } = this._canvas;
 
+    if (this._ghostOverlay) {
+      this._ghostOverlay.destroy();
+    }
+
     this._canvas.clear();
 
-    wrapperEl.parentNode.removeChild(wrapperEl);
+    if (wrapperEl && wrapperEl.parentNode) {
+      wrapperEl.parentNode.removeChild(wrapperEl);
+    }
 
     this._detachZoomEvents();
   }
@@ -723,9 +740,15 @@ class Graphics {
   toDataURL(options) {
     const cropper = this.getComponent(components.CROPPER);
     cropper.changeVisibility(false);
+    if (this._ghostOverlay) {
+      this._ghostOverlay.setSuspended(true);
+    }
 
     const dataUrl = this._canvas && this._canvas.toDataURL(options);
     cropper.changeVisibility(true);
+    if (this._ghostOverlay) {
+      this._ghostOverlay.setSuspended(false);
+    }
 
     return dataUrl;
   }
@@ -756,11 +779,20 @@ class Graphics {
    * Adjust canvas dimension with scaling image
    */
   adjustCanvasDimension() {
-    if (!this.canvasImage) {
-      return;
-    }
     const resize = this.getComponent(components.RESIZE);
     const dimensions = resize ? resize.getCurrentDimensions() : null;
+
+    if (!this.canvasImage) {
+      if (this._artboard.width > 0 && this._artboard.height > 0) {
+        this.adjustCanvasDimensionBase();
+      } else if (dimensions && dimensions.width > 0 && dimensions.height > 0) {
+        this.setArtboardDimension(dimensions);
+        this.adjustCanvasDimensionBase();
+      }
+
+      return;
+    }
+
     if (this.getDrawingMode() === drawingModes.RESIZE) {
       this.adjustCanvasDimensionBase();
     } else if (dimensions && this.canvasImage.width) {
@@ -780,6 +812,32 @@ class Graphics {
     }
 
     if (!canvasImage) {
+      if (this._artboard.width <= 0 || this._artboard.height <= 0) {
+        return;
+      }
+
+      const { width, height } = this._artboard;
+      const maxDimension = this._calcMaxDimension(width, height);
+
+      this.setCanvasCssDimension({
+        width: '100%',
+        height: '100%',
+        'max-width': `${maxDimension.width}px`,
+        'max-height': `${maxDimension.height}px`,
+      });
+      this.setCanvasBackstoreDimension({
+        width,
+        height,
+      });
+
+      const resize = this.getComponent(components.RESIZE);
+      if (this.getDrawingMode() === drawingModes.RESIZE && resize && resize._resizezone) {
+        resize._resizezone.set({ left: 0, top: 0 }).setCoords();
+      }
+      if (this._ghostOverlay) {
+        this._ghostOverlay.refresh();
+      }
+
       return;
     }
 
@@ -878,11 +936,67 @@ class Graphics {
   }
 
   /**
+   * Get primary image layer on canvas when canvasImage is decoupled
+   * @returns {fabric.Image|null}
+   */
+  getPrimaryImageObject() {
+    if (!this._canvas || !this._canvas.getObjects) {
+      return null;
+    }
+    const images = this._canvas
+      .getObjects()
+      .filter((obj) => isManageableLayerObject(obj) && obj.type === 'image');
+
+    return images.find((obj) => obj.visible !== false) || images[0] || null;
+  }
+
+  /**
    * Get canvasImage (fabric.Image instance)
    * @returns {fabric.Image}
    */
   getCanvasImage() {
-    return this.canvasImage;
+    return this.canvasImage || this.getPrimaryImageObject();
+  }
+
+  /**
+   * Get artboard state
+   * @returns {{width: number, height: number, background: string}}
+   */
+  getArtboard() {
+    if (this._artboard.width > 0 && this._artboard.height > 0) {
+      return { ...this._artboard };
+    }
+    if (this.canvasImage) {
+      const { width = 0, height = 0, scaleX = 1, scaleY = 1 } = this.canvasImage;
+
+      return {
+        width: Math.round(width * scaleX),
+        height: Math.round(height * scaleY),
+        background: this._artboard.background,
+      };
+    }
+
+    return { ...this._artboard };
+  }
+
+  /**
+   * Set artboard logical dimensions
+   * @param {{width: number, height: number}} dimensions - Target dimensions
+   */
+  setArtboardDimension({ width, height }) {
+    this._artboard.width = Math.max(0, Math.round(width || 0));
+    this._artboard.height = Math.max(0, Math.round(height || 0));
+    this.fire(events.ARTBOARD_CHANGED, this.getArtboard());
+  }
+
+  /**
+   * Set artboard background fill ('transparent' or color)
+   * @param {string} background - Background fill value
+   */
+  setArtboardBackground(background) {
+    this._artboard.background = background || 'transparent';
+    applyArtboardBackground(this._canvas, this._artboard.background);
+    this.fire(events.ARTBOARD_CHANGED, this.getArtboard());
   }
 
   /**
@@ -1167,6 +1281,12 @@ class Graphics {
    * @returns {Object} {{width: number, height: number}} image size
    */
   getCanvasSize() {
+    if (this._artboard.width > 0 && this._artboard.height > 0) {
+      return {
+        width: this._artboard.width,
+        height: this._artboard.height,
+      };
+    }
     const image = this.getCanvasImage();
 
     return {
@@ -1235,6 +1355,10 @@ class Graphics {
       enableRetinaScaling: false,
     });
     this.syncSelectionScale();
+    if (this._ghostOverlay) {
+      this._ghostOverlay.attach(this._canvas);
+    }
+    applyArtboardBackground(this._canvas, this._artboard.background);
 
     // 对 Fabric 的 2D 滤镜后端打补丁，在 getContext 时启用 willReadFrequently:true
     // 避免 getImageData 多次读取时产生浏览器性能警告
@@ -1353,19 +1477,13 @@ class Graphics {
    * @private
    */
   /**
-   * Fit loaded image object into 80% of canvas bounds if oversized
+   * Preserve 1:1 original resolution for added image objects (viewport zoom adapts display)
    * @param {fabric.Image} obj - Fabric image object
-   * @param {fabric.Canvas} canvas - Fabric canvas
    * @private
    */
-  _fitImageObjectToCanvas(obj, canvas) {
-    const canvasWidth = canvas.getWidth ? canvas.getWidth() : canvas.width || 800;
-    const canvasHeight = canvas.getHeight ? canvas.getHeight() : canvas.height || 600;
-    const maxW = canvasWidth * 0.8;
-    const maxH = canvasHeight * 0.8;
-
-    if (obj.width > maxW || obj.height > maxH) {
-      obj.scale(Math.min(maxW / obj.width, maxH / obj.height));
+  _fitImageObjectToCanvas(obj) {
+    if (obj && (typeof obj.scaleX !== 'number' || typeof obj.scaleY !== 'number')) {
+      obj.scale(1);
     }
   }
 
@@ -1375,11 +1493,31 @@ class Graphics {
    * @private
    */
   _callbackAfterLoadingImageObject(obj) {
-    const canvasImage = this.getCanvasImage();
-    const centerPos = canvasImage ? canvasImage.getCenterPoint() : this.getCenter();
     const canvas = this.getCanvas();
-
     this._fitImageObjectToCanvas(obj, canvas);
+
+    if (!this.canvasImage && (this._artboard.width <= 0 || this._artboard.height <= 0)) {
+      const initW = Math.max(
+        1,
+        Math.round(obj.getScaledWidth ? obj.getScaledWidth() : obj.width || 800)
+      );
+      const initH = Math.max(
+        1,
+        Math.round(obj.getScaledHeight ? obj.getScaledHeight() : obj.height || 600)
+      );
+      this.setArtboardDimension({ width: initW, height: initH });
+      this.adjustCanvasDimension();
+    }
+
+    let centerPos;
+    if (this._artboard.width > 0 && this._artboard.height > 0) {
+      centerPos = { x: this._artboard.width / 2, y: this._artboard.height / 2 };
+    } else if (this.canvasImage) {
+      centerPos = this.canvasImage.getCenterPoint();
+    } else {
+      centerPos = this.getCenter();
+    }
+
     obj.set(this.getScaledSelectionStyle());
     obj.set({
       left: centerPos.x,

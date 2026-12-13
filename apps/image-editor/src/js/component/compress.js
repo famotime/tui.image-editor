@@ -685,6 +685,26 @@ class Compress extends Component {
         if (fabricImg && fabricImg.set) {
           fabricImg.set(prevProps);
         }
+
+        if (
+          !this.graphics.canvasImage &&
+          prevImage &&
+          canvas.contains &&
+          canvas.contains(prevImage)
+        ) {
+          const el = fabricImg && fabricImg.getElement ? fabricImg.getElement() : null;
+          if (el && prevImage.setElement) {
+            prevImage.setElement(el);
+            prevImage.set(prevProps).setCoords();
+            if (canvas.renderAll) {
+              canvas.renderAll();
+            }
+            resolve(prevImage);
+
+            return;
+          }
+        }
+
         this.setCanvasImage(this.getImageName(), fabricImg);
 
         if (canvas.setBackgroundImage) {

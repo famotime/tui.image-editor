@@ -48,7 +48,8 @@ describe('Promise API', () => {
   it('should support Promise(addIcon)', async () => {
     await imageEditor.addIcon('arrow', { left: 10, top: 10 });
 
-    expect(canvas.getObjects()).toHaveLength(1);
+    expect(canvas.getObjects()).toHaveLength(2);
+    expect(canvas.getObjects()[1]).toMatchObject({ type: 'icon' });
   });
 
   it('should support Promise(clearObjects)', async () => {
@@ -62,14 +63,14 @@ describe('Promise API', () => {
     await imageEditor.addIcon('arrow', { left: 10, top: 10 });
     await imageEditor.changeIconColor(activeObjectId, '#FFFF00');
 
-    const [object] = canvas.getObjects();
+    const [, object] = canvas.getObjects();
     expect(object).toMatchObject({ fill: '#FFFF00' });
   });
 
   it('should support Promise(addShape)', async () => {
     await imageEditor.addShape('rect', { width: 100, height: 100, fill: '#FFFF00' });
 
-    const [object] = canvas.getObjects();
+    const [, object] = canvas.getObjects();
     expect(object).toMatchObject({ type: 'rect', width: 100, height: 100, fill: '#FFFF00' });
   });
 
@@ -81,7 +82,7 @@ describe('Promise API', () => {
       fill: '#FF0000',
     });
 
-    const [object] = canvas.getObjects();
+    const [, object] = canvas.getObjects();
     expect(object).toMatchObject({ type: 'triangle', width: 200, fill: '#FF0000' });
   });
 
@@ -103,7 +104,7 @@ describe('Promise API', () => {
 
     const objectProps = await imageEditor.addImageObject('fixtures/mask.png');
 
-    expect(canvas.getObjects()).toHaveLength(1);
+    expect(canvas.getObjects()).toHaveLength(2);
     expect(objectProps.id).toBe(activeObjectId);
   });
 
@@ -111,7 +112,7 @@ describe('Promise API', () => {
     await imageEditor.addShape('rect', { width: 100, height: 100, fill: '#FFFF00' });
     await imageEditor.undo();
 
-    expect(canvas.getObjects()).toHaveLength(0);
+    expect(canvas.getObjects()).toHaveLength(1);
   });
 
   it('should support Promise(flipX)', async () => {
@@ -146,7 +147,7 @@ describe('Promise API', () => {
     const objectProps = await imageEditor.addShape('rect', { width: 100, height: 100 });
     await imageEditor.removeObject(objectProps.id);
 
-    expect(canvas.getObjects()).toHaveLength(0);
+    expect(canvas.getObjects()).toHaveLength(1);
   });
 
   describe('Watermark', () => {

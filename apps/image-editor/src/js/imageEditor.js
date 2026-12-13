@@ -1897,6 +1897,41 @@ class ImageEditor {
   }
 
   /**
+   * Get current artboard state (width, height, background)
+   * @returns {{width: number, height: number, background: string}}
+   */
+  getArtboard() {
+    return this._graphics.getArtboard();
+  }
+
+  /**
+   * Update artboard dimension or background via undoable command
+   * @param {string} actionType - 'dimension' | 'background' | 'fitToLayers'
+   * @param {Object} [payload] - Action payload
+   * @returns {Promise}
+   */
+  updateArtboard(actionType, payload) {
+    return this.execute(commands.UPDATE_ARTBOARD, actionType, payload);
+  }
+
+  /**
+   * Fit artboard dimensions to enclose all visible layers
+   * @returns {Promise}
+   */
+  fitCanvasToLayers() {
+    return this.updateArtboard('fitToLayers');
+  }
+
+  /**
+   * Set artboard background fill ('transparent' or CSS color)
+   * @param {string} background - Background fill
+   * @returns {Promise}
+   */
+  setArtboardBackground(background) {
+    return this.updateArtboard('background', { background });
+  }
+
+  /**
    * Get object position by originX, originY
    * @param {number} id - object id
    * @param {string} originX - can be 'left', 'center', 'right'

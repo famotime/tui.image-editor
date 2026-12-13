@@ -673,8 +673,11 @@ class Layer {
     const activeId = active ? getObjectId(active) : null;
     let html = this._renderLayerItemsHtml(canvas.getObjects(), activeId);
 
-    const bgImage = canvas.backgroundImage || this.actions.getCanvasImage();
-    if (bgImage) {
+    const legacyBg = this.actions.getLegacyCanvasImage
+      ? this.actions.getLegacyCanvasImage()
+      : this.actions.getCanvasImage && this.actions.getCanvasImage();
+    const bgImage = canvas.backgroundImage || legacyBg;
+    if (bgImage && (!canvas.contains || !canvas.contains(bgImage))) {
       const bgLabel = this._localize('Background', '画布底图');
       html += buildBackgroundItemHtml(bgImage, bgLabel, (key, fallback) =>
         this._localize(key, fallback)

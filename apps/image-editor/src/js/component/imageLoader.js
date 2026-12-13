@@ -1,3 +1,4 @@
+import { fabric } from 'fabric';
 import Component from '@/interface/component';
 import { componentNames, rejectMessages } from '@/consts';
 
@@ -19,57 +20,96 @@ class ImageLoader extends Component {
   }
 
   /**
-   * Load image from url
+   * Load image from url or fabric.Image as an equal layer on the artboard
    * @param {?string} imageName - File name
    * @param {?(fabric.Image|string)} img - fabric.Image instance or URL of an image
    * @returns {Promise}
    */
   load(imageName, img) {
-    let promise;
-
     if (!imageName && !img) {
-      // Back to the initial state, not error.
       const canvas = this.getCanvas();
-
       canvas.backgroundImage = null;
+      this.setCanvasImage('', null);
+      if (this.graphics && this.graphics.setArtboardDimension) {
+        this.graphics.setArtboardDimension({ width: 0, height: 0 });
+      }
       canvas.renderAll();
 
-      promise = new Promise((resolve) => {
-        this.setCanvasImage('', null);
-        resolve();
-      });
-    } else {
-      promise = this._setBackgroundImage(img).then((oImage) => {
-        this.setCanvasImage(imageName, oImage);
-        this.adjustCanvasDimension();
-
-        return oImage;
-      });
+      return Promise.resolve();
     }
 
-    return promise;
+    return this._loadImageInstance(img).then((oImage) => {
+      const canvas = this.getCanvas();
+      const width = Math.max(
+        1,
+        Math.round(oImage.getScaledWidth ? oImage.getScaledWidth() : oImage.width || 1)
+      );
+      const height = Math.max(
+        1,
+        Math.round(oImage.getScaledHeight ? oImage.getScaledHeight() : oImage.height || 1)
+      );
+
+      canvas.backgroundImage = null;
+      this.setCanvasImage(imageName, null);
+
+      oImage.set(this.graphics.getScaledSelectionStyle());
+      oImage.set({
+        originX: 'center',
+        originY: 'center',
+        left: width / 2,
+        top: height / 2,
+        selectable: true,
+        evented: true,
+        crossOrigin: 'Anonymous',
+      });
+      oImage.layerName = imageName || oImage.layerName || 'Image';
+
+      if (this.graphics.setArtboardDimension) {
+        this.graphics.setArtboardDimension({ width, height });
+      }
+      this.adjustCanvasDimension();
+
+      canvas.add(oImage);
+      canvas.moveTo(oImage, 0);
+      this.graphics._addFabricObject(oImage);
+      this.graphics.createObjectProperties(oImage);
+      canvas.renderAll();
+
+      return oImage;
+    });
   }
 
   /**
-   * Set background image
-   * @param {?(fabric.Image|String)} img fabric.Image instance or URL of an image to set background to
-   * @returns {Promise}
+   * Resolve URL or fabric.Image into a fabric.Image instance
+   * @param {?(fabric.Image|string)} img - fabric.Image instance or URL
+   * @returns {Promise<fabric.Image>}
    * @private
    */
-  _setBackgroundImage(img) {
+  _loadImageInstance(img) {
     if (!img) {
       return Promise.reject(rejectMessages.loadImage);
     }
 
+    if (img instanceof fabric.Image || (typeof img === 'object' && img.type === 'image')) {
+      const el = img.getElement ? img.getElement() : img._element;
+      const isValidDomMedia =
+        (typeof HTMLImageElement !== 'undefined' && el instanceof HTMLImageElement) ||
+        (typeof HTMLCanvasElement !== 'undefined' && el instanceof HTMLCanvasElement);
+      if (el && !isValidDomMedia) {
+        img._element = null;
+        img._originalElement = null;
+      }
+
+      return Promise.resolve(img);
+    }
+
     return new Promise((resolve, reject) => {
-      const canvas = this.getCanvas();
-
-      canvas.setBackgroundImage(
+      fabric.Image.fromURL(
         img,
-        () => {
-          const oImage = canvas.backgroundImage;
-
-          if (oImage && oImage.getElement()) {
+        (oImage) => {
+          if (oImage && oImage.getElement && oImage.getElement()) {
+            resolve(oImage);
+          } else if (oImage && oImage.width) {
             resolve(oImage);
           } else {
             reject(rejectMessages.loadingImageFailed);

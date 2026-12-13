@@ -18,6 +18,12 @@ const command = {
       };
 
       graphics.setCssMaxDimension(dimension);
+      if (graphics.setArtboardDimension && !graphics.canvasImage) {
+        const cur = graphics.getArtboard ? graphics.getArtboard() : { width: 0, height: 0 };
+        if (cur.width <= 0 || cur.height <= 0) {
+          graphics.setArtboardDimension(dimension);
+        }
+      }
       graphics.adjustCanvasDimension();
       resolve();
     });

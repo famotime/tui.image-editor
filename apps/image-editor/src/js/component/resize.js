@@ -1,9 +1,10 @@
 import Component from '@/interface/component';
 import { componentNames } from '@/consts';
 import Resizezone from '@/extension/resizezone';
+import { calcLayersBoundingBox } from '@/helper/artboardClipHelper';
 
 /**
- * Resize components
+ * Resize components (supports Artboard resizing without stretching layers, plus legacy canvasImage scaling)
  * @param {Graphics} graphics - Graphics instance
  * @extends {Component}
  * @class Resize
@@ -36,10 +37,42 @@ class Resize extends Component {
   }
 
   /**
+   * Determine whether legacy canvasImage scaling mode should be used
+   * @returns {boolean}
+   * @private
+   */
+  _isLegacyCanvasImageMode() {
+    return Boolean(this.graphics && this.graphics.canvasImage);
+  }
+
+  /**
    * Get current dimensions
    * @returns {object}
    */
   getCurrentDimensions() {
+    if (this._isLegacyCanvasImageMode()) {
+      const { canvasImage } = this.graphics;
+      const { width, height, scaleX = 1, scaleY = 1 } = canvasImage;
+      this._dimensions = {
+        width: Math.round(width * scaleX),
+        height: Math.round(height * scaleY),
+      };
+
+      return this._dimensions;
+    }
+
+    if (this.graphics && this.graphics.getArtboard) {
+      const artboard = this.graphics.getArtboard();
+      if (artboard && artboard.width > 0 && artboard.height > 0) {
+        this._dimensions = {
+          width: artboard.width,
+          height: artboard.height,
+        };
+
+        return this._dimensions;
+      }
+    }
+
     const canvasImage = this.getCanvasImage();
     if (canvasImage) {
       const { width, height, scaleX = 1, scaleY = 1 } = canvasImage;
@@ -69,13 +102,39 @@ class Resize extends Component {
   }
 
   /**
-   * Resize Image
+   * Resize Artboard (or legacy canvasImage when explicitly set)
    * @param {Object} dimensions - Resize dimensions
    * @param {boolean} [adjustCanvas=true] - Whether to adjust canvas dimensions
    * @returns {Promise}
    */
   resize(dimensions, adjustCanvas = true) {
-    const canvasImage = this.getCanvasImage();
+    if (!dimensions) {
+      return Promise.resolve();
+    }
+
+    if (!this._isLegacyCanvasImageMode()) {
+      this._appliedResize = true;
+      const width = Math.max(1, Math.round(dimensions.width || 1));
+      const height = Math.max(1, Math.round(dimensions.height || 1));
+
+      if (this.graphics && this.graphics.setArtboardDimension) {
+        this.graphics.setArtboardDimension({ width, height });
+      }
+      this._dimensions = { width, height };
+
+      if (adjustCanvas) {
+        this.adjustCanvasDimensionBase();
+      } else {
+        const canvas = this.getCanvas();
+        if (canvas) {
+          canvas.renderAll();
+        }
+      }
+
+      return Promise.resolve();
+    }
+
+    const { canvasImage } = this.graphics;
     if (!canvasImage) {
       return Promise.resolve();
     }
@@ -108,6 +167,14 @@ class Resize extends Component {
     }
 
     return Promise.resolve();
+  }
+
+  /**
+   * Compute union bounding box of all visible layers on canvas
+   * @returns {{left: number, top: number, width: number, height: number}|null}
+   */
+  getLayersBoundingBox() {
+    return calcLayersBoundingBox(this.getCanvas(), true);
   }
 
   /**
@@ -156,8 +223,8 @@ class Resize extends Component {
         });
       }
 
-      const canvasImage = this.getCanvasImage();
-      if (canvasImage) {
+      if (this._isLegacyCanvasImageMode()) {
+        const { canvasImage } = this.graphics;
         this._prevImageProps = {
           originX: canvasImage.originX,
           originY: canvasImage.originY,
@@ -174,6 +241,8 @@ class Resize extends Component {
             top: 0,
           })
           .setCoords();
+      } else {
+        this._prevArtboardSize = { ...dimensions };
       }
 
       this._resizezone = new Resizezone(canvas, {
@@ -196,6 +265,7 @@ class Resize extends Component {
   /**
    * End resizing
    */
+  // eslint-disable-next-line complexity
   end() {
     const canvas = this.getCanvas();
     if (!canvas) {
@@ -207,14 +277,17 @@ class Resize extends Component {
       this._resizezone = null;
       canvas.selection = true;
 
-      if (!this._appliedResize && this._prevImageProps) {
-        const canvasImage = this.getCanvasImage();
-        if (canvasImage) {
-          canvasImage.set(this._prevImageProps).setCoords();
+      if (!this._appliedResize) {
+        if (this._prevImageProps && this.graphics.canvasImage) {
+          this.graphics.canvasImage.set(this._prevImageProps).setCoords();
+          this.adjustCanvasDimensionBase();
+        } else if (this._prevArtboardSize && this.graphics.setArtboardDimension) {
+          this.graphics.setArtboardDimension(this._prevArtboardSize);
           this.adjustCanvasDimensionBase();
         }
       }
       this._prevImageProps = null;
+      this._prevArtboardSize = null;
       this._appliedResize = false;
 
       if (this.graphics && this.graphics.resumeObjectsInteraction) {
@@ -235,10 +308,10 @@ class Resize extends Component {
    * @private
    */
   _onZoneResizing({ width, height }) {
-    const canvasImage = this.getCanvasImage();
     const canvas = this.getCanvas();
 
-    if (canvasImage) {
+    if (this._isLegacyCanvasImageMode()) {
+      const { canvasImage } = this.graphics;
       canvasImage
         .set({
           originX: 'left',
@@ -249,8 +322,14 @@ class Resize extends Component {
           scaleY: height / canvasImage.height,
         })
         .setCoords();
-
       this._dimensions = { width, height };
+    } else {
+      const nextWidth = Math.max(1, Math.round(width));
+      const nextHeight = Math.max(1, Math.round(height));
+      if (this.graphics && this.graphics.setArtboardDimension) {
+        this.graphics.setArtboardDimension({ width: nextWidth, height: nextHeight });
+      }
+      this._dimensions = { width: nextWidth, height: nextHeight };
     }
 
     if (canvas) {
@@ -274,7 +353,16 @@ class Resize extends Component {
    * @private
    */
   _updateBackgroundDimensions(width, height) {
-    const canvasImage = this.getCanvasImage();
+    if (!this._isLegacyCanvasImageMode()) {
+      if (this.graphics && this.graphics.setArtboardDimension) {
+        this.graphics.setArtboardDimension({ width, height });
+      }
+      this._dimensions = { width, height };
+
+      return;
+    }
+
+    const { canvasImage } = this.graphics;
     if (!canvasImage) {
       return;
     }
@@ -330,7 +418,7 @@ class Resize extends Component {
   }
 
   /**
-   * Apply updated dimensions to canvas, image, resizezone and sync CSS display dimension
+   * Apply updated dimensions to canvas, image/artboard, resizezone and sync CSS display dimension
    * @param {number} width - Target width
    * @param {number} height - Target height
    * @private

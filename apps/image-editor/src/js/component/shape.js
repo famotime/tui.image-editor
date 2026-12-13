@@ -276,7 +276,8 @@ export default class Shape extends Component {
         return;
       }
       const hasFillOption = getFillTypeFromOption(options.fill) === 'filter';
-      const { canvasImage, createStaticCanvas } = this.graphics;
+      const canvasImage = this.graphics.getCanvasImage();
+      const { createStaticCanvas } = this.graphics;
 
       shapeObj.set(
         hasFillOption ? makeFabricFillOption(options, canvasImage, createStaticCanvas) : options
@@ -329,7 +330,7 @@ export default class Shape extends Component {
       const newStaticCanvas = this.graphics.createStaticCanvas();
 
       shapeObj.set(
-        makeFillPatternForFilter(this.graphics.canvasImage, filterOption, newStaticCanvas)
+        makeFillPatternForFilter(this.graphics.getCanvasImage(), filterOption, newStaticCanvas)
       );
       this._resetPositionFillFilter(shapeObj);
     }
@@ -380,7 +381,8 @@ export default class Shape extends Component {
       this.graphics && this.graphics.getScaledSelectionStyle
         ? this.graphics.getScaledSelectionStyle()
         : fObjectOptions.SELECTION_STYLE;
-    const { canvasImage, createStaticCanvas } = this.graphics;
+    const canvasImage = this.graphics.getCanvasImage();
+    const { createStaticCanvas } = this.graphics;
 
     options = extend(
       {},
@@ -593,8 +595,9 @@ export default class Shape extends Component {
     const fillImage = getFillImageFromShape(shapeObj);
     const { originalAngle } = getCustomProperty(fillImage, 'originalAngle');
 
-    if (this.graphics.canvasImage && this.graphics.canvasImage.angle !== originalAngle) {
-      reMakePatternImageSource(shapeObj, this.graphics.canvasImage);
+    const canvasImage = this.graphics.getCanvasImage();
+    if (canvasImage && canvasImage.angle !== originalAngle) {
+      reMakePatternImageSource(shapeObj, canvasImage);
     }
     const { originX, originY } = shapeObj;
 

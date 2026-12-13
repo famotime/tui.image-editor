@@ -7,17 +7,24 @@ const command = {
   name: commandNames.LOAD_IMAGE,
 
   /**
-   * Load a background (main) image
+   * Load an image and initialize the artboard
    * @param {Graphics} graphics - Graphics instance
    * @param {string} imageName - Image name
-   * @param {string} imgUrl - Image Url
+   * @param {string|fabric.Image} imgUrl - Image Url or fabric.Image
    * @returns {Promise}
    */
   execute(graphics, imageName, imgUrl) {
     const loader = graphics.getComponent(IMAGE_LOADER);
+    const prevCanvasSize = graphics.getCanvasSize
+      ? graphics.getCanvasSize()
+      : { width: 0, height: 0 };
     const prevImage = loader.getCanvasImage();
-    const prevImageWidth = prevImage ? prevImage.width : 0;
-    const prevImageHeight = prevImage ? prevImage.height : 0;
+    const prevImageWidth = prevCanvasSize.width || (prevImage ? prevImage.width : 0);
+    const prevImageHeight = prevCanvasSize.height || (prevImage ? prevImage.height : 0);
+    const prevArtboard = graphics.getArtboard
+      ? graphics.getArtboard()
+      : { width: 0, height: 0, background: 'transparent' };
+    const prevLegacyCanvasImage = graphics.canvasImage;
     const objects = graphics.removeAll(true).filter((objectItem) => objectItem.type !== 'cropzone');
 
     objects.forEach((objectItem) => {
@@ -28,7 +35,8 @@ const command = {
 
     this.undoData = {
       name: loader.getImageName(),
-      image: prevImage,
+      image: prevLegacyCanvasImage,
+      artboard: prevArtboard,
       objects,
     };
 
@@ -42,8 +50,12 @@ const command = {
       }))
       ['catch']((err) => {
         graphics.add(objects);
-        if (prevImage) {
-          return loader.load(this.undoData.name, prevImage).then(() => Promise.reject(err));
+        if (prevLegacyCanvasImage) {
+          graphics.setCanvasImage(this.undoData.name, prevLegacyCanvasImage);
+        }
+        if (graphics.setArtboardDimension && prevArtboard) {
+          graphics.setArtboardDimension(prevArtboard);
+          graphics.adjustCanvasDimension();
         }
 
         return Promise.reject(err);
@@ -56,10 +68,35 @@ const command = {
    */
   undo(graphics) {
     const loader = graphics.getComponent(IMAGE_LOADER);
-    const { objects, name, image } = this.undoData;
+    const { objects, name, image, artboard } = this.undoData;
 
     graphics.removeAll(true);
     graphics.add(objects);
+
+    if (image) {
+      graphics.setCanvasImage(name, image);
+      graphics.adjustCanvasDimension();
+
+      return Promise.resolve(image);
+    }
+
+    graphics.setCanvasImage(name, null);
+    if (graphics.setArtboardDimension && artboard) {
+      graphics.setArtboardDimension({
+        width: artboard.width || 0,
+        height: artboard.height || 0,
+      });
+      if (graphics.setArtboardBackground && artboard.background) {
+        graphics.setArtboardBackground(artboard.background);
+      }
+      if (artboard.width > 0 && artboard.height > 0) {
+        graphics.adjustCanvasDimension();
+      } else {
+        graphics.getCanvas().renderAll();
+      }
+
+      return Promise.resolve();
+    }
 
     return loader.load(name, image);
   },
