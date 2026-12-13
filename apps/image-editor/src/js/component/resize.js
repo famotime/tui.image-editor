@@ -79,6 +79,7 @@ class Resize extends Component {
     if (!canvasImage) {
       return Promise.resolve();
     }
+    this._appliedResize = true;
 
     const { width, height, scaleX, scaleY } = canvasImage;
     const { width: dimensionsWidth, height: dimensionsHeight } = dimensions;
@@ -146,6 +147,7 @@ class Resize extends Component {
       dimensions.width && initialCssWidth ? initialCssWidth / dimensions.width : 1;
 
     if (!this._resizezone) {
+      this._appliedResize = false;
       if (this.graphics && this.graphics.suspendObjectsInteraction) {
         this.graphics.suspendObjectsInteraction();
       } else {
@@ -156,6 +158,14 @@ class Resize extends Component {
 
       const canvasImage = this.getCanvasImage();
       if (canvasImage) {
+        this._prevImageProps = {
+          originX: canvasImage.originX,
+          originY: canvasImage.originY,
+          left: canvasImage.left,
+          top: canvasImage.top,
+          scaleX: canvasImage.scaleX,
+          scaleY: canvasImage.scaleY,
+        };
         canvasImage
           .set({
             originX: 'left',
@@ -197,6 +207,16 @@ class Resize extends Component {
       this._resizezone = null;
       canvas.selection = true;
 
+      if (!this._appliedResize && this._prevImageProps) {
+        const canvasImage = this.getCanvasImage();
+        if (canvasImage) {
+          canvasImage.set(this._prevImageProps).setCoords();
+          this.adjustCanvasDimensionBase();
+        }
+      }
+      this._prevImageProps = null;
+      this._appliedResize = false;
+
       if (this.graphics && this.graphics.resumeObjectsInteraction) {
         this.graphics.resumeObjectsInteraction();
       } else {
@@ -206,6 +226,7 @@ class Resize extends Component {
       }
       canvas.renderAll();
     }
+    this._originalDimensions = null;
   }
 
   /**

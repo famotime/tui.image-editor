@@ -140,45 +140,6 @@ describe('UI', () => {
     });
   });
 
-  describe('_setEditorPosition()', () => {
-    beforeEach(() => {
-      ui._editorElement = document.createElement('div');
-      jest.spyOn(ui, '_getCanvasMaxDimension').mockReturnValue({ width: 300, height: 300 });
-    });
-
-    it('should be reflected in the bottom of the editor position', () => {
-      ui.submenu = true;
-
-      ui._setEditorPosition('bottom');
-
-      expect(ui._editorElement.style).toMatchObject({ top: '150px', left: '0px' });
-    });
-
-    it('should be reflected in the top of the editor position', () => {
-      ui.submenu = true;
-
-      ui._setEditorPosition('top');
-
-      expect(ui._editorElement.style).toMatchObject({ top: '-150px', left: '0px' });
-    });
-
-    it('should be reflected in the left, right of the editor position', () => {
-      ui.submenu = true;
-
-      ui._setEditorPosition('left');
-
-      expect(ui._editorElement.style).toMatchObject({ top: '0px', left: '-150px' });
-    });
-
-    it('should be reflected in the right of the editor position', () => {
-      ui.submenu = true;
-
-      ui._setEditorPosition('right');
-
-      expect(ui._editorElement.style).toMatchObject({ top: '0px', left: '150px' });
-    });
-  });
-
   describe('Toolbar Overflow & More Menu', () => {
     it('should create more menu element and dropdown panel in help menu bar', () => {
       expect(ui._moreMenuElement).toBeDefined();

@@ -893,6 +893,20 @@ export default {
       return null;
     }
 
+    const filtersLen = canvasImage.filters ? canvasImage.filters.length : 0;
+    const cache = this._mosaicPatternCache;
+    if (
+      cache &&
+      cache.canvasImage === canvasImage &&
+      cache.mosaicSize === mosaicSize &&
+      cache.width === canvas.width &&
+      cache.height === canvas.height &&
+      cache.angle === canvasImage.angle &&
+      cache.filtersLen === filtersLen
+    ) {
+      return cache.resultCanvas;
+    }
+
     const tempCanvas = document.createElement('canvas');
     tempCanvas.width = canvas.width;
     tempCanvas.height = canvas.height;
@@ -908,7 +922,18 @@ export default {
     img.filters.push(pixelateFilter);
     img.applyFilters();
 
-    return img.toCanvasElement();
+    const resultCanvas = img.toCanvasElement();
+    this._mosaicPatternCache = {
+      canvasImage,
+      mosaicSize,
+      width: canvas.width,
+      height: canvas.height,
+      angle: canvasImage.angle,
+      filtersLen,
+      resultCanvas,
+    };
+
+    return resultCanvas;
   },
 
   /**
@@ -1133,30 +1158,6 @@ export default {
       }
     };
 
-    const discardIfActive = (canvas, target) => {
-      if (canvas.getActiveObject() === target) {
-        canvas.discardActiveObject();
-      }
-    };
-
-    const unlockBackgroundAsLayer = () => {
-      const canvas = this._graphics.getCanvas();
-      const bgObj = canvas.backgroundImage;
-      if (!bgObj) {
-        return;
-      }
-      canvas.backgroundImage = null;
-      bgObj.set({ selectable: true, evented: true, lockMovementX: false, lockMovementY: false });
-      bgObj.layerName = this.getImageName() || 'Background';
-      this._graphics.setCanvasImage('', null);
-      canvas.add(bgObj);
-      canvas.moveTo(bgObj, 0);
-      this._graphics.createObjectProperties(bgObj);
-      canvas.setActiveObject(bgObj);
-      canvas.renderAll();
-      refreshLayerPanel();
-    };
-
     return extend(
       {
         addImage: (file) => this._mainAction().addImage(file),
@@ -1164,85 +1165,34 @@ export default {
           this.execute(commandNames.CHANGE_LAYER_ORDER, id, targetIndex),
         setLayerOpacity: (id, opacity) =>
           this.execute(commandNames.CHANGE_LAYER_OPACITY, id, opacity),
-        setLayerVisibility: (id, visible) => {
-          const target = resolveLayerTarget(id);
-          if (!target) {
-            return;
-          }
-          const canvas = this._graphics.getCanvas();
-          target.set('visible', visible);
-          if (!visible) {
-            discardIfActive(canvas, target);
-          }
-          canvas.renderAll();
-        },
+        setLayerVisibility: (id, visible) =>
+          this.execute(commandNames.UPDATE_LAYER, 'visibility', id, { visible }).then(
+            refreshLayerPanel
+          ),
         setLayerLock: (id, locked) => {
           if (id === 'background') {
-            unlockBackgroundAsLayer();
+            return this.execute(commandNames.UPDATE_LAYER, 'unlockBackground', id, {
+              defaultName: this.getImageName() || 'Background',
+            }).then(refreshLayerPanel);
+          }
 
-            return;
-          }
-          const target = resolveLayerTarget(id);
-          if (!target) {
-            return;
-          }
-          const canvas = this._graphics.getCanvas();
-          target.set({
-            locked,
-            __isLayerLocked: locked,
-            selectable: !locked,
-            evented: !locked,
-            lockMovementX: locked,
-            lockMovementY: locked,
-            lockRotation: locked,
-            lockScalingX: locked,
-            lockScalingY: locked,
-          });
-          if (locked) {
-            discardIfActive(canvas, target);
-          }
-          canvas.renderAll();
+          return this.execute(commandNames.UPDATE_LAYER, 'lock', id, { locked }).then(
+            refreshLayerPanel
+          );
         },
         removeLayer: (id) => {
           if (id === 'background') {
-            const canvas = this._graphics.getCanvas();
-            canvas.backgroundImage = null;
-            this._graphics.setCanvasImage('', null);
-            canvas.renderAll();
-            refreshLayerPanel();
-
-            return Promise.resolve();
+            return this.execute(commandNames.UPDATE_LAYER, 'removeBackground', id).then(
+              refreshLayerPanel
+            );
           }
 
           return resolveLayerTarget(id) ? this.removeObject(id) : Promise.resolve();
         },
-        cloneLayer: (id) => {
-          const target = resolveLayerTarget(id);
-          if (!target) {
-            return;
-          }
-          target.clone((cloned) => {
-            cloned.set({
-              left: target.left + 20,
-              top: target.top + 20,
-              evented: true,
-              selectable: true,
-            });
-            cloned.layerName = `${target.layerName || target.type || 'Object'} Copy`;
-            const canvas = this._graphics.getCanvas();
-            canvas.add(cloned);
-            this._graphics.createObjectProperties(cloned);
-            canvas.setActiveObject(cloned);
-            canvas.renderAll();
-            refreshLayerPanel();
-          });
-        },
-        renameLayer: (id, name) => {
-          const target = resolveLayerTarget(id);
-          if (target) {
-            target.layerName = name;
-          }
-        },
+        cloneLayer: (id) =>
+          this.execute(commandNames.UPDATE_LAYER, 'clone', id).then(refreshLayerPanel),
+        renameLayer: (id, name) =>
+          this.execute(commandNames.UPDATE_LAYER, 'rename', id, { name }).then(refreshLayerPanel),
         selectLayer: (id) => {
           if (!this._graphics) {
             return;

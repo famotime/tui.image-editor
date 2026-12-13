@@ -1,5 +1,6 @@
 import commandFactory from '@/factory/command';
-import { commandNames } from '@/consts';
+import { commandNames, rejectMessages } from '@/consts';
+import { findLayerTarget } from '@/helper/layerCommandHelper';
 
 const command = {
   name: commandNames.CHANGE_LAYER_ORDER,
@@ -13,19 +14,15 @@ const command = {
    */
   execute(graphics, objectId, toIndex) {
     const canvas = graphics.getCanvas();
-    const object =
-      graphics.getObject(objectId) ||
-      graphics.getObject(Number(objectId)) ||
-      (canvas &&
-        canvas.getObjects().find((item) => String(item.id || item.__fe_id) === String(objectId)));
+    const object = findLayerTarget(graphics, objectId, false);
 
     if (!object) {
-      return Promise.reject(new Error('Object not found'));
+      return Promise.reject(rejectMessages.noObject);
     }
 
     const fromIndex = canvas.getObjects().indexOf(object);
     if (fromIndex === -1) {
-      return Promise.reject(new Error('Object not in canvas objects'));
+      return Promise.reject(rejectMessages.noObject);
     }
 
     canvas.moveTo(object, toIndex);
@@ -51,13 +48,7 @@ const command = {
    */
   undo(graphics) {
     const canvas = graphics.getCanvas();
-    const object =
-      graphics.getObject(this.undoData.objectId) ||
-      graphics.getObject(Number(this.undoData.objectId)) ||
-      (canvas &&
-        canvas
-          .getObjects()
-          .find((item) => String(item.id || item.__fe_id) === String(this.undoData.objectId)));
+    const object = findLayerTarget(graphics, this.undoData.objectId, false);
 
     if (object) {
       canvas.moveTo(object, this.undoData.fromIndex);

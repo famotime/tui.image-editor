@@ -4,12 +4,6 @@ import { componentNames, commandNames } from '@/consts';
 const { ROTATION } = componentNames;
 
 /**
- * Cached data for undo
- * @type {Object}
- */
-let cachedUndoDataForSilent = null;
-
-/**
  * Make undo data
  * @param {Component} rotationComp - rotation component
  * @returns {object} - undodata
@@ -42,7 +36,7 @@ const command = {
       const undoData = makeUndoData(rotationComp);
       targetId = undoData.targetId;
 
-      cachedUndoDataForSilent = this.setUndoData(undoData, cachedUndoDataForSilent, isSilent);
+      this.setUndoDataForGraphics(graphics, command.name, undoData, isSilent);
     }
 
     return rotationComp[type](angle, targetId);
@@ -54,14 +48,14 @@ const command = {
    */
   undo(graphics) {
     const rotationComp = graphics.getComponent(ROTATION);
-    const [, type, angle] = this.args;
+    const [, type] = this.args;
     const targetId = this.undoData ? this.undoData.targetId : null;
 
-    if (type === 'setAngle') {
-      return rotationComp[type](this.undoData.angle, targetId);
+    if (type === 'setAngle' || typeof this.undoData.angle === 'number') {
+      return rotationComp.setAngle(this.undoData.angle, targetId);
     }
 
-    return rotationComp.rotate(-angle, targetId);
+    return Promise.resolve();
   },
 };
 

@@ -151,9 +151,13 @@ class Lasso extends Component {
     } else {
       this._points.push({ x, y });
       this._selectionHelper.set({ points: this._points });
+      if (this._selectionHelper._setPositionDimensions) {
+        this._selectionHelper._setPositionDimensions({});
+      }
+      this._selectionHelper.setCoords();
     }
 
-    canvas.renderAll();
+    canvas.requestRenderAll();
   }
 
   /**

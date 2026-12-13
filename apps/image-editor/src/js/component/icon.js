@@ -228,7 +228,7 @@ class Icon extends Component {
     });
 
     this._icon.setCoords();
-    canvas.renderAll();
+    canvas.requestRenderAll();
   }
 
   /**

@@ -55,6 +55,9 @@ class Invoker {
       .execute(...args)
       .then((value) => {
         if (!this._isSilent) {
+          if (!isRedo) {
+            this.clearRedoStack();
+          }
           this.pushUndoStack(command);
 
           this.fire(isRedo ? eventNames.AFTER_REDO : eventNames.EXECUTE_COMMAND, command);
@@ -174,11 +177,7 @@ class Invoker {
       return Promise.reject(rejectMessages.invalidParameters);
     }
 
-    return this._invokeExecution(command).then((value) => {
-      this.clearRedoStack();
-
-      return value;
-    });
+    return this._invokeExecution(command);
   }
 
   /**
@@ -195,12 +194,17 @@ class Invoker {
       command = null;
     }
     if (command) {
-      promise = this._invokeUndo(command)['catch']((err) => {
-        this.pushUndoStack(command, true);
+      promise = this._invokeUndo(command)
+        .then((value) => {
+          this._fireUndoStackChanged();
 
-        return Promise.reject(err);
-      });
-      this._fireUndoStackChanged();
+          return value;
+        })
+        ['catch']((err) => {
+          this.pushUndoStack(command, true);
+
+          return Promise.reject(err);
+        });
     } else {
       message = rejectMessages.undo;
       if (this._isLocked) {
@@ -226,12 +230,17 @@ class Invoker {
       command = null;
     }
     if (command) {
-      promise = this._invokeExecution(command, true)['catch']((err) => {
-        this.pushRedoStack(command, true);
+      promise = this._invokeExecution(command, true)
+        .then((value) => {
+          this._fireRedoStackChanged();
 
-        return Promise.reject(err);
-      });
-      this._fireRedoStackChanged();
+          return value;
+        })
+        ['catch']((err) => {
+          this.pushRedoStack(command, true);
+
+          return Promise.reject(err);
+        });
     } else {
       message = rejectMessages.redo;
       if (this._isLocked) {

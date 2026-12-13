@@ -187,7 +187,7 @@ class Line extends Component {
 
     this._line.setCoords();
 
-    canvas.renderAll();
+    canvas.requestRenderAll();
   }
 
   /**

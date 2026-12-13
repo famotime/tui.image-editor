@@ -6,7 +6,6 @@
 
 ## 🚩 Table of Contents
 
-- [Collect statistics on the use of open source](#collect-statistics-on-the-use-of-open-source)
 - [Install](#-install)
   - [Using npm](#using-npm)
 - [Usage](#-usage)
@@ -15,20 +14,6 @@
   - [Instance Methods](#Instance-Methods)
   - [Getting the root element](#Getting-the-root-element)
   - [Events](#events)
-
-## Collect statistics on the use of open source
-
-React Wrapper of TOAST UI Image Editor applies Google Analytics (GA) to collect statistics on the use of open source, in order to identify how widely TOAST UI Image Editor is used throughout the world. It also serves as important index to determine the future course of projects. location.hostname (e.g. > “ui.toast.com") is to be collected and the sole purpose is nothing but to measure statistics on the usage. To disable GA, use the `usageStatistics` props like the example below.
-
-```js
-<ImageEditor usageStatistics={false} />
-```
-
-Or, include `tui-code-snippet.js` (**v1.4.0** or **later**) and then immediately write the options as follows:
-
-```js
-tui.usageStatistics = false;
-```
 
 ## 💾 Install
 
@@ -42,11 +27,12 @@ npm install --save @toast-ui/react-image-editor
 
 ### Import
 
-You can use Toast UI Image Editor for React as a ECMAScript module or a CommonJS module. As this module does not contain CSS files, you should import `tui-image-editor.css` from `tui-image-editor/dist` manually.
+You can use TOAST UI Image Editor for React as an ECMAScript module or a CommonJS module. As this module does not bundle CSS files, import `tui-color-picker.css` and `tui-image-editor.css` manually.
 
 - Using ECMAScript module
 
 ```js
+import 'tui-color-picker/dist/tui-color-picker.css';
 import 'tui-image-editor/dist/tui-image-editor.css';
 import ImageEditor from '@toast-ui/react-image-editor';
 ```
@@ -54,6 +40,7 @@ import ImageEditor from '@toast-ui/react-image-editor';
 - Using CommonJS module
 
 ```js
+require('tui-color-picker/dist/tui-color-picker.css');
 require('tui-image-editor/dist/tui-image-editor.css');
 const ImageEditor = require('@toast-ui/react-image-editor');
 ```
@@ -89,18 +76,21 @@ const MyComponent = () => (
       cornerSize: 20,
       rotatingPointOffset: 70,
     }}
-    usageStatistics={true}
   />
 );
 ```
 
 #### Theme
 
-Importing `black/white-theme.js` file is not working directly import yet. You want to use a white theme, please write own theme object by copy and paste.
+You can customize theme tokens by passing an override object via `includeUI.theme` (e.g., `common.*`, `menu.*`, `submenu.*`).
+
+#### Static Helpers
+
+Core static helpers such as `ImageEditor.localeZhCN`, `ImageEditor.FEATURE_FLAGS`, `ImageEditor.isMenuEnabled`, and `ImageEditor.getEnabledMenus` are forwarded on the `ImageEditor` component export.
 
 ### Instance Methods
 
-For using [instance methods of TOAST UI Image Editor](https://nhn.github.io/tui.date-picker/latest/DatePicker#createCalendar), first thing to do is creating Refs of wrapper component using [`createRef()`](https://reactjs.org/docs/refs-and-the-dom#creating-refs). But the wrapper component does not provide a way to call instance methods of TOAST UI Image Editor directly. Instead, you can call `getInstance()` method of the wrapper component to get the instance, and call the methods on it.
+For using [instance methods of TOAST UI Image Editor](https://nhn.github.io/tui.image-editor/latest/ImageEditor), create a ref via [`createRef()`](https://reactjs.org/docs/refs-and-the-dom#creating-refs) and call `getInstance()` on the wrapper component to access the underlying `ImageEditor` instance.
 
 ```js
 const imageEditorOptions = {

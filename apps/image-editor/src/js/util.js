@@ -16,7 +16,6 @@ import {
 
 const FLOATING_POINT_DIGIT = 2;
 const CSS_PREFIX = 'tui-image-editor-';
-let hostnameSent = false;
 let lastId = 0;
 
 export function stamp(obj) {
@@ -77,17 +76,6 @@ export function toInteger(value) {
  */
 export function isSupportFileApi() {
   return !!(window.File && window.FileList && window.FileReader);
-}
-
-/**
- * send hostname
- */
-export function sendHostName() {
-  if (hostnameSent) {
-    return;
-  }
-  hostnameSent = true;
-  // Google Universal Analytics (UA-*) was shut down in 2023. Kept as no-op for backward compatibility.
 }
 
 /**
@@ -351,6 +339,11 @@ export function getHistoryTitle(command) {
     ADD_IMAGE_OBJECT,
     REMOVE_OBJECT,
     RESIZE_IMAGE,
+    COMPRESS_IMAGE,
+    CHANGE_LAYER_ORDER,
+    CHANGE_LAYER_OPACITY,
+    CROP_IMAGE_OBJECT,
+    UPDATE_LAYER,
   } = commandNames;
   const { name, args } = command;
   let historyInfo;
@@ -384,13 +377,28 @@ export function getHistoryTitle(command) {
       historyInfo = { name: historyNames.CLEAR_OBJECTS, detail: 'All' };
       break;
     case ADD_IMAGE_OBJECT:
-      historyInfo = { name: historyNames.ADD_IMAGE_OBJECT, detail: 'Add' };
+      historyInfo = { name: historyNames.ADD_IMAGE, detail: 'Add' };
       break;
     case ADD_TEXT:
       historyInfo = { name: historyNames.ADD_TEXT };
       break;
     case RESIZE_IMAGE:
       historyInfo = { name: historyNames.RESIZE, detail: `${~~args[1].width}x${~~args[1].height}` };
+      break;
+    case COMPRESS_IMAGE:
+      historyInfo = { name: historyNames.COMPRESS };
+      break;
+    case CHANGE_LAYER_ORDER:
+      historyInfo = { name: historyNames.CHANGE_LAYER_ORDER };
+      break;
+    case CHANGE_LAYER_OPACITY:
+      historyInfo = { name: historyNames.CHANGE_LAYER_OPACITY };
+      break;
+    case CROP_IMAGE_OBJECT:
+      historyInfo = { name: historyNames.CROP_IMAGE_OBJECT };
+      break;
+    case UPDATE_LAYER:
+      historyInfo = { name: historyNames.UPDATE_LAYER, detail: args[1] };
       break;
 
     default:

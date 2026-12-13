@@ -1,4 +1,5 @@
 import commandFactory from '@/factory/command';
+import { redoStoredObject } from '@/interface/command';
 import { componentNames, commandNames } from '@/consts';
 
 const { SHAPE } = componentNames;
@@ -24,6 +25,10 @@ const command = {
    * @returns {Promise}
    */
   execute(graphics, type, options) {
+    if (this.undoData.object) {
+      return redoStoredObject(graphics, this.undoData.object);
+    }
+
     const shapeComp = graphics.getComponent(SHAPE);
 
     return shapeComp.add(type, options).then((objectProps) => {

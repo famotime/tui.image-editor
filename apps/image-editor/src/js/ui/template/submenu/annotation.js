@@ -117,13 +117,11 @@ export default ({ locale }) => `
             </div>
         </li>
         
-        <!-- 字体大小滑块（另起一行，全宽延伸，符合原生布局） -->
-        <li class="tui-image-editor-newline tui-image-editor-range-wrap custom-annotation-range-wrap">
+        <!-- 字体大小滑块 -->
+        <li class="tui-image-editor-newline tui-image-editor-range-wrap short custom-annotation-range-wrap" tooltip-content="${locale.localize('Text size')} (px)">
             <label class="range">${locale.localize('Text size')}</label>
-            <div class="custom-slider-container">
-                <input type="range" min="12" max="60" value="20" class="custom-tui-slider tie-annotation-fontsize-range" />
-            </div>
-            <input class="tui-image-editor-range-value tie-annotation-fontsize-input" value="20" type="number" min="12" max="60" />
+            <div class="tie-annotation-fontsize-range"></div>
+            <input class="tui-image-editor-range-value tie-annotation-fontsize-input" value="20" />
         </li>
     </ul>
 `;

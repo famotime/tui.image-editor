@@ -51,6 +51,14 @@ const zhCN = {
   Order: '图层顺序',
   Collapse: '折叠',
   Expand: '展开工具',
+  'Expand Layers': '展开图层',
+  'Drag to reorder': '拖拽排序',
+  Hide: '隐藏',
+  Show: '显示',
+  Unlock: '解锁',
+  Lock: '锁定',
+  'Click to unlock as normal layer': '点击解锁为普通图层',
+  'Background cannot be deleted': '底图不可删除',
 
   // 裁剪
   Custom: '自定义',

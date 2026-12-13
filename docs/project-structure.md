@@ -10,7 +10,7 @@ This repository is a Lerna and npm workspaces monorepo. Package source is under 
 
 ## Core Package Layout
 
-- `apps/image-editor/src/index.js`: public entry point. Loads polyfills, CSS, command registrations, feature flag exports, and exports `ImageEditor`.
+- `apps/image-editor/src/index.js`: public entry point. Loads CSS, command registrations, feature flag exports, and exports `ImageEditor`.
 - `apps/image-editor/src/js/imageEditor.js`: public API facade and coordinator for `Invoker`, `Graphics`, `Ui`, command execution, keyboard shortcuts, and external events.
 - `apps/image-editor/src/js/action.js`: UI action mixin mapping UI interactions to commands and component calls.
 - `apps/image-editor/src/js/graphics.js`: Fabric canvas owner. Manages canvas objects, drawing mode lifecycle via `EditorStateMachine`, component lookup, copy/paste, zoom, and image dimensions.
@@ -20,7 +20,7 @@ This repository is a Lerna and npm workspaces monorepo. Package source is under 
 - `apps/image-editor/src/js/component/*`: feature components (`annotation`, `compress`, `cropper`, `eraser`, `filter`, `flip`, `freeDrawing`, `icon`, `imageLoader`, `lasso`, `line`, `resize`, `rotation`, `shape`, `text`, `zoom`).
 - `apps/image-editor/src/js/drawingMode/*`: mutually exclusive drawing mode implementations matching `component/*`.
 - `apps/image-editor/src/js/command/*`: undoable command modules registered by import side effects and executed through `Invoker`.
-- `apps/image-editor/src/js/extension/*`: Fabric.js object/filter extensions (`arrowLine`, `blur`, `colorFilter`, `compresszone`, `cropzone`, `emboss`, `mask`, `resizezone`, `sharpen`).
+- `apps/image-editor/src/js/extension/*`: Fabric.js object/filter extensions (`arrowLine`, `colorFilter`, `compresszone`, `cropzone`, `emboss`, `mask`, `resizezone`, `sharpen`).
 - `apps/image-editor/src/js/helper/*`: focused helpers including `arrowDrawHelper.js`, `dragCloneHelper.js`, `selectionModifyHelper.js`, `shapeFilterFillHelper.js`, `shapeResizeHelper.js`, and `imagetracer.js`.
 - `apps/image-editor/src/js/featureFlags/featureFlags.js`: build-time static UI feature flags (`menus`, `helpMenus`, `panels.layer`) and query helpers.
 - `apps/image-editor/src/js/eventBinder.js`: shared event-map binding helper.
@@ -40,7 +40,7 @@ This repository is a Lerna and npm workspaces monorepo. Package source is under 
 - `apps/react-image-editor/tests/index.spec.js`: React wrapper lifecycle and event binding tests.
 - `apps/vue-image-editor/src/ImageEditor.vue`: Vue 2 component wrapper.
 - `apps/vue-image-editor/src/options.js`: Vue wrapper option merge helper.
-- `apps/vue-image-editor/tests/options.spec.js`: Vue option merge tests.
+- `apps/vue-image-editor/tests/`: Vue wrapper option merge and component lifecycle tests (`options.spec.js`, `imageEditor.spec.js`).
 
 ## Tests & Checks
 

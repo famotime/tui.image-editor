@@ -26,16 +26,26 @@ declare namespace tuiImageEditor {
     'downloadButton.fontSize'?: string;
     'menu.normalIcon.path'?: string;
     'menu.normalIcon.name'?: string;
+    'menu.normalIcon.color'?: string;
     'menu.activeIcon.path'?: string;
     'menu.activeIcon.name'?: string;
+    'menu.activeIcon.color'?: string;
+    'menu.disabledIcon.path'?: string;
+    'menu.disabledIcon.name'?: string;
+    'menu.disabledIcon.color'?: string;
+    'menu.hoverIcon.path'?: string;
+    'menu.hoverIcon.name'?: string;
+    'menu.hoverIcon.color'?: string;
     'menu.iconSize.width'?: string;
     'menu.iconSize.height'?: string;
     'submenu.backgroundColor'?: string;
     'submenu.partition.color'?: string;
     'submenu.normalIcon.path'?: string;
     'submenu.normalIcon.name'?: string;
+    'submenu.normalIcon.color'?: string;
     'submenu.activeIcon.path'?: string;
     'submenu.activeIcon.name'?: string;
+    'submenu.activeIcon.color'?: string;
     'submenu.iconSize.width'?: string;
     'submenu.iconSize.height'?: string;
     'submenu.normalLabel.color'?: string;
@@ -47,6 +57,9 @@ declare namespace tuiImageEditor {
     'range.pointer.color'?: string;
     'range.bar.color'?: string;
     'range.subbar.color'?: string;
+    'range.disabledPointer.color'?: string;
+    'range.disabledBar.color'?: string;
+    'range.disabledSubbar.color'?: string;
     'range.value.color'?: string;
     'range.value.fontWeight'?: string;
     'range.value.fontSize'?: string;
@@ -68,8 +81,14 @@ declare namespace tuiImageEditor {
     top?: number;
   }
 
+  interface IShapeFillOption {
+    type: 'color' | 'filter' | string;
+    color?: string;
+    filter?: IFilterOptions[];
+  }
+
   interface IShapeOptions {
-    fill?: string;
+    fill?: string | IShapeFillOption;
     stroke?: string;
     strokeWidth?: number;
     width?: number;
@@ -169,6 +188,7 @@ declare namespace tuiImageEditor {
       name: string;
     };
     theme?: IThemeConfig;
+    locale?: Record<string, string>;
     menu?: string[];
     initMenu?: string;
     uiSize?: {
@@ -243,6 +263,8 @@ declare namespace tuiImageEditor {
     cssMaxHeight?: number;
     usageStatistics?: boolean;
     selectionStyle?: ISelectionStyleConfig;
+    applyCropSelectionStyle?: boolean;
+    applyGroupSelectionStyle?: boolean;
   }
 
   interface IUIDimension {
@@ -263,7 +285,7 @@ declare namespace tuiImageEditor {
   }
 
   interface UI {
-    resizeEditor(dimension: IEditorSize): Promise<void>;
+    resizeEditor(dimension?: IEditorSize): void;
   }
 
   interface IFeatureFlagsConfig {
@@ -292,7 +314,7 @@ declare namespace tuiImageEditor {
     public ui: UI;
 
     public addIcon(type: string, options?: IIconOptions): Promise<IObjectProps>;
-    public addImageObject(imgUrl: string): Promise<void>;
+    public addImageObject(imgUrl: string): Promise<IObjectProps>;
     public addShape(type: string, options?: IShapeOptions): Promise<IObjectProps>;
     public addText(text: string, options?: IGenerateTextOptions): Promise<ITextObjectProps>;
     public applyFilter(
@@ -314,21 +336,32 @@ declare namespace tuiImageEditor {
     public clearRedoStack(): void;
     public clearUndoStack(): void;
     public crop(rect: IRectConfig): Promise<ICropResolveObject>;
+    public getCropTargetObject(): any;
     public deactivateAll(): void;
     public destroy(): void;
     public discardSelection(): void;
+    public execute(commandName: string, ...args: any[]): Promise<any>;
+    public executeSilent(commandName: string, ...args: any[]): Promise<any>;
     public flipX(): Promise<IFlipXYResolveObject>;
     public flipY(): Promise<IFlipXYResolveObject>;
     public getCanvasSize(): ICanvasSize;
     public getCropzoneRect(): IRectConfig;
     public getDrawingMode(): string;
     public getImageName(): string;
-    public getObjectPosition(id: number, originX: string, originY: string): ICanvasSize;
+    public getObject(id: number | string): any;
+    public getObjectPosition(
+      id: number,
+      originX: string,
+      originY: string
+    ): { x: number; y: number } | null;
     public getObjectProperties(
       id: number,
       keys: string | string[] | IGraphicObjectProps
     ): IGraphicObjectProps;
     public hasFilter(type: string): boolean;
+    public hideAllObjects(): void;
+    public showAllObjects(): void;
+    public toggleAllObjectsVisibility(): boolean;
     public isEmptyRedoStack(): boolean;
     public isEmptyUndoStack(): boolean;
     public loadImageFromFile(imgFile: File, imageName?: string): Promise<ICropResolveObject>;
@@ -344,16 +377,21 @@ declare namespace tuiImageEditor {
     public setAngle(angle: AngleType, isSilent?: boolean): Promise<AngleType>;
     public setBrush(option: IBrushOptions): void;
     public setCropzoneRect(mode?: number): void;
+    public setDrawingIcon(type: string, iconColor?: string): void;
     public setDrawingShape(type: string, options?: IShapeOptions): void;
     public setObjectPosition(id: number, posInfo?: IPositionConfig): Promise<void>;
     public setObjectProperties(id: number, keyValue?: IGraphicObjectProps): Promise<void>;
-    public setObjectPropertiesQuietly(id: number, keyValue?: IGraphicObjectProps): Promise<void>;
+    public setObjectPropertiesQuietly(id: number, keyValue?: IGraphicObjectProps): void;
     public startDrawingMode(mode: string, option?: { width?: number; color?: string }): boolean;
     public stopDrawingMode(): void;
     public toDataURL(options?: IToDataURLOptions): string;
+    public resize(dimensions: ICanvasSize): Promise<void>;
     public compress(options?: { quality?: number; format?: string }): Promise<any>;
+    public zoom(options: { x: number; y: number; zoomLevel?: number }): void;
+    public resetZoom(): void;
     public undo(iterationCount?: number): Promise<any>;
     public on(eventName: string, handler: (...args: any[]) => void): void;
+    public off(eventName: string, handler?: (...args: any[]) => void): void;
     public clearPersistentConfig(): void;
     public getPersistentConfig(): Record<string, any>;
   }

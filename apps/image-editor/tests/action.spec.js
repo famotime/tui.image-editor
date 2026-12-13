@@ -1,12 +1,18 @@
 import { fabric } from 'fabric';
 import ImageEditor from '@/imageEditor';
+import { FEATURE_FLAGS } from '@/featureFlags/featureFlags';
 
 import '@/command/loadImage';
+import '@/command/updateLayer';
 
 describe('UI', () => {
   let actions, imageEditorMock, mockImage;
+  let originalMenus, originalHelpMenus, originalPanels;
 
   beforeEach(() => {
+    originalMenus = { ...FEATURE_FLAGS.menus };
+    originalHelpMenus = { ...FEATURE_FLAGS.helpMenus };
+    originalPanels = { ...FEATURE_FLAGS.panels };
     imageEditorMock = new ImageEditor(document.createElement('div'), {
       includeUI: {
         loadImage: false,
@@ -18,6 +24,18 @@ describe('UI', () => {
     actions = imageEditorMock.getActions();
     mockImage = new fabric.Image();
     imageEditorMock._graphics.setCanvasImage('mockImage', mockImage);
+  });
+
+  afterEach(() => {
+    Object.assign(FEATURE_FLAGS.menus, originalMenus);
+    Object.assign(FEATURE_FLAGS.helpMenus, originalHelpMenus);
+    Object.assign(FEATURE_FLAGS.panels, originalPanels);
+    if (imageEditorMock) {
+      imageEditorMock.destroy();
+    }
+    if (typeof localStorage !== 'undefined') {
+      localStorage.clear();
+    }
   });
 
   describe('mainAction', () => {
@@ -698,7 +716,7 @@ describe('UI', () => {
   });
 
   describe('layerAction', () => {
-    it('toggles layer visibility and discards active selection when hiding', () => {
+    it('toggles layer visibility and discards active selection when hiding', async () => {
       imageEditorMock.ui.activeMenuEvent();
       const canvas = imageEditorMock._graphics.getCanvas();
       const rect = new fabric.Rect({ width: 40, height: 40 });
@@ -706,13 +724,13 @@ describe('UI', () => {
       imageEditorMock._graphics.createObjectProperties(rect);
       canvas.setActiveObject(rect);
 
-      actions.layer.setLayerVisibility(rect.id, false);
+      await actions.layer.setLayerVisibility(rect.id, false);
 
       expect(rect.visible).toBe(false);
       expect(canvas.getActiveObject()).toBeNull();
     });
 
-    it('locks and unlocks regular object layers', () => {
+    it('locks and unlocks regular object layers', async () => {
       imageEditorMock.ui.activeMenuEvent();
       const canvas = imageEditorMock._graphics.getCanvas();
       const rect = new fabric.Rect({ width: 40, height: 40 });
@@ -720,36 +738,36 @@ describe('UI', () => {
       imageEditorMock._graphics.createObjectProperties(rect);
       canvas.setActiveObject(rect);
 
-      actions.layer.setLayerLock(rect.id, true);
+      await actions.layer.setLayerLock(rect.id, true);
       expect(rect.selectable).toBe(false);
       expect(rect.__isLayerLocked).toBe(true);
       expect(canvas.getActiveObject()).toBeNull();
 
-      actions.layer.setLayerLock(rect.id, false);
+      await actions.layer.setLayerLock(rect.id, false);
       expect(rect.selectable).toBe(true);
       expect(rect.__isLayerLocked).toBe(false);
     });
 
-    it('unlocks background image into a regular selectable layer', () => {
+    it('unlocks background image into a regular selectable layer', async () => {
       const canvas = imageEditorMock._graphics.getCanvas();
       const bgImg = new fabric.Image(null, { width: 200, height: 150 });
       canvas.backgroundImage = bgImg;
       imageEditorMock._graphics.setCanvasImage('bg', bgImg);
 
-      actions.layer.setLayerLock('background', false);
+      await actions.layer.setLayerLock('background', false);
 
       expect(canvas.backgroundImage).toBeNull();
       expect(canvas.getObjects()).toContain(bgImg);
       expect(bgImg.selectable).toBe(true);
     });
 
-    it('renames background and object layers', () => {
+    it('renames background and object layers', async () => {
       const rect = new fabric.Rect({ width: 30, height: 30 });
       imageEditorMock._graphics.add(rect);
       imageEditorMock._graphics.createObjectProperties(rect);
 
-      actions.layer.renameLayer(rect.id, 'My Rect');
-      actions.layer.renameLayer('background', 'Base');
+      await actions.layer.renameLayer(rect.id, 'My Rect');
+      await actions.layer.renameLayer('background', 'Base');
 
       expect(rect.layerName).toBe('My Rect');
       expect(mockImage.layerName).toBe('Base');

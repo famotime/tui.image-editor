@@ -78,6 +78,7 @@ class PaletteManager {
         selector: '.tui-image-editor-left-palette',
         getCollapsedTarget: () => this._rootElement,
         collapsedClasses: ['palette-collapsed', 'tui-image-editor-palette-collapsed'],
+        expandKey: 'Expand',
         expandFallback: '展开工具',
         removeTitleOnToggle: true,
         getState: () => this._persistence.getToolbarState(),
@@ -88,6 +89,7 @@ class PaletteManager {
         selector: '.tui-image-editor-right-palette',
         getCollapsedTarget: (palette) => palette,
         collapsedClasses: ['palette-collapsed'],
+        expandKey: 'Expand Layers',
         expandFallback: '展开图层',
         removeTitleOnToggle: false,
         getState: () => this._persistence.getLayerState(),
@@ -140,15 +142,15 @@ class PaletteManager {
    * 更新折叠按钮图标与提示文本
    * @param {HTMLElement} toggleBtn - 折叠按钮
    * @param {boolean} collapsed - 是否折叠
-   * @param {string} expandFallback - 展开提示兜底
+   * @param {Object} config - 面板配置
    * @private
    */
-  _updateToggleButton(toggleBtn, collapsed, expandFallback) {
+  _updateToggleButton(toggleBtn, collapsed, { expandKey, expandFallback }) {
     if (!toggleBtn) {
       return;
     }
     const collapseText = this._localize('Collapse', '折叠');
-    const expandText = this._localize('Expand', expandFallback);
+    const expandText = this._localize(expandKey || 'Expand', expandFallback);
 
     toggleBtn.innerHTML = collapsed ? layerIcons.chevronDown : layerIcons.chevronUp;
     toggleBtn.setAttribute('tooltip-content', collapsed ? expandText : collapseText);
@@ -171,7 +173,7 @@ class PaletteManager {
     config.collapsedClasses.forEach((clsName) => {
       target.classList[collapsed ? 'add' : 'remove'](clsName);
     });
-    this._updateToggleButton(toggleBtn, collapsed, config.expandFallback);
+    this._updateToggleButton(toggleBtn, collapsed, config);
   }
 
   /**
@@ -198,7 +200,7 @@ class PaletteManager {
       if (config.removeTitleOnToggle) {
         toggleBtn.removeAttribute('title');
       }
-      this._updateToggleButton(toggleBtn, isCollapsed, config.expandFallback);
+      this._updateToggleButton(toggleBtn, isCollapsed, config);
       config.saveCollapsed(isCollapsed);
       if (this._onResize) {
         this._onResize();

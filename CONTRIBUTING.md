@@ -52,8 +52,8 @@ Unsure where to begin contributing to TOAST UI? You can start by looking through
 
 - Prepare your machine node and it's packages installed.
 - Checkout our repository
-- Install dependencies by `npm install && bower install`
-- Start webpack-dev-server by `npm run serve`
+- Install dependencies by `npm install`
+- Start webpack-dev-server by `npm --prefix apps/image-editor run serve`
 
 ### Make changes
 
@@ -66,17 +66,17 @@ Unsure where to begin contributing to TOAST UI? You can start by looking through
 
 #### Check Code Style
 
-Run `npm run eslint` and make sure all the tests pass.
+Run `npm run lint` and make sure all the tests pass.
 
 #### Test
 
-Run `npm run test` and verify all the tests pass.
+Run `npm test` (and `npm run test:types`) and verify all the tests pass.
 If you are adding new commands or features, they must include tests.
 If you are changing functionality, update the tests if you need to.
 
 #### Commit
 
-Follow our [commit message conventions](./docs/COMMIT_MESSAGE_CONVENTION.md).
+Follow the repository commit conventions (`<type>(<scope>): <description>`).
 
 ### Yes! Pull request
 
@@ -97,8 +97,7 @@ Follow other PR title format on below.
 
 #### Description
 
-If it has related to issues, add links to the issues(like `#123`) in the description.
-Fill in the [Pull Request Template](./docs/PULL_REQUEST_TEMPLATE.md) by check your case.
+Describe your changes clearly and reference any related issues (e.g., `#123`).
 
 ## Code of Conduct
 

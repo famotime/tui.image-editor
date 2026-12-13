@@ -10,7 +10,7 @@ import commandFactory from '@/factory/command';
 import Graphics from '@/graphics';
 import { bindEvents } from '@/eventBinder';
 import { makeSelectionUndoData, makeSelectionUndoDatum } from '@/helper/selectionModifyHelper';
-import { sendHostName, getObjectType, includes } from '@/util';
+import { getObjectType, includes } from '@/util';
 import {
   eventNames as events,
   commandNames as commands,
@@ -262,10 +262,6 @@ class ImageEditor {
       applyCropSelectionStyle: options.applyCropSelectionStyle,
       applyGroupSelectionStyle: options.applyGroupSelectionStyle,
     });
-
-    if (options.usageStatistics) {
-      sendHostName();
-    }
 
     if (this.ui) {
       this.ui.initCanvas();

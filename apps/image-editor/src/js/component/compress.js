@@ -606,8 +606,14 @@ class Compress extends Component {
         ctx.fillRect(0, 0, width, height);
       }
 
-      // Draw original image into offscreen canvas
-      if (imgEl && (imgEl instanceof HTMLElement || imgEl.nodeType)) {
+      // Draw original image into offscreen canvas (preserving applied filters when present)
+      if (canvasImage.filters && canvasImage.filters.length && canvasImage.toCanvasElement) {
+        try {
+          ctx.drawImage(canvasImage.toCanvasElement(), 0, 0, width, height);
+        } catch (e) {
+          // Cross-origin fallback
+        }
+      } else if (imgEl && (imgEl instanceof HTMLElement || imgEl.nodeType)) {
         try {
           ctx.drawImage(imgEl, 0, 0, width, height);
         } catch (e) {
@@ -675,35 +681,43 @@ class Compress extends Component {
         return;
       }
 
-      let fabricImg;
+      const finishReplace = (fabricImg) => {
+        if (fabricImg && fabricImg.set) {
+          fabricImg.set(prevProps);
+        }
+        this.setCanvasImage(this.getImageName(), fabricImg);
+
+        if (canvas.setBackgroundImage) {
+          canvas.setBackgroundImage(
+            fabricImg,
+            () => {
+              if (canvas.renderAll) {
+                canvas.renderAll();
+              }
+              resolve(fabricImg);
+            },
+            { padding: 0, crossOrigin: 'Anonymous' }
+          );
+        } else {
+          resolve(fabricImg);
+        }
+      };
+
       if (url instanceof fabric.Image) {
-        fabricImg = url;
+        finishReplace(url);
       } else if (typeof Image !== 'undefined') {
         const imgEl = new Image();
         imgEl.src = url;
-        fabricImg = new fabric.Image(imgEl);
+        if (typeof imgEl.decode === 'function') {
+          imgEl
+            .decode()
+            .then(() => finishReplace(new fabric.Image(imgEl)))
+            ['catch'](() => finishReplace(new fabric.Image(imgEl)));
+        } else {
+          finishReplace(new fabric.Image(imgEl));
+        }
       } else {
-        fabricImg = new fabric.Image(null);
-      }
-
-      if (fabricImg && fabricImg.set) {
-        fabricImg.set(prevProps);
-      }
-      this.setCanvasImage(this.getImageName(), fabricImg);
-
-      if (canvas.setBackgroundImage) {
-        canvas.setBackgroundImage(
-          fabricImg,
-          () => {
-            if (canvas.renderAll) {
-              canvas.renderAll();
-            }
-            resolve(fabricImg);
-          },
-          { padding: 0, crossOrigin: 'Anonymous' }
-        );
-      } else {
-        resolve(fabricImg);
+        finishReplace(new fabric.Image(null));
       }
     });
   }

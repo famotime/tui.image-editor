@@ -1,5 +1,6 @@
 import commandFactory from '@/factory/command';
-import { componentNames, commandNames, rejectMessages } from '@/consts';
+import { redoStoredObject } from '@/interface/command';
+import { componentNames, commandNames } from '@/consts';
 import {
   setCachedUndoDataForDimension,
   makeSelectionUndoData,
@@ -31,16 +32,7 @@ const command = {
     const textComp = graphics.getComponent(TEXT);
 
     if (this.undoData.object) {
-      const undoObject = this.undoData.object;
-
-      return new Promise((resolve, reject) => {
-        if (!graphics.contains(undoObject)) {
-          graphics.add(undoObject);
-          resolve(undoObject);
-        } else {
-          reject(rejectMessages.redo);
-        }
-      });
+      return redoStoredObject(graphics, this.undoData.object);
     }
 
     return textComp.add(text, options).then((objectProps) => {

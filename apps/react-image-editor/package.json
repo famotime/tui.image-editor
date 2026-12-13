@@ -9,7 +9,7 @@
   ],
   "scripts": {
     "build": "rollup -c",
-    "storybook": "start-storybook -s ./node_modules/tui-image-editor/dist/svg,.storybook -p 6006",
+    "storybook": "start-storybook -s .storybook -p 6006",
     "build-storybook": "build-storybook",
     "test": "jest"
   },
@@ -32,7 +32,6 @@
     "@testing-library/jest-dom": "^5.16.5",
     "@testing-library/react": "^13.4.0",
     "@testing-library/user-event": "^14.4.3",
-    "abab": "^2.0.6",
     "babel-jest": "^27.5.1",
     "jest": "^27.5.1",
     "jest-environment-jsdom": "^27.5.1",
@@ -45,6 +44,7 @@
     "@rollup/plugin-babel": "^5.3.1"
   },
   "dependencies": {
+    "@babel/runtime": "^7.15.4",
     "tui-image-editor": "^3.15.3"
   }
 }

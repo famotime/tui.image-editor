@@ -5,12 +5,6 @@ import { componentNames, rejectMessages, commandNames } from '@/consts';
 const { SHAPE } = componentNames;
 
 /**
- * Cached data for undo
- * @type {Object}
- */
-let cachedUndoDataForSilent = null;
-
-/**
  * Make undoData
  * @param {object} options - shape options
  * @param {Component} targetObj - shape component
@@ -61,7 +55,7 @@ const command = {
     if (!this.isRedo) {
       const undoData = makeUndoData(options, targetObj);
 
-      cachedUndoDataForSilent = this.setUndoData(undoData, cachedUndoDataForSilent, isSilent);
+      this.setUndoDataForGraphics(graphics, command.name, undoData, isSilent);
     }
 
     return shapeComp.change(targetObj, options);

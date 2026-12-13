@@ -149,6 +149,7 @@ export const commandNames = {
   COMPRESS_IMAGE: 'compress',
   CHANGE_LAYER_ORDER: 'changeLayerOrder',
   CHANGE_LAYER_OPACITY: 'changeLayerOpacity',
+  UPDATE_LAYER: 'updateLayer',
   CROP_IMAGE_OBJECT: 'cropImageObject',
 };
 
@@ -225,6 +226,7 @@ export const historyNames = {
   ADD_IMAGE: 'AddImage',
   CHANGE_LAYER_ORDER: 'Order',
   CHANGE_LAYER_OPACITY: 'Opacity',
+  UPDATE_LAYER: 'Layer',
   CROP_IMAGE_OBJECT: 'Crop',
 };
 
@@ -391,6 +393,13 @@ export const defaultTextRangeValues = {
   min: 10,
   max: 100,
   value: 50,
+};
+
+export const defaultAnnotationRangeValues = {
+  realTimeEvent: true,
+  min: 12,
+  max: 60,
+  value: 20,
 };
 
 export const defaultFilterRangeValues = {

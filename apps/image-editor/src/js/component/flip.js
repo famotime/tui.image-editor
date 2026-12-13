@@ -1,3 +1,4 @@
+import { fabric } from 'fabric';
 import extend from 'tui-code-snippet/object/extend';
 import Component from '@/interface/component';
 import { componentNames, rejectMessages } from '@/consts';
@@ -47,9 +48,15 @@ class Flip extends Component {
         return Promise.reject(rejectMessages.flip);
       }
 
+      const nextAngle =
+        isChangingFlipX !== isChangingFlipY
+          ? parseFloat((target.angle || 0) * -1)
+          : target.angle || 0;
+
       target.set({
         flipX: newSetting.flipX,
         flipY: newSetting.flipY,
+        angle: nextAngle,
       });
       target.setCoords();
       this.getCanvas().renderAll();
@@ -59,6 +66,11 @@ class Flip extends Component {
         flipY: target.flipY,
         angle: target.angle,
       });
+    }
+
+    const canvasImage = this.getCanvasImage();
+    if (!canvasImage) {
+      return Promise.reject(rejectMessages.loadImage);
     }
 
     const setting = this.getCurrentSetting();
@@ -110,24 +122,32 @@ class Flip extends Component {
 
     if (isChangingFlipX) {
       canvas.forEachObject((obj) => {
-        obj
-          .set({
-            angle: parseFloat(obj.angle * -1), // parseFloat for -0 to 0
-            flipX: !obj.flipX,
-            left: canvas.width - obj.left,
-          })
-          .setCoords();
+        const center = obj.getCenterPoint();
+        obj.set({
+          angle: parseFloat(obj.angle * -1),
+          flipX: !obj.flipX,
+        });
+        obj.setPositionByOrigin(
+          new fabric.Point(canvas.width - center.x, center.y),
+          'center',
+          'center'
+        );
+        obj.setCoords();
       });
     }
     if (isChangingFlipY) {
       canvas.forEachObject((obj) => {
-        obj
-          .set({
-            angle: parseFloat(obj.angle * -1), // parseFloat for -0 to 0
-            flipY: !obj.flipY,
-            top: canvas.height - obj.top,
-          })
-          .setCoords();
+        const center = obj.getCenterPoint();
+        obj.set({
+          angle: parseFloat(obj.angle * -1),
+          flipY: !obj.flipY,
+        });
+        obj.setPositionByOrigin(
+          new fabric.Point(center.x, canvas.height - center.y),
+          'center',
+          'center'
+        );
+        obj.setCoords();
       });
     }
     canvas.renderAll();

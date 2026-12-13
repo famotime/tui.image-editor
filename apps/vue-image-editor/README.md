@@ -6,7 +6,6 @@
 
 ## 🚩 Table of Contents
 
-- [Collect statistics on the use of open source](#collect-statistics-on-the-use-of-open-source)
 - [Install](#-install)
   - [Using npm](#using-npm)
 - [Usage](#-usage)
@@ -16,25 +15,6 @@
   - [Events](#events)
   - [Method](#method)
 
-## Collect statistics on the use of open source
-
-TOAST UI ImageEditor applies Google Analytics (GA) to collect statistics on the use of open source, in order to identify how widely TOAST UI ImageEditor is used throughout the world. It also serves as important index to determine the future course of projects. location.hostname (e.g. > “ui.toast.com") is to be collected and the sole purpose is nothing but to measure statistics on the usage. To disable GA, use the following `usageStatistics` option when creating the instance.
-
-```js
-const options = {
-    ...
-    usageStatistics: false
-}
-
-const imageEditor = new tui.ImageEditor('#tui-image-editor-container', options);
-```
-
-Or, include [`tui-code-snippet`](https://github.com/nhn/tui.code-snippet)(**v1.4.0** or **later**) and then immediately write the options as follows:
-
-```js
-tui.usageStatistics = false;
-```
-
 ## 💾 Install
 
 ### Using npm
@@ -43,21 +23,9 @@ tui.usageStatistics = false;
 npm install --save @toast-ui/vue-image-editor
 ```
 
-> **If you install other packages**, you may lose dependency on fabric. You need to **reinstall the fabric**.
-
-    ```
-    npm install --no-save --no-optional fabric@~4.2.0
-    ```
-
 ## 🔡 Usage
 
 ### Load
-
-- Using namespace
-
-  ```js
-  const ImageEditor = toastui.ImageEditor;
-  ```
 
 - Using module
 
@@ -69,18 +37,7 @@ npm install --save @toast-ui/vue-image-editor
   const { ImageEditor } = require('@toast-ui/vue-image-editor');
   ```
 
-- Using `<script>`
-
-  If you just add javascript file to your html, you use `toastui-vue-image-editor.js` downloaded. Insert `toastui-vue-image-editor.js` with `vue` in your html like this:
-
-  ```html
-  <script src="https://cdn.jsdelivr.net/npm/vue"></script>
-  <script src="path/to/toastui-vue-image-editor.js"></script>
-  ```
-
 - Using only Vue wrapper component (Single File Component)
-
-  `toastui-vue-image-editor.js` has all of the tui.ImageEditor. If you only need vue wrapper component, you can use `@toast-ui/vue-image-editor/src/ImageEditor.vue` like this:
 
   ```js
   import ImageEditor from '@toast-ui/vue-image-editor/src/ImageEditor.vue';
@@ -120,7 +77,7 @@ export default {
 
 ### Props
 
-You can use `includeUi` and `options` props. Example of each props is in the [Getting Started](../../docs/Basic-Tutorial.md).
+You can use `includeUi` and `options` props. See the [root README](../../README.md) for all core options.
 
 - `includeUi`
 
@@ -176,7 +133,15 @@ For use method, first you need to assign `ref` attribute of element like this:
 <tui-image-editor ref="tuiImageEditor" :options="options"></tui-image-editor>
 ```
 
-After then, you can use methods through `this.$refs`. We provide `getRootElement` and `invoke` methods.
+After then, you can use methods through `this.$refs`. We provide `getInstance`, `getRootElement`, and `invoke` methods.
+
+- `getInstance`
+
+  You can get the underlying `tui-image-editor` instance using this method.
+
+  ```js
+  const editor = this.$refs.tuiImageEditor.getInstance();
+  ```
 
 - `getRootElement`
 

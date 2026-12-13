@@ -1,6 +1,8 @@
+import Range from '@/ui/tools/range';
 import Submenu from '@/ui/submenuBase';
 import templateHtml from '@/ui/template/submenu/annotation';
 import { assignmentForDestroy } from '@/util';
+import { defaultAnnotationRangeValues } from '@/consts';
 
 /**
  * Annotation ui class
@@ -46,8 +48,13 @@ class Annotation extends Submenu {
       // 序号与滑块
       stepInput: this.selector('.tie-annotation-step-input'),
       resetBtn: this.selector('.tie-annotation-reset-btn'),
-      fontSizeRange: this.selector('.tie-annotation-fontsize-range'),
-      fontSizeInput: this.selector('.tie-annotation-fontsize-input'),
+      fontSizeRange: new Range(
+        {
+          slider: this.selector('.tie-annotation-fontsize-range'),
+          input: this.selector('.tie-annotation-fontsize-input'),
+        },
+        defaultAnnotationRangeValues
+      ),
     };
 
     this._globalClickBind = this._onGlobalClick.bind(this);
@@ -75,6 +82,9 @@ class Annotation extends Submenu {
    */
   destroy() {
     this._removeEvent();
+    if (this._els && this._els.fontSizeRange && this._els.fontSizeRange.destroy) {
+      this._els.fontSizeRange.destroy();
+    }
     assignmentForDestroy(this);
   }
 
@@ -129,27 +139,12 @@ class Annotation extends Submenu {
     });
 
     // 7. 字号大小滑块与输入联动
-    this._listen(this._els.fontSizeRange, 'input', (e) => {
-      const val = parseInt(e.target.value, 10) || 20;
-      this.fontSize = val;
-      this._els.fontSizeInput.value = val;
-      this.actions.setFontSize(val);
+    this._fontSizeChangeHandler = (value) => {
+      this.fontSize = value;
+      this.actions.setFontSize(value);
       this._fireConfigChanged();
-    });
-    this._listen(this._els.fontSizeInput, 'change', (e) => {
-      let val = parseInt(e.target.value, 10) || 20;
-      val = Math.max(12, Math.min(60, val));
-      this.fontSize = val;
-      this._els.fontSizeRange.value = val;
-      this._els.fontSizeInput.value = val;
-      this.actions.setFontSize(val);
-      this._fireConfigChanged();
-    });
-    this._listen(this._els.fontSizeInput, 'keydown', (e) => {
-      if (e.keyCode === 13) {
-        e.target.blur();
-      }
-    });
+    };
+    this._els.fontSizeRange.on('change', this._fontSizeChangeHandler);
 
     // 8. 监听组件中因画笔添加而触发的自增序号同步事件
     this._stepChangedHandler = (newStep) => {
@@ -168,6 +163,10 @@ class Annotation extends Submenu {
    */
   _removeEvent() {
     window.removeEventListener('click', this._globalClickBind);
+    if (this._els && this._els.fontSizeRange) {
+      this._els.fontSizeRange.off();
+    }
+    this._fontSizeChangeHandler = null;
     if (this._domCleanups) {
       this._domCleanups.forEach((cleanup) => cleanup());
       this._domCleanups = [];
@@ -368,9 +367,6 @@ class Annotation extends Submenu {
       this.fontSize = config.fontSize;
       if (this._els.fontSizeRange) {
         this._els.fontSizeRange.value = config.fontSize;
-      }
-      if (this._els.fontSizeInput) {
-        this._els.fontSizeInput.value = config.fontSize;
       }
       if (this.actions && this.actions.setFontSize) {
         this.actions.setFontSize(config.fontSize);

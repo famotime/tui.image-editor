@@ -19,23 +19,58 @@ export default {
       },
     },
   },
+  watch: {
+    $listeners() {
+      this.syncEventListeners();
+    },
+  },
   mounted() {
     const options = buildEditorOptions(this.includeUi, this.options);
+    this._boundListeners = {};
     this.editorInstance = new ImageEditor(this.$refs.tuiImageEditor, options);
-    this.addEventListener();
+    this.syncEventListeners();
   },
   destroyed() {
-    Object.keys(this.$listeners).forEach((eventName) => {
-      this.editorInstance.off(eventName);
-    });
+    this.removeEventListeners();
     this.editorInstance.destroy();
     this.editorInstance = null;
   },
   methods: {
     addEventListener() {
-      Object.keys(this.$listeners).forEach((eventName) => {
-        this.editorInstance.on(eventName, (...args) => this.$emit(eventName, ...args));
+      this.syncEventListeners();
+    },
+    syncEventListeners() {
+      if (!this.editorInstance) {
+        return;
+      }
+      const listeners = this.$listeners || {};
+
+      Object.keys(this._boundListeners || {}).forEach((eventName) => {
+        if (!Object.prototype.hasOwnProperty.call(listeners, eventName)) {
+          this.editorInstance.off(eventName, this._boundListeners[eventName]);
+          delete this._boundListeners[eventName];
+        }
       });
+
+      Object.keys(listeners).forEach((eventName) => {
+        if (!this._boundListeners[eventName]) {
+          const handler = (...args) => this.$emit(eventName, ...args);
+          this._boundListeners[eventName] = handler;
+          this.editorInstance.on(eventName, handler);
+        }
+      });
+    },
+    removeEventListeners() {
+      if (!this.editorInstance || !this._boundListeners) {
+        return;
+      }
+      Object.keys(this._boundListeners).forEach((eventName) => {
+        this.editorInstance.off(eventName, this._boundListeners[eventName]);
+      });
+      this._boundListeners = {};
+    },
+    getInstance() {
+      return this.editorInstance;
     },
     getRootElement() {
       return this.$refs.tuiImageEditor;

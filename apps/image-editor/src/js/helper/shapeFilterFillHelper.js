@@ -15,11 +15,7 @@ const POSITION_DIMENSION_MAP = {
 
 const FILTER_NAME_VALUE_MAP = flipObject(FILTER_OPTION_MAP);
 
-/**
- * Cached canvas image element for fill image
- * @type {boolean}
- * @private
- */
+const cachedCanvasImageMap = new WeakMap();
 let cachedCanvasImageElement = null;
 
 /**
@@ -90,11 +86,20 @@ export function rePositionFilterTypeFillImage(shapeObj) {
  */
 export function makeFilterOptionFromFabricImage(imageObject) {
   return imageObject.filters.map((filter) => {
-    const [key] = Object.keys(filter);
+    const typeKey = filter.type ? filter.type.toLowerCase() : null;
+    const mappedOptionKey = typeKey && FILTER_OPTION_MAP[typeKey];
+    if (mappedOptionKey) {
+      return {
+        [typeKey]: filter[mappedOptionKey],
+      };
+    }
+    const key = Object.keys(filter).find((k) => FILTER_NAME_VALUE_MAP[k]);
 
-    return {
-      [FILTER_NAME_VALUE_MAP[key]]: filter[key],
-    };
+    return key
+      ? {
+          [FILTER_NAME_VALUE_MAP[key]]: filter[key],
+        }
+      : {};
   });
 }
 
@@ -318,6 +323,21 @@ export function reMakePatternImageSource(shapeObj, canvasImage) {
   patternSourceCanvas.add(newFillImage);
 }
 
+function getCanvasImageSignature(canvasImage) {
+  const filtersCount = canvasImage.filters ? canvasImage.filters.length : 0;
+
+  return [
+    canvasImage.angle,
+    canvasImage.width,
+    canvasImage.height,
+    canvasImage.scaleX,
+    canvasImage.scaleY,
+    canvasImage.cropX,
+    canvasImage.cropY,
+    filtersCount,
+  ].join(':');
+}
+
 /**
  * Calculate a point line outside the canvas.
  * @param {fabric.Image} canvasImage - canvas background image
@@ -325,8 +345,20 @@ export function reMakePatternImageSource(shapeObj, canvasImage) {
  * @returns {HTMLImageElement}
  */
 export function getCachedCanvasImageElement(canvasImage, reset = false) {
-  if (!cachedCanvasImageElement || reset) {
-    cachedCanvasImageElement = canvasImage.toCanvasElement();
+  const isZeroSize = !canvasImage || !canvasImage.width || !canvasImage.height;
+  if (!reset && cachedCanvasImageElement && isZeroSize) {
+    return cachedCanvasImageElement;
+  }
+
+  const signature = getCanvasImageSignature(canvasImage);
+  const cached = cachedCanvasImageMap.get(canvasImage);
+
+  if (!cached || reset || cached.signature !== signature) {
+    const element = canvasImage.toCanvasElement();
+    cachedCanvasImageMap.set(canvasImage, { signature, element });
+    cachedCanvasImageElement = element;
+  } else {
+    cachedCanvasImageElement = cached.element;
   }
 
   return cachedCanvasImageElement;

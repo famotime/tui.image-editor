@@ -286,18 +286,14 @@ imageEditor
   .then((arg) => {
     console.log(arg);
   });
-imageEditor
-  .setObjectPropertiesQuietly(0, {
-    left: 100,
-    top: 100,
-    width: 200,
-    height: 200,
-    opacity: 0.5,
-  })
-  .then((arg) => {
-    console.log(arg);
-  });
-imageEditor.startDrawingMode('FREE_DRWARING', {
+imageEditor.setObjectPropertiesQuietly(0, {
+  left: 100,
+  top: 100,
+  width: 200,
+  height: 200,
+  opacity: 0.5,
+});
+imageEditor.startDrawingMode('FREE_DRAWING', {
   width: 10,
   color: 'rgba(255, 0, 0, 0.5)',
 });
@@ -315,3 +311,33 @@ imageEditor.on('addText', (pos) => {
 });
 imageEditor.ui.resizeEditor({ uiSize: { width: '600px', height: '1200px' } });
 imageEditor.ui.resizeEditor({ imageSize: { newWidth: 300, newHeight: 140 } });
+imageEditor.ui.resizeEditor();
+
+const enabledMenus: string[] = ImageEditor.getEnabledMenus();
+const cropEnabled: boolean = ImageEditor.isMenuEnabled('crop', ImageEditor.FEATURE_FLAGS);
+const zhLocale: Record<string, string> = ImageEditor.localeZhCN;
+console.log(enabledMenus, cropEnabled, zhLocale);
+
+const editorWithLocale = new ImageEditor('#container', {
+  includeUI: {
+    locale: ImageEditor.localeZhCN,
+    persistence: { enable: true, storageKey: 'custom_key' },
+  },
+});
+editorWithLocale.setDrawingIcon('arrow', '#ffffff');
+editorWithLocale.setDrawingShape('rect', {
+  fill: { type: 'filter', filter: [{ blocksize: 10 }] },
+});
+editorWithLocale.resize({ width: 400, height: 300 });
+editorWithLocale.compress({ quality: 80, format: 'image/jpeg' });
+editorWithLocale.zoom({ x: 100, y: 100, zoomLevel: 2 });
+editorWithLocale.resetZoom();
+editorWithLocale.hideAllObjects();
+editorWithLocale.showAllObjects();
+const isVisible: boolean = editorWithLocale.toggleAllObjectsVisibility();
+const obj: any = editorWithLocale.getObject(0);
+const cropTarget: any = editorWithLocale.getCropTargetObject();
+const pos = editorWithLocale.getObjectPosition(0, 'left', 'top');
+const persistentCfg = editorWithLocale.getPersistentConfig();
+editorWithLocale.clearPersistentConfig();
+console.log(isVisible, obj, cropTarget, pos ? pos.x : 0, persistentCfg);

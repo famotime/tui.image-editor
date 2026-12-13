@@ -96,17 +96,14 @@ class Zoom extends Component {
       moveHand: this._onMouseMoveWithHandMode.bind(this),
       stopHand: this._onMouseUpWithHandMode.bind(this),
       zoomChanged: this._changeScrollState.bind(this),
+      mouseWheel: this._onMouseWheel.bind(this),
+      startTextEditing: this._startTextEditingHandler.bind(this),
+      stopTextEditing: this._stopTextEditingHandler.bind(this),
       keydown: this._startHandModeWithSpaceBar.bind(this),
       keyup: this._endHandModeWithSpaceBar.bind(this),
     };
 
     const canvas = this.getCanvas();
-
-    /**
-     * Width:Height ratio (ex. width=1.5, height=1 -> aspectRatio=1.5)
-     * @private
-     */
-    this.aspectRatio = canvas.width / canvas.height;
 
     /**
      * vertical scroll bar
@@ -123,11 +120,32 @@ class Zoom extends Component {
     this._horizontalScroll = new fabric.Rect(DEFAULT_SCROLL_OPTION);
 
     canvas.on(ZOOM_CHANGED, this._listeners.zoomChanged);
-    canvas.on('mouse:wheel', this._onMouseWheel.bind(this));
+    canvas.on('mouse:wheel', this._listeners.mouseWheel);
 
-    this.graphics.on(ADD_TEXT, this._startTextEditingHandler.bind(this));
-    this.graphics.on(TEXT_EDITING, this._startTextEditingHandler.bind(this));
-    this.graphics.on(OBJECT_MODIFIED, this._stopTextEditingHandler.bind(this));
+    this.graphics.on(ADD_TEXT, this._listeners.startTextEditing);
+    this.graphics.on(TEXT_EDITING, this._listeners.startTextEditing);
+    this.graphics.on(OBJECT_MODIFIED, this._listeners.stopTextEditing);
+  }
+
+  /**
+   * Clean up zoom listeners and timers
+   */
+  destroy() {
+    this.detachKeyboardZoomEvents();
+    if (this.scrollBarTid) {
+      clearTimeout(this.scrollBarTid);
+      this.scrollBarTid = null;
+    }
+    const canvas = this.getCanvas();
+    if (canvas && canvas.off) {
+      canvas.off(ZOOM_CHANGED, this._listeners.zoomChanged);
+      canvas.off('mouse:wheel', this._listeners.mouseWheel);
+    }
+    if (this.graphics && this.graphics.off) {
+      this.graphics.off(ADD_TEXT, this._listeners.startTextEditing);
+      this.graphics.off(TEXT_EDITING, this._listeners.startTextEditing);
+      this.graphics.off(OBJECT_MODIFIED, this._listeners.stopTextEditing);
+    }
   }
 
   /**
@@ -282,13 +300,8 @@ class Zoom extends Component {
     this.endZoomInMode();
     this.zoomMode = zoomModes.HAND;
 
-    const currentDrawingMode = this.graphics.getDrawingMode();
-    if (currentDrawingMode !== 'NORMAL' && currentDrawingMode !== 'ZOOM') {
-      this._originalDrawingMode = currentDrawingMode;
-      this._originalDrawingModeOptions = this.graphics.getDrawingModeOptions
-        ? this.graphics.getDrawingModeOptions()
-        : null;
-      this.graphics.stopDrawingMode();
+    if (this.graphics.suspendDrawingMode) {
+      this.graphics.suspendDrawingMode();
     }
 
     const canvas = this.getCanvas();
@@ -312,6 +325,7 @@ class Zoom extends Component {
    * Stop hand mode
    */
   endHandMode() {
+    const wasHandMode = this.zoomMode === zoomModes.HAND;
     this.zoomMode = zoomModes.DEFAULT;
     const canvas = this.getCanvas();
 
@@ -334,16 +348,12 @@ class Zoom extends Component {
 
     this._startHandPoint = null;
 
-    if (canvas) {
+    if (canvas && wasHandMode) {
       canvas.fire(HAND_STOPPED);
     }
 
-    if (this._originalDrawingMode) {
-      const mode = this._originalDrawingMode;
-      const options = this._originalDrawingModeOptions;
-      delete this._originalDrawingMode;
-      delete this._originalDrawingModeOptions;
-      this.graphics.startDrawingMode(mode, options);
+    if (wasHandMode && this.graphics && this.graphics.restoreDrawingMode) {
+      this.graphics.restoreDrawingMode();
     }
   }
 
@@ -449,6 +459,19 @@ class Zoom extends Component {
     this._startPoint = null;
   }
 
+  _getAspectRatio() {
+    const canvasImage = this.getCanvasImage();
+    if (canvasImage) {
+      const { width, height } = canvasImage.getBoundingRect();
+      if (height > 0) {
+        return width / height;
+      }
+    }
+    const canvas = this.getCanvas();
+
+    return canvas && canvas.height > 0 ? canvas.width / canvas.height : 1;
+  }
+
   /**
    * Get center point
    * @returns {{x: number, y: number}}
@@ -457,7 +480,7 @@ class Zoom extends Component {
   _getCenterPoint() {
     const { left, top, width, height } = this.zoomArea;
     const { x, y } = this._startPoint;
-    const { aspectRatio } = this;
+    const aspectRatio = this._getAspectRatio();
 
     if (width < MOUSE_MOVE_THRESHOLD && height < MOUSE_MOVE_THRESHOLD) {
       return { x, y };
@@ -915,6 +938,7 @@ class Zoom extends Component {
 
     if (nextZoomLevel !== this.zoomLevel) {
       if (this._isDefaultZoomLevel(nextZoomLevel)) {
+        this._centerPoints = [];
         canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
       } else {
         canvas.zoomToPoint({ x: pointer.x, y: pointer.y }, nextZoomLevel);

@@ -248,8 +248,6 @@ class Ui {
     editorElementStyle.height = `${height}px`;
     editorElementStyle.width = `${width}px`;
 
-    this._setEditorPosition(menuBarPosition);
-
     this._editorElementWrap.style.bottom = `0px`;
     this._editorElementWrap.style.top = `0px`;
     this._editorElementWrap.style.left = `0px`;
@@ -576,6 +574,8 @@ class Ui {
     }
     const selector = getSelector(selectedElement);
 
+    const layerEnabled = isPanelEnabled('layer');
+
     selectedElement.classList.add('tui-image-editor-container');
     selectedElement.innerHTML =
       controls({
@@ -594,6 +594,7 @@ class Ui {
         loadButtonStyle: this.theme.getStyle('loadButton'),
         downloadButtonStyle: this.theme.getStyle('downloadButton'),
         submenuStyle: this.theme.getStyle('submenu'),
+        layerEnabled,
       });
 
     this._selectedElement = selectedElement;
@@ -645,10 +646,7 @@ class Ui {
     }
 
     const rightPalette = this._selectedElement.querySelector('.tui-image-editor-right-palette');
-    const layerEnabled = isPanelEnabled('layer');
-    if (!layerEnabled && rightPalette && rightPalette.parentNode) {
-      rightPalette.parentNode.removeChild(rightPalette);
-    } else if (layerEnabled && rightPalette && this._actions.layer) {
+    if (layerEnabled && rightPalette && this._actions.layer) {
       this.layer = new Layer(
         rightPalette,
         {
@@ -1493,49 +1491,6 @@ class Ui {
       width,
       height,
     };
-  }
-
-  /**
-   * Set editor position
-   * @param {string} menuBarPosition - top or right or bottom or left
-   * @private
-   */
-  // eslint-disable-next-line complexity
-  _setEditorPosition(menuBarPosition) {
-    const { width, height } = this._getCanvasMaxDimension();
-    const editorElementStyle = this._editorElement.style;
-    let top = 0;
-    let left = 0;
-
-    if (this.submenu) {
-      if (menuBarPosition === 'bottom') {
-        if (height > this._editorElementWrap.scrollHeight - 150) {
-          top = (height - this._editorElementWrap.scrollHeight) / 2;
-        } else {
-          top = (150 / 2) * -1;
-        }
-      } else if (menuBarPosition === 'top') {
-        if (height > this._editorElementWrap.offsetHeight - 150) {
-          top = 150 / 2 - (height - (this._editorElementWrap.offsetHeight - 150)) / 2;
-        } else {
-          top = 150 / 2;
-        }
-      } else if (menuBarPosition === 'left') {
-        if (width > this._editorElementWrap.offsetWidth - 248) {
-          left = 248 / 2 - (width - (this._editorElementWrap.offsetWidth - 248)) / 2;
-        } else {
-          left = 248 / 2;
-        }
-      } else if (menuBarPosition === 'right') {
-        if (width > this._editorElementWrap.scrollWidth - 248) {
-          left = (width - this._editorElementWrap.scrollWidth) / 2;
-        } else {
-          left = (248 / 2) * -1;
-        }
-      }
-    }
-    editorElementStyle.top = `${top}px`;
-    editorElementStyle.left = `${left}px`;
   }
 }
 

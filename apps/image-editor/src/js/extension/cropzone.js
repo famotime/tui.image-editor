@@ -95,8 +95,20 @@ const Cropzone = fabric.util.createClass(
         moving: this._onMoving.bind(this),
         scaling: this._onScaling.bind(this),
       });
-      fabric.util.addListener(document, 'keydown', this._onKeyDown.bind(this));
-      fabric.util.addListener(document, 'keyup', this._onKeyUp.bind(this));
+      this._keydownHandler = this._onKeyDown.bind(this);
+      this._keyupHandler = this._onKeyUp.bind(this);
+      fabric.util.addListener(document, 'keydown', this._keydownHandler);
+      fabric.util.addListener(document, 'keyup', this._keyupHandler);
+    },
+    destroy() {
+      if (this._keydownHandler) {
+        fabric.util.removeListener(document, 'keydown', this._keydownHandler);
+        this._keydownHandler = null;
+      }
+      if (this._keyupHandler) {
+        fabric.util.removeListener(document, 'keyup', this._keyupHandler);
+        this._keyupHandler = null;
+      }
     },
     _renderCropzone(ctx) {
       const cropzoneDashLineWidth = 7;

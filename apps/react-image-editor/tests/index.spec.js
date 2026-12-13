@@ -5,13 +5,19 @@ import TuiImageEditor from 'tui-image-editor';
 
 // Mock tui-image-editor
 jest.mock('tui-image-editor', () => {
-  return jest.fn().mockImplementation(() => {
+  const MockImageEditor = jest.fn().mockImplementation(() => {
     return {
       on: jest.fn(),
       off: jest.fn(),
       destroy: jest.fn(),
     };
   });
+  MockImageEditor.localeZhCN = { Crop: '裁剪' };
+  MockImageEditor.FEATURE_FLAGS = { menus: {}, helpMenus: {}, panels: {} };
+  MockImageEditor.isMenuEnabled = jest.fn(() => true);
+  MockImageEditor.getEnabledMenus = jest.fn(() => ['crop']);
+
+  return MockImageEditor;
 });
 
 describe('ImageEditor Component', () => {
@@ -109,5 +115,17 @@ describe('ImageEditor Component', () => {
     const mockInstance = TuiImageEditor.mock.results[0].value;
     expect(mockInstance.on).not.toHaveBeenCalledWith('lectionStyle', selectionStyle);
     expect(TuiImageEditor).toHaveBeenCalledWith(expect.any(HTMLElement), { selectionStyle });
+  });
+
+  it('forwards core static helpers and exposes ref methods', () => {
+    const ref = React.createRef();
+    render(<ImageEditor ref={ref} />);
+
+    expect(ImageEditor.localeZhCN).toBe(TuiImageEditor.localeZhCN);
+    expect(ImageEditor.FEATURE_FLAGS).toBe(TuiImageEditor.FEATURE_FLAGS);
+    expect(ImageEditor.isMenuEnabled).toBe(TuiImageEditor.isMenuEnabled);
+    expect(ImageEditor.getEnabledMenus).toBe(TuiImageEditor.getEnabledMenus);
+    expect(ref.current.getInstance()).toBe(TuiImageEditor.mock.results[0].value);
+    expect(ref.current.getRootElement()).toBeInstanceOf(HTMLElement);
   });
 });

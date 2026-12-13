@@ -1,8 +1,27 @@
 import extend from 'tui-code-snippet/object/extend';
 import errorMessage from '@/factory/errorMessage';
+import { rejectMessages } from '@/consts';
 
 const createMessage = errorMessage.create;
 const errorTypes = errorMessage.types;
+const silentUndoCacheMap = new WeakMap();
+
+/**
+ * Restore an existing Fabric object on redo while preserving its original ID
+ * @param {Graphics} graphics - Graphics instance
+ * @param {fabric.Object} undoObject - Previously added object
+ * @returns {Promise}
+ */
+export function redoStoredObject(graphics, undoObject) {
+  if (!graphics.contains(undoObject)) {
+    graphics.add(undoObject);
+    graphics.setActiveObject(undoObject);
+
+    return Promise.resolve(graphics.createObjectProperties(undoObject));
+  }
+
+  return Promise.reject(rejectMessages.redo);
+}
 
 /**
  * Command class
@@ -111,6 +130,34 @@ class Command {
     }
 
     return cachedUndoDataForSilent;
+  }
+
+  /**
+   * Set undoData scoped per Graphics instance for silent/preview commands
+   * @param {Graphics} graphics - Graphics instance
+   * @param {string} commandName - Command name key
+   * @param {Object} undoData - Captured undo data
+   * @param {boolean} isSilent - Whether command is silent
+   * @returns {Object} Effective undo data
+   */
+  setUndoDataForGraphics(graphics, commandName, undoData, isSilent) {
+    let cache = silentUndoCacheMap.get(graphics);
+    if (!cache) {
+      cache = {};
+      silentUndoCacheMap.set(graphics, cache);
+    }
+
+    const cached = cache[commandName] || null;
+    const effective = cached || undoData;
+
+    if (!isSilent) {
+      extend(this.undoData, effective);
+      delete cache[commandName];
+    } else if (!cached) {
+      cache[commandName] = undoData;
+    }
+
+    return effective;
   }
 
   /**

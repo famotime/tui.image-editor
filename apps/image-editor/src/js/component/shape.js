@@ -484,7 +484,7 @@ export default class Shape extends Component {
       });
 
       resizeHelper.resize(shape, pointer);
-      canvas.renderAll();
+      canvas.requestRenderAll();
 
       this._resetPositionFillFilter(shape);
     }

@@ -24,7 +24,8 @@ const ArrowLine = fabric.util.createClass(
     initialize(points, options = {}) {
       this.callSuper('initialize', points, options);
 
-      this.arrowType = options.arrowType;
+      this.arrowType = options.arrowType || { head: null, tail: null };
+      this._arrowProcessed = true;
     },
 
     /**
@@ -182,7 +183,7 @@ const ArrowLine = fabric.util.createClass(
      * @override
      */
     toObject(propertiesToInclude) {
-      return this.callSuper('toObject', ['arrowType'].concat(propertiesToInclude));
+      return this.callSuper('toObject', ['arrowType'].concat(propertiesToInclude || []));
     },
   }
 );

@@ -189,8 +189,11 @@ class Graphics {
    */
   _detachZoomEvents() {
     const zoom = this.getComponent(components.ZOOM);
-
-    zoom.detachKeyboardZoomEvents();
+    if (zoom && zoom.destroy) {
+      zoom.destroy();
+    } else if (zoom) {
+      zoom.detachKeyboardZoomEvents();
+    }
   }
 
   /**

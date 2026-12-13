@@ -50,7 +50,7 @@ function isManageableLayer(obj) {
  * @param {Object} params - Item render data
  * @returns {string}
  */
-function buildLayerItemHtml({ obj, id, label, isActive }) {
+function buildLayerItemHtml({ obj, id, label, isActive, localize }) {
   const isVisible = obj.visible !== false;
   const isLocked = obj.selectable === false;
   const stateClasses = [
@@ -60,25 +60,27 @@ function buildLayerItemHtml({ obj, id, label, isActive }) {
   ]
     .filter(Boolean)
     .join(' ');
+  const dragTitle = localize('Drag to reorder', '拖拽排序');
+  const visTitle = isVisible ? localize('Hide', '隐藏') : localize('Show', '显示');
+  const lockTitle = isLocked ? localize('Unlock', '解锁') : localize('Lock', '锁定');
+  const delTitle = localize('Delete', '删除');
 
   return `
         <li class="tie-layer-item ${stateClasses}" data-id="${id}" draggable="true">
-          <div class="tie-layer-item-drag-handle" title="拖拽排序">${layerIcons.gripVertical}</div>
-          <button type="button" class="tie-layer-item-vis-btn" title="${
-            isVisible ? '隐藏' : '显示'
-          }">
+          <div class="tie-layer-item-drag-handle" title="${dragTitle}">${
+    layerIcons.gripVertical
+  }</div>
+          <button type="button" class="tie-layer-item-vis-btn" title="${visTitle}">
             ${isVisible ? layerIcons.eye : layerIcons.eyeOff}
           </button>
           <div class="tie-layer-item-type-icon">${getLayerTypeIcon(obj.type)}</div>
           <span class="tie-layer-item-name" title="${label}">${label}</span>
-          <button type="button" class="tie-layer-item-lock-btn" title="${
-            isLocked ? '解锁' : '锁定'
-          }">
+          <button type="button" class="tie-layer-item-lock-btn" title="${lockTitle}">
             ${isLocked ? layerIcons.lock : layerIcons.unlock}
           </button>
-          <button type="button" class="tie-layer-item-del-btn" title="删除">${
-            layerIcons.close
-          }</button>
+          <button type="button" class="tie-layer-item-del-btn" title="${delTitle}">${
+    layerIcons.close
+  }</button>
         </li>
       `;
 }
@@ -87,29 +89,31 @@ function buildLayerItemHtml({ obj, id, label, isActive }) {
  * Build HTML string for the canvas background image layer item
  * @param {fabric.Image} bgImage - Background image object
  * @param {string} bgLabel - Localized background label
+ * @param {Function} localize - Localization helper
  * @returns {string}
  */
-function buildBackgroundItemHtml(bgImage, bgLabel) {
+function buildBackgroundItemHtml(bgImage, bgLabel, localize) {
   const isVisible = bgImage.visible !== false;
+  const visTitle = isVisible ? localize('Hide', '隐藏') : localize('Show', '显示');
+  const unlockBgTitle = localize('Click to unlock as normal layer', '点击解锁为普通图层');
+  const delBgTitle = localize('Background cannot be deleted', '底图不可删除');
 
   return `
         <li class="tie-layer-item tie-layer-bg-item ${
           !isVisible ? 'hidden' : ''
         }" data-id="background">
           <div class="tie-layer-item-drag-handle disabled">${layerIcons.gripVertical}</div>
-          <button type="button" class="tie-layer-item-vis-btn" title="${
-            isVisible ? '隐藏' : '显示'
-          }">
+          <button type="button" class="tie-layer-item-vis-btn" title="${visTitle}">
             ${isVisible ? layerIcons.eye : layerIcons.eyeOff}
           </button>
           <div class="tie-layer-item-type-icon">${layerIcons.typeBackground}</div>
           <span class="tie-layer-item-name" title="${bgLabel}">${bgLabel}</span>
-          <button type="button" class="tie-layer-item-lock-btn" title="点击解锁为普通图层">${
-            layerIcons.lock
-          }</button>
-          <button type="button" class="tie-layer-item-del-btn disabled" title="底图不可删除">${
-            layerIcons.close
-          }</button>
+          <button type="button" class="tie-layer-item-lock-btn" title="${unlockBgTitle}">${
+    layerIcons.lock
+  }</button>
+          <button type="button" class="tie-layer-item-del-btn disabled" title="${delBgTitle}">${
+    layerIcons.close
+  }</button>
         </li>
       `;
 }
@@ -130,6 +134,7 @@ class Layer {
     this.theme = theme;
     this.actions = actions;
     this._domCleanups = [];
+    this._lastRenderedHtml = null;
 
     this.container = paletteElement.querySelector('.tui-image-editor-layer-body');
     if (this.container) {
@@ -567,6 +572,7 @@ class Layer {
     if (!this._list) {
       return;
     }
+    this._lastRenderedHtml = null;
     this._list.querySelectorAll('.tie-layer-item').forEach((item) => {
       if (id !== null && item.getAttribute('data-id') === String(id)) {
         item.classList.add('active');
@@ -613,6 +619,21 @@ class Layer {
   }
 
   /**
+   * Localize layer label/title text with fallback
+   * @param {string} key - Locale key
+   * @param {string} fallback - Fallback text
+   * @returns {string}
+   * @private
+   */
+  _localize(key, fallback) {
+    if (this.locale && this.locale.localize) {
+      return this.locale.localize(key);
+    }
+
+    return fallback;
+  }
+
+  /**
    * Build HTML list for all manageable canvas objects (top-to-bottom order)
    * @param {Array.<fabric.Object>} objects - Canvas objects
    * @param {string|null} activeId - Active object id
@@ -621,6 +642,7 @@ class Layer {
    */
   _renderLayerItemsHtml(objects, activeId) {
     const manageable = objects.filter(isManageableLayer).reverse();
+    const localize = (key, fallback) => this._localize(key, fallback);
 
     return manageable
       .map((obj, idx) => {
@@ -632,6 +654,7 @@ class Layer {
           id,
           label,
           isActive: activeId === id,
+          localize,
         });
       })
       .join('');
@@ -652,11 +675,16 @@ class Layer {
 
     const bgImage = canvas.backgroundImage || this.actions.getCanvasImage();
     if (bgImage) {
-      const bgLabel = (this.locale && this.locale.localize('Background')) || '画布底图';
-      html += buildBackgroundItemHtml(bgImage, bgLabel);
+      const bgLabel = this._localize('Background', '画布底图');
+      html += buildBackgroundItemHtml(bgImage, bgLabel, (key, fallback) =>
+        this._localize(key, fallback)
+      );
     }
 
-    this._list.innerHTML = html;
+    if (this._lastRenderedHtml !== html) {
+      this._list.innerHTML = html;
+      this._lastRenderedHtml = html;
+    }
 
     if (active) {
       this._updateOpacityFromTarget(activeId);
@@ -687,6 +715,7 @@ class Layer {
       this._canvasListeners = null;
     }
     this._list = null;
+    this._lastRenderedHtml = null;
     this.container = null;
     this.paletteElement = null;
   }

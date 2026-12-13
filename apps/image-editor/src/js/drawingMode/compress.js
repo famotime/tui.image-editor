@@ -16,13 +16,10 @@ class CompressDrawingMode extends DrawingMode {
    * @param {Graphics} graphics - Graphics instance
    * @override
    */
-  start(graphics) {
-    if (graphics && graphics.resetZoom) {
-      graphics.resetZoom();
-    }
+  start(graphics, options) {
     const compress = graphics.getComponent(components.COMPRESS);
-    if (compress) {
-      compress.start();
+    if (compress && options) {
+      compress.start(options);
     }
   }
 

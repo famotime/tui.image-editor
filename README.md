@@ -46,9 +46,9 @@
 
 ## 🌏 Browser Support
 
-| <img src="https://user-images.githubusercontent.com/1215767/34348387-a2e64588-ea4d-11e7-8267-a43365103afe.png" alt="Chrome" width="16px" height="16px" /> Chrome | <img src="https://user-images.githubusercontent.com/1215767/34348590-250b3ca2-ea4f-11e7-9efb-da953359321f.png" alt="IE" width="16px" height="16px" /> Internet Explorer | <img src="https://user-images.githubusercontent.com/1215767/34348380-93e77ae8-ea4d-11e7-8696-9a989ddbbbf5.png" alt="Edge" width="16px" height="16px" /> Edge | <img src="https://user-images.githubusercontent.com/1215767/34348394-a981f892-ea4d-11e7-9156-d128d58386b9.png" alt="Safari" width="16px" height="16px" /> Safari | <img src="https://user-images.githubusercontent.com/1215767/34348383-9e7ed492-ea4d-11e7-910c-03b39d52f496.png" alt="Firefox" width="16px" height="16px" /> Firefox |
-| :--------------------------------------------------------------------------------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------------------------------------: |
-|                                                                               Yes                                                                                |                                                                                   10+                                                                                   |                                                                             Yes                                                                              |                                                                               Yes                                                                                |                                                                                Yes                                                                                 |
+| <img src="https://user-images.githubusercontent.com/1215767/34348387-a2e64588-ea4d-11e7-8267-a43365103afe.png" alt="Chrome" width="16px" height="16px" /> Chrome | <img src="https://user-images.githubusercontent.com/1215767/34348380-93e77ae8-ea4d-11e7-8696-9a989ddbbbf5.png" alt="Edge" width="16px" height="16px" /> Edge | <img src="https://user-images.githubusercontent.com/1215767/34348394-a981f892-ea4d-11e7-9156-d128d58386b9.png" alt="Safari" width="16px" height="16px" /> Safari | <img src="https://user-images.githubusercontent.com/1215767/34348383-9e7ed492-ea4d-11e7-910c-03b39d52f496.png" alt="Firefox" width="16px" height="16px" /> Firefox |
+| :---: | :---: | :---: | :---: |
+| Yes | Yes | Yes | Yes |
 
 ## 💪 Has full features that stick to the basic.
 
@@ -113,7 +113,7 @@
 
 ### Can be used everywhere.
 
-- Widely supported in browsers including IE10.
+- Modern browsers (Chrome, Edge, Safari, Firefox).
 - Option to support various display sizes.
   (allows you to use the editor features on your web pages at least over **550 \* 450 sizes**)
 
@@ -184,17 +184,16 @@ For more information on PR's steps, please see links in the Contributing section
 
 ## 📙 Documents
 
-- [Getting Started](https://github.com/nhn/tui.image-editor/tree/master/docs/Basic-Tutorial.md)
-- [Tutorial](https://github.com/nhn/tui.image-editor/tree/master/docs)
-- [Example](http://nhn.github.io/tui.image-editor/latest/tutorial-example01-includeUi)
+- [Development Guide](./docs/项目开发指南.md)
+- [Project Structure](./docs/project-structure.md)
+- [Feature Flags Guide](./docs/功能开关配置指南.md)
+- [Layer Management Design](./docs/layer-management-design.md)
 - [API](http://nhn.github.io/tui.image-editor/latest)
 
 ## 💬 Contributing
 
-- [Code of Conduct](https://github.com/nhn/tui.image-editor/blob/master/CODE_OF_CONDUCT.md)
-- [Contributing guideline](https://github.com/nhn/tui.image-editor/blob/master/CONTRIBUTING.md)
-- [Issue guideline](https://github.com/nhn/tui.image-editor/blob/master/ISSUE_TEMPLATE.md)
-- [Commit convention](https://github.com/nhn/tui.image-editor/blob/production/docs/COMMIT_MESSAGE_CONVENTION.md)
+- [Code of Conduct](./CODE_OF_CONDUCT.md)
+- [Contributing guideline](./CONTRIBUTING.md)
 
 ## 🔩 Dependency
 

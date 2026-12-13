@@ -80,10 +80,13 @@ class Rotation extends Component {
       const newObjCenter = fabric.util.rotatePoint(objCenter, oldImageCenter, radian);
 
       obj.set({
-        left: newObjCenter.x - centerDiff.x,
-        top: newObjCenter.y - centerDiff.y,
         angle: (obj.angle + angleDiff) % 360,
       });
+      obj.setPositionByOrigin(
+        new fabric.Point(newObjCenter.x - centerDiff.x, newObjCenter.y - centerDiff.y),
+        'center',
+        'center'
+      );
       obj.setCoords();
     });
     canvas.renderAll();

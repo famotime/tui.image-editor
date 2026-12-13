@@ -1,4 +1,3 @@
-import '@/polyfill';
 import ImageEditor from '@/imageEditor';
 import '@css/index.styl';
 
@@ -28,6 +27,7 @@ import '@/command/resize';
 import '@/command/compress';
 import '@/command/changeLayerOrder';
 import '@/command/changeLayerOpacity';
+import '@/command/updateLayer';
 import '@/command/cropImageObject';
 
 import zhCN from '@/ui/locale/zh_CN';

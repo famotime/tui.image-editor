@@ -171,6 +171,9 @@ class Cropper extends Component {
       }
 
       if (cropzone) {
+        if (cropzone.destroy) {
+          cropzone.destroy();
+        }
         canvas.remove(cropzone);
       }
     }

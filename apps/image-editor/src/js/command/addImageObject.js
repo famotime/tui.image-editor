@@ -1,4 +1,5 @@
 import commandFactory from '@/factory/command';
+import { redoStoredObject } from '@/interface/command';
 import { commandNames } from '@/consts';
 
 const command = {
@@ -11,6 +12,10 @@ const command = {
    * @returns {Promise}
    */
   execute(graphics, imgUrl) {
+    if (this.undoData.object) {
+      return redoStoredObject(graphics, this.undoData.object);
+    }
+
     return graphics.addImageObject(imgUrl).then((objectProps) => {
       this.undoData.object = graphics.getObject(objectProps.id);
 

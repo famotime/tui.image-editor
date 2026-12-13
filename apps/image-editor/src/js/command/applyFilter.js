@@ -5,12 +5,6 @@ import { componentNames, rejectMessages, commandNames } from '@/consts';
 const { FILTER } = componentNames;
 
 /**
- * Cached data for undo
- * @type {Object}
- */
-let cachedUndoDataForSilent = null;
-
-/**
  * Make undoData
  * @param {string} type - Filter type
  * @param {Object} prevfilterOption - prev Filter options
@@ -58,7 +52,7 @@ const command = {
       const prevfilterOption = filterComp.getOptions(type);
       const undoData = makeUndoData(type, prevfilterOption, options);
 
-      cachedUndoDataForSilent = this.setUndoData(undoData, cachedUndoDataForSilent, isSilent);
+      this.setUndoDataForGraphics(graphics, command.name, undoData, isSilent);
     }
 
     return filterComp.add(type, options);

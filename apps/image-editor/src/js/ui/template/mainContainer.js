@@ -4,10 +4,23 @@ import { layerIcons } from '@/ui/icons/layerIcons';
 export default ({
     commonStyle,
     locale,
+    layerEnabled = true,
 }) => {
     const toolbarTitle = (locale && locale.localize('Toolbar')) || '工具';
     const layerTitle = (locale && locale.localize('Layers')) || '图层';
     const collapseText = (locale && locale.localize('Collapse')) || '折叠';
+    const rightPaletteHtml = layerEnabled
+        ? `
+            <div class="tui-image-editor-controls tui-image-editor-right-palette right-palette">
+                <div class="tui-image-editor-palette-header">
+                    <span class="tui-image-editor-palette-title">${layerTitle}</span>
+                    <button type="button" class="tui-image-editor-palette-toggle-btn tie-layer-toggle-btn" tooltip-content="${collapseText}">${layerIcons.chevronUp}</button>
+                </div>
+                <div class="tui-image-editor-layer-body">
+                </div>
+            </div>
+        `
+        : '';
 
     return `
     <div class="tui-image-editor-main-container" style="${commonStyle}">
@@ -30,14 +43,7 @@ export default ({
                     </div>
                 </div>
             </div>
-            <div class="tui-image-editor-controls tui-image-editor-right-palette right-palette">
-                <div class="tui-image-editor-palette-header">
-                    <span class="tui-image-editor-palette-title">${layerTitle}</span>
-                    <button type="button" class="tui-image-editor-palette-toggle-btn tie-layer-toggle-btn" tooltip-content="${collapseText}">${layerIcons.chevronUp}</button>
-                </div>
-                <div class="tui-image-editor-layer-body">
-                </div>
-            </div>
+            ${rightPaletteHtml}
         </div>
     </div>
 `;

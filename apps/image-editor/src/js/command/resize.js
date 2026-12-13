@@ -15,14 +15,16 @@ const command = {
   execute(graphics, dimensions) {
     const resizeComp = graphics.getComponent(RESIZE);
 
-    let originalDimensions = resizeComp.getOriginalDimensions();
-    if (!originalDimensions) {
-      originalDimensions = resizeComp.getCurrentDimensions();
+    if (!this.isRedo) {
+      this.undoData.dimensions =
+        resizeComp.getOriginalDimensions() || resizeComp.getCurrentDimensions();
     }
 
-    this.undoData.dimensions = originalDimensions;
+    return resizeComp.resize(dimensions).then((result) => {
+      resizeComp.setOriginalDimensions(null);
 
-    return resizeComp.resize(dimensions);
+      return result;
+    });
   },
 
   /**

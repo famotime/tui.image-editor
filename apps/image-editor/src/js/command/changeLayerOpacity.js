@@ -1,5 +1,6 @@
 import commandFactory from '@/factory/command';
-import { commandNames } from '@/consts';
+import { commandNames, rejectMessages } from '@/consts';
+import { findLayerTarget } from '@/helper/layerCommandHelper';
 
 const command = {
   name: commandNames.CHANGE_LAYER_OPACITY,
@@ -13,20 +14,10 @@ const command = {
    */
   execute(graphics, objectId, opacity) {
     const canvas = graphics.getCanvas();
-    let target = null;
-
-    if (objectId === 'background') {
-      target = graphics.getCanvasImage();
-    } else {
-      target =
-        graphics.getObject(objectId) ||
-        graphics.getObject(Number(objectId)) ||
-        (canvas &&
-          canvas.getObjects().find((item) => String(item.id || item.__fe_id) === String(objectId)));
-    }
+    const target = findLayerTarget(graphics, objectId, true);
 
     if (!target) {
-      return Promise.reject(new Error('Target layer not found'));
+      return Promise.reject(rejectMessages.noObject);
     }
 
     const prevOpacity = typeof target.opacity === 'number' ? target.opacity : 1;
@@ -52,19 +43,7 @@ const command = {
    */
   undo(graphics) {
     const canvas = graphics.getCanvas();
-    let target = null;
-
-    if (this.undoData.objectId === 'background') {
-      target = graphics.getCanvasImage();
-    } else {
-      target =
-        graphics.getObject(this.undoData.objectId) ||
-        graphics.getObject(Number(this.undoData.objectId)) ||
-        (canvas &&
-          canvas
-            .getObjects()
-            .find((item) => String(item.id || item.__fe_id) === String(this.undoData.objectId)));
-    }
+    const target = findLayerTarget(graphics, this.undoData.objectId, true);
 
     if (target) {
       target.set('opacity', this.undoData.prevOpacity);

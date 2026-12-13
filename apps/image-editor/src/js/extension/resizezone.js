@@ -167,12 +167,15 @@ const Resizezone = fabric.util.createClass(
     _render(ctx) {
       this.callSuper('_render', ctx);
 
-      const halfWidth = this.width / 2;
-      const halfHeight = this.height / 2;
-      const thirdWidth = this.width / 3;
-      const thirdHeight = this.height / 3;
+      const scaleX = this.scaleX || 1;
+      const scaleY = this.scaleY || 1;
+      const halfWidth = (this.width * scaleX) / 2;
+      const halfHeight = (this.height * scaleY) / 2;
+      const thirdWidth = (this.width * scaleX) / 3;
+      const thirdHeight = (this.height * scaleY) / 3;
 
       ctx.save();
+      ctx.scale(1 / scaleX, 1 / scaleY);
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
       ctx.lineWidth = 1;
       if (ctx.setLineDash) {
