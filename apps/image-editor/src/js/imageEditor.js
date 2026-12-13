@@ -54,6 +54,7 @@ const GRAPHICS_EVENT_HANDLER_NAMES = {
   [ICON_CREATE_END]: 'iconCreateEnd',
   [SELECTION_CLEARED]: 'selectionCleared',
   [SELECTION_CREATED]: 'selectionCreated',
+  imageCropCommitted: 'imageCropCommitted',
 };
 
 /**
@@ -253,6 +254,7 @@ class ImageEditor {
       iconCreateEnd: this._onIconCreateEnd.bind(this),
       selectionCleared: this._selectionCleared.bind(this),
       selectionCreated: this._selectionCreated.bind(this),
+      imageCropCommitted: this._onImageCropCommitted.bind(this),
     };
 
     this._attachInvokerEvents();
@@ -1013,10 +1015,28 @@ class ImageEditor {
     }
 
     if (data.targetId) {
-      return this.execute(commands.CROP_IMAGE_OBJECT, data.targetId, rect, data.url);
+      return this.execute(commands.CROP_IMAGE_OBJECT, data.targetId, rect);
+    }
+
+    if (!this._graphics.canvasImage) {
+      return this.execute(commands.UPDATE_ARTBOARD, 'dimension', {
+        width: Math.max(1, Math.round(rect.width)),
+        height: Math.max(1, Math.round(rect.height)),
+        offsetX: -(rect.left || 0),
+        offsetY: -(rect.top || 0),
+      });
     }
 
     return this.loadImageFromURL(data.url, data.imageName);
+  }
+
+  /**
+   * Enter interactive crop edit mode for a target image layer
+   * @param {fabric.Image|number|string} [targetOrId] - Target image or object id
+   * @returns {boolean}
+   */
+  enterImageCropEdit(targetOrId) {
+    return this._graphics ? this._graphics.enterImageCropEdit(targetOrId) : false;
   }
 
   /**
@@ -1541,6 +1561,18 @@ class ImageEditor {
      * @deprecated
      */
     this.fire(ADD_OBJECT_AFTER, objectProps);
+  }
+
+  /**
+   * Commit non-destructive image crop command to undo stack
+   * @param {{id: number, finalState: Object, prevState: Object}} payload - Crop commit data
+   * @private
+   */
+  _onImageCropCommitted({ id, finalState, prevState }) {
+    if (!id || !finalState) {
+      return;
+    }
+    this.execute(commands.CROP_IMAGE_OBJECT, id, finalState, prevState);
   }
 
   /**

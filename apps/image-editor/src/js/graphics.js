@@ -29,6 +29,11 @@ import {
   GhostOverflowOverlay,
   isManageableLayerObject,
 } from '@/helper/artboardClipHelper';
+import {
+  captureImageCropState,
+  ImageCropEditSession,
+  installImageEdgeCropControls,
+} from '@/helper/imageCropHelper';
 import { getProperties, includes, isShape, stamp } from '@/util';
 import {
   componentNames as components,
@@ -150,6 +155,7 @@ class Graphics {
     this._handler = {
       onMouseDown: this._onMouseDown.bind(this),
       onMouseUp: this._onMouseUp.bind(this),
+      onMouseDblClick: this._onMouseDblClick.bind(this),
       onObjectAdded: this._onObjectAdded.bind(this),
       onObjectRemoved: this._onObjectRemoved.bind(this),
       onObjectMoved: this._onObjectMoved.bind(this),
@@ -169,6 +175,13 @@ class Graphics {
       background: 'transparent',
     };
     this._ghostOverlay = new GhostOverflowOverlay(this);
+    this._imageCropSession = new ImageCropEditSession(this, (target, finalState, prevState) => {
+      this.fire('imageCropCommitted', {
+        id: this.getObjectId(target),
+        finalState,
+        prevState,
+      });
+    });
 
     this._setObjectCachingToFalse();
     installRefinedSelectionRenderer();
@@ -185,6 +198,9 @@ class Graphics {
   destroy() {
     const { wrapperEl } = this._canvas;
 
+    if (this._imageCropSession) {
+      this._imageCropSession.destroy();
+    }
     if (this._ghostOverlay) {
       this._ghostOverlay.destroy();
     }
@@ -959,6 +975,53 @@ class Graphics {
   }
 
   /**
+   * Enter interactive non-destructive crop edit mode for an image layer
+   * @param {fabric.Image|number|string} [targetOrId] - Target image or object id
+   * @returns {boolean}
+   */
+  enterImageCropEdit(targetOrId) {
+    if (!this._imageCropSession) {
+      return false;
+    }
+    let target = targetOrId;
+    if (typeof targetOrId === 'number' || typeof targetOrId === 'string') {
+      target = this.getObject(targetOrId);
+    } else if (!target) {
+      target = this._canvas ? this._canvas.getActiveObject() : null;
+    }
+    if (!target || target.type !== 'image' || target.selectable === false) {
+      return false;
+    }
+
+    return this._imageCropSession.enter(target);
+  }
+
+  /**
+   * Commit active interactive image crop edit session
+   * @returns {Promise}
+   */
+  commitImageCropEdit() {
+    return this._imageCropSession ? this._imageCropSession.commit() : Promise.resolve();
+  }
+
+  /**
+   * Cancel active interactive image crop edit session
+   */
+  cancelImageCropEdit() {
+    if (this._imageCropSession) {
+      this._imageCropSession.cancel();
+    }
+  }
+
+  /**
+   * Whether interactive image crop edit session is active
+   * @returns {boolean}
+   */
+  isInImageCropEdit() {
+    return Boolean(this._imageCropSession && this._imageCropSession.isActive());
+  }
+
+  /**
    * Get artboard state
    * @returns {{width: number, height: number, background: string}}
    */
@@ -1538,6 +1601,7 @@ class Graphics {
     canvas.on({
       'mouse:down': handler.onMouseDown,
       'mouse:up': handler.onMouseUp,
+      'mouse:dblclick': handler.onMouseDblClick,
       'object:added': handler.onObjectAdded,
       'object:removed': handler.onObjectRemoved,
       'object:moving': handler.onObjectMoved,
@@ -1603,6 +1667,24 @@ class Graphics {
   }
 
   /**
+   * "mouse:dblclick" canvas event handler (enters crop edit mode for unlocked image layers)
+   * @param {{target: fabric.Object}} fEvent - Fabric event
+   * @private
+   */
+  _onMouseDblClick(fEvent) {
+    const target = fEvent ? fEvent.target : null;
+    if (
+      target &&
+      target.type === 'image' &&
+      !target.isCropzone &&
+      target.selectable !== false &&
+      this.getDrawingMode() === drawingModes.NORMAL
+    ) {
+      this.enterImageCropEdit(target);
+    }
+  }
+
+  /**
    * "object:added" canvas event handler
    * @param {{target: fabric.Object, e: MouseEvent}} fEvent - Fabric event
    * @private
@@ -1611,6 +1693,10 @@ class Graphics {
     const obj = fEvent.target;
     if (obj.isType('cropzone')) {
       return;
+    }
+
+    if (obj.type === 'image') {
+      installImageEdgeCropControls(obj);
     }
 
     this._addFabricObject(obj);
@@ -1676,6 +1762,20 @@ class Graphics {
     }
 
     this._dragState = null;
+
+    if (target && target.__edgeCropModified && target.__edgeCropStartState) {
+      const prevState = target.__edgeCropStartState;
+      const finalState = captureImageCropState(target);
+      delete target.__edgeCropModified;
+      delete target.__edgeCropStartState;
+      this.fire('imageCropCommitted', {
+        id: this.getObjectId(target),
+        finalState,
+        prevState,
+      });
+
+      return;
+    }
 
     if (target.type === 'activeSelection') {
       const items = target.getObjects();

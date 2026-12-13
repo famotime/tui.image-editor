@@ -1,89 +1,102 @@
 import commandFactory from '@/factory/command';
 import { commandNames, rejectMessages } from '@/consts';
+import { clamp } from '@/basicUtil';
+import { captureImageCropState, getImageNaturalSize } from '@/helper/imageCropHelper';
+
+function resolveNonDestructiveCropProps(targetObj, cropInput) {
+  if (typeof cropInput.cropX === 'number' && typeof cropInput.cropY === 'number') {
+    return {
+      cropX: cropInput.cropX,
+      cropY: cropInput.cropY,
+      width: cropInput.width,
+      height: cropInput.height,
+      left: typeof cropInput.left === 'number' ? cropInput.left : targetObj.left,
+      top: typeof cropInput.top === 'number' ? cropInput.top : targetObj.top,
+      scaleX: typeof cropInput.scaleX === 'number' ? cropInput.scaleX : targetObj.scaleX,
+      scaleY: typeof cropInput.scaleY === 'number' ? cropInput.scaleY : targetObj.scaleY,
+    };
+  }
+
+  // Convert bounding-rect crop (from Cropzone) into non-destructive cropX/cropY
+  const natural = getImageNaturalSize(targetObj);
+  const scaleX = targetObj.scaleX || 1;
+  const scaleY = targetObj.scaleY || 1;
+  const bound = targetObj.getBoundingRect
+    ? targetObj.getBoundingRect()
+    : {
+        left: targetObj.left || 0,
+        top: targetObj.top || 0,
+        width: (targetObj.width || 1) * scaleX,
+        height: (targetObj.height || 1) * scaleY,
+      };
+
+  const nextCropX = clamp(
+    (targetObj.cropX || 0) + (cropInput.left - bound.left) / scaleX,
+    0,
+    Math.max(0, natural.width - 1)
+  );
+  const nextCropY = clamp(
+    (targetObj.cropY || 0) + (cropInput.top - bound.top) / scaleY,
+    0,
+    Math.max(0, natural.height - 1)
+  );
+  const nextWidth = clamp((cropInput.width || 1) / scaleX, 1, natural.width - nextCropX);
+  const nextHeight = clamp((cropInput.height || 1) / scaleY, 1, natural.height - nextCropY);
+
+  const isCenteredX = targetObj.originX === 'center';
+  const isCenteredY = targetObj.originY === 'center';
+  const nextLeft = isCenteredX ? cropInput.left + cropInput.width / 2 : cropInput.left;
+  const nextTop = isCenteredY ? cropInput.top + cropInput.height / 2 : cropInput.top;
+
+  return {
+    cropX: nextCropX,
+    cropY: nextCropY,
+    width: nextWidth,
+    height: nextHeight,
+    left: nextLeft,
+    top: nextTop,
+    scaleX,
+    scaleY,
+  };
+}
 
 const command = {
   name: commandNames.CROP_IMAGE_OBJECT,
 
   /**
-   * Crop an image object
+   * Non-destructively crop an image object using cropX/cropY/width/height
    * @param {Graphics} graphics - Graphics instance
    * @param {number} id - object id
-   * @param {Object} rect - crop rect {left, top, width, height}
-   * @param {string} croppedUrl - cropped image data URL
+   * @param {Object} rect - crop rect or full non-destructive crop state
+   * @param {Object} [prevState] - optional explicit pre-crop state (when already applied interactively)
    * @returns {Promise}
    */
-  execute(graphics, id, rect, croppedUrl) {
+  execute(graphics, id, rect, prevState) {
     const targetObj = graphics.getObject(id);
-    if (!targetObj) {
+    if (!targetObj || !rect) {
       return Promise.reject(rejectMessages.noObject);
     }
 
     if (!this.isRedo) {
-      const el = targetObj.getElement ? targetObj.getElement() : targetObj._element;
-      let src = '';
-      if (targetObj.toDataURL) {
-        src = targetObj.toDataURL();
-      } else if (el && el.src) {
-        src = el.src;
-      }
-
-      this.undoData = {
-        src,
-        left: targetObj.left,
-        top: targetObj.top,
-        width: targetObj.width,
-        height: targetObj.height,
-        scaleX: targetObj.scaleX,
-        scaleY: targetObj.scaleY,
-        angle: targetObj.angle,
-        flipX: targetObj.flipX,
-        flipY: targetObj.flipY,
-        rect,
-        croppedUrl,
-      };
+      const baseState =
+        prevState && typeof prevState === 'object' && typeof prevState.width === 'number'
+          ? { ...prevState }
+          : captureImageCropState(targetObj);
+      this.undoData = baseState;
     }
 
-    return new Promise((resolve) => {
-      const applyCrop = () => {
-        targetObj.set({
-          left: rect.left,
-          top: rect.top,
-          width: rect.width,
-          height: rect.height,
-          scaleX: 1,
-          scaleY: 1,
-          angle: 0,
-          flipX: false,
-          flipY: false,
-        });
-        targetObj.setCoords();
-        graphics.getCanvas().renderAll();
-        resolve(targetObj);
-      };
+    const nextProps = resolveNonDestructiveCropProps(targetObj, rect);
+    targetObj.set(nextProps);
+    if (targetObj.setCoords) {
+      targetObj.setCoords();
+    }
+    graphics.getCanvas().renderAll();
 
-      if (croppedUrl && targetObj.setSrc) {
-        let isResolved = false;
-        targetObj.setSrc(croppedUrl, () => {
-          if (!isResolved) {
-            isResolved = true;
-            applyCrop();
-          }
-        });
-        // 防御：在无 DOM/测试 mock 环境下 setSrc 回调未被调用时兜底
-        setTimeout(() => {
-          if (!isResolved) {
-            isResolved = true;
-            applyCrop();
-          }
-        }, 50);
-      } else {
-        applyCrop();
-      }
-    });
+    return Promise.resolve(targetObj);
   },
 
   /**
-   * Undo crop
+   * Undo non-destructive crop
    * @param {Graphics} graphics - Graphics instance
    * @param {number} id - object id
    * @returns {Promise}
@@ -94,44 +107,13 @@ const command = {
       return Promise.reject(rejectMessages.noObject);
     }
 
-    const { undoData } = this;
+    targetObj.set(this.undoData);
+    if (targetObj.setCoords) {
+      targetObj.setCoords();
+    }
+    graphics.getCanvas().renderAll();
 
-    return new Promise((resolve) => {
-      const restoreProps = () => {
-        targetObj.set({
-          left: undoData.left,
-          top: undoData.top,
-          width: undoData.width,
-          height: undoData.height,
-          scaleX: undoData.scaleX,
-          scaleY: undoData.scaleY,
-          angle: undoData.angle,
-          flipX: undoData.flipX,
-          flipY: undoData.flipY,
-        });
-        targetObj.setCoords();
-        graphics.getCanvas().renderAll();
-        resolve(targetObj);
-      };
-
-      if (undoData.src && targetObj.setSrc) {
-        let isResolved = false;
-        targetObj.setSrc(undoData.src, () => {
-          if (!isResolved) {
-            isResolved = true;
-            restoreProps();
-          }
-        });
-        setTimeout(() => {
-          if (!isResolved) {
-            isResolved = true;
-            restoreProps();
-          }
-        }, 50);
-      } else {
-        restoreProps();
-      }
-    });
+    return Promise.resolve(targetObj);
   },
 };
 
