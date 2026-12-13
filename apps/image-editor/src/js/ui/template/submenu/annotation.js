@@ -61,7 +61,7 @@ export default ({ locale }) => `
                         <div class="preset-color-dot" style="background-color: #8c8c8c;" title="#8c8c8c"></div>
                         <div class="preset-color-custom tie-annotation-textcolor-custom" title="${locale.localize(
                           'Custom Color'
-                        )}">🎨</div>
+                        )}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.5-.66 1.5-1.5 0-.39-.15-.74-.39-1.04-.24-.3-.39-.65-.39-1.04 0-.83.67-1.5 1.5-1.5H16c3.31 0 6-2.69 6-6 0-5.5-4.5-9.92-10-9.92z"/></svg></div>
                     </div>
                 </div>
             </div>
@@ -91,7 +91,7 @@ export default ({ locale }) => `
                         <div class="preset-color-dot" style="background-color: #8c8c8c;" title="#8c8c8c"></div>
                         <div class="preset-color-custom tie-annotation-bgcolor-custom" title="${locale.localize(
                           'Custom Color'
-                        )}">🎨</div>
+                        )}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.5-.66 1.5-1.5 0-.39-.15-.74-.39-1.04-.24-.3-.39-.65-.39-1.04 0-.83.67-1.5 1.5-1.5H16c3.31 0 6-2.69 6-6 0-5.5-4.5-9.92-10-9.92z"/></svg></div>
                     </div>
                 </div>
             </div>

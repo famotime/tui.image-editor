@@ -90,7 +90,7 @@ export default ({ locale, makeSvgIcon }) => `
         <li class="tie-icon-add-button">
             <div class="tui-image-editor-button" style="margin:0">
                 <div>
-                    <input type="file" accept="image/*" class="tie-icon-image-file">
+                    <input type="file" accept="image/*" class="tie-icon-image-file" title="">
                     ${makeSvgIcon(['normal', 'active'], 'icon-load', true)}
                 </div>
                 <label>

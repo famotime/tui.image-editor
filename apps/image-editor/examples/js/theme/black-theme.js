@@ -25,16 +25,16 @@ var blackTheme = {
   'downloadButton.fontFamily': "'Noto Sans', sans-serif",
   'downloadButton.fontSize': '12px',
 
-  // 主工具栏图标色彩（WCAG AA 标准优化）
-  'menu.normalIcon.color': '#98989f',
+  // 主工具栏图标色彩（WCAG AA 标准优化，强化正常与禁用状态对比度）
+  'menu.normalIcon.color': '#c7c7cc',
   'menu.activeIcon.color': '#ffffff',
-  'menu.disabledIcon.color': '#636366',
-  'menu.hoverIcon.color': '#f2f2f7',
+  'menu.disabledIcon.color': '#4c4c50',
+  'menu.hoverIcon.color': '#ffffff',
   'menu.iconSize.width': '24px',
   'menu.iconSize.height': '24px',
 
   // 二级属性栏图标色彩
-  'submenu.normalIcon.color': '#98989f',
+  'submenu.normalIcon.color': '#c7c7cc',
   'submenu.activeIcon.color': '#ffffff',
   'submenu.iconSize.width': '20px',
   'submenu.iconSize.height': '20px',

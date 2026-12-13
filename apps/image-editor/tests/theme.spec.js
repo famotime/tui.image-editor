@@ -28,10 +28,10 @@ describe('Theme', () => {
     it('should return default icon color information', () => {
       const { normal, active, disabled, hover } = theme.getStyle('menu.icon');
 
-      expect(normal.color).toBe('#98989f');
+      expect(normal.color).toBe('#c7c7cc');
       expect(active.color).toBe('#ffffff');
-      expect(disabled.color).toBe('#636366');
-      expect(hover.color).toBe('#f2f2f7');
+      expect(disabled.color).toBe('#4c4c50');
+      expect(hover.color).toBe('#ffffff');
     });
 
     it('should return cssText in normal types', () => {

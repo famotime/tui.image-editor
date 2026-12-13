@@ -9,7 +9,7 @@ export default ({ locale, makeSvgIcon }) => `
         <li>
             <div class="tui-image-editor-button">
                 <div>
-                    <input type="file" accept="image/*" class="tie-mask-image-file">
+                    <input type="file" accept="image/*" class="tie-mask-image-file" title="">
                     ${makeSvgIcon(['normal', 'active'], 'mask-load', true)}
                 </div>
                 <label> ${locale.localize('Load Mask Image')} </label>

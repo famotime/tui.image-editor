@@ -40,7 +40,7 @@ export default ({ locale }) => {
     <div class="tui-image-editor-layer-panel">
       <div class="tie-layer-toolbar">
         <label class="tie-layer-add-btn" tooltip-content="${addImageText}">
-          <input type="file" class="tie-layer-add-input" accept="image/*" />
+          <input type="file" class="tie-layer-add-input" accept="image/*" title="" />
           <span class="tie-layer-add-icon">${layerIcons.plus}</span>
           <span class="tie-layer-add-text">${addImageText}</span>
         </label>

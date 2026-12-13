@@ -941,6 +941,7 @@ class Ui {
       const fileInput = document.createElement('input');
       fileInput.type = 'file';
       fileInput.className = 'tui-image-editor-load-btn';
+      fileInput.setAttribute('title', '');
       btnElement.appendChild(fileInput);
     }
     if (menuName === 'addImage') {
@@ -948,6 +949,7 @@ class Ui {
       fileInput.type = 'file';
       fileInput.className = 'tui-image-editor-add-image-btn';
       fileInput.accept = 'image/*';
+      fileInput.setAttribute('title', '');
       btnElement.appendChild(fileInput);
     }
     if (menuName === 'download') {
@@ -969,8 +971,6 @@ class Ui {
     btnElement.className = `tie-btn-${menuName} ${cls('item')} ${menuType}`;
     if (menuName === 'zoomReset') {
       btnElement.innerHTML = `<span class="tie-zoom-reset-btn-text">100%</span>`;
-    } else if (menuName === 'addImage') {
-      btnElement.innerHTML = `<svg class="svg_ic-menu" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/><line x1="12" y1="8" x2="12" y2="14"/><line x1="9" y1="11" x2="15" y2="11"/></svg>`;
     } else {
       btnElement.innerHTML = this.theme.makeMenSvgIconSet(useIconTypes, menuName);
     }

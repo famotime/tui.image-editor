@@ -105,10 +105,10 @@ class OverflowMenu {
     moreLi.className = `${cls('item')} tie-btn-more-menu`;
     moreLi.setAttribute('tooltip-content', this._locale.localize('More'));
     moreLi.innerHTML = `
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
-        <circle cx="6" cy="12" r="2" />
-        <circle cx="12" cy="12" r="2" />
-        <circle cx="18" cy="12" r="2" />
+      <svg class="svg_ic-menu" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="5" cy="12" r="1" />
+        <circle cx="12" cy="12" r="1" />
+        <circle cx="19" cy="12" r="1" />
       </svg>
       <div class="tie-more-dropdown-panel">
         <ul class="tie-more-dropdown-list"></ul>
@@ -232,6 +232,11 @@ class OverflowMenu {
 
       return;
     }
+    if (menuName === 'addImage') {
+      this._triggerAddImageAction();
+
+      return;
+    }
     if (menuName === 'download') {
       this._triggerDownloadAction();
 
@@ -257,6 +262,20 @@ class OverflowMenu {
       this._buttonElements.load && this._buttonElements.load[0]
         ? this._buttonElements.load[0]
         : this._helpMenuBarElement.querySelector('input.tui-image-editor-load-btn');
+    if (fileInput) {
+      fileInput.click();
+    }
+  }
+
+  /**
+   * 触发添加图片文件按钮
+   * @private
+   */
+  _triggerAddImageAction() {
+    const fileInput =
+      this._buttonElements.addImage && this._buttonElements.addImage[0]
+        ? this._buttonElements.addImage[0]
+        : this._helpMenuBarElement.querySelector('input.tui-image-editor-add-image-btn');
     if (fileInput) {
       fileInput.click();
     }
@@ -460,15 +479,14 @@ class OverflowMenu {
     }
     const moreWrap = document.createElement('div');
     moreWrap.className = 'tie-submenu-more-wrap';
-    moreWrap.title = this._locale.localize('More');
     moreWrap.innerHTML = `
-      <button type="button" class="tie-submenu-more-btn" aria-label="${this._locale.localize(
+      <button type="button" class="tie-submenu-more-btn" title="${this._locale.localize(
         'More'
-      )}">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-          <circle cx="6" cy="12" r="2" />
-          <circle cx="12" cy="12" r="2" />
-          <circle cx="18" cy="12" r="2" />
+      )}" aria-label="${this._locale.localize('More')}">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="5" cy="12" r="1" />
+          <circle cx="12" cy="12" r="1" />
+          <circle cx="19" cy="12" r="1" />
         </svg>
       </button>
       <div class="tie-submenu-more-panel">

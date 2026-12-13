@@ -17,28 +17,43 @@
     .{prefix}-controls
         svg > use
             display: none;
-        .enabled svg:hover > use.hover
-        .normal svg:hover > use.hover
-            display: block;
-        .active svg:hover > use.hover
-            display: none;
-        .on svg > use.hover,
-        .opened svg > use.hover
-            display: block;
         svg > use.normal
             display: block;
-        .active svg > use.active
+        .enabled:hover > svg > use.hover,
+        .normal:hover > svg > use.hover
             display: block;
-        .enabled svg > use.enabled
-            display: block;
-        .active svg > use.normal,
-        .enabled svg > use.normal
+        .active:hover > svg > use.hover
             display: none;
-        .help svg > use.disabled,
-        .help.enabled svg > use.normal
+        .on > svg > use.hover,
+        .opened > svg > use.hover
             display: block;
-        .help.enabled svg > use.disabled
+        .active > svg > use.active
+            display: block;
+        .enabled > svg > use.enabled
+            display: block;
+        .active > svg > use.normal,
+        .enabled > svg > use.normal
             display: none;
+        .normal:not(.active):hover > svg > use.normal:not(:only-child)
+            display: none;
+        .help > svg > use.disabled,
+        .help.enabled > svg > use.normal
+            display: block;
+        .help:not(.enabled) > svg > use.normal,
+        .help.enabled > svg > use.disabled
+            display: none;
+        .help.enabled:hover > svg > use.normal:not(:only-child),
+        .help.enabled.on > svg > use.normal:not(:only-child),
+        .help.enabled.opened > svg > use.normal:not(:only-child),
+        .help.enabled.active > svg > use.normal:not(:only-child)
+            display: none;
+        .help.enabled.active > svg > use.active
+            display: block;
+        .help.enabled.active:hover > svg > use.hover
+            display: none;
+        .help.enabled.on > svg > use.hover,
+        .help.enabled.opened > svg > use.hover
+            display: block;
 
     .{prefix}-controls:hover
         z-index: 3;

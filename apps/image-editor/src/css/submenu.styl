@@ -43,6 +43,9 @@
                 border-left: 1px solid #3c3c3c !important;
                 margin: 0 4px !important;
 
+        .{prefix}-button:hover svg > use.normal:not(:only-child)
+            display: none;
+
         .{prefix}-button:hover svg > use.active
             display: block;
 
@@ -224,6 +227,8 @@
                     box-shadow: 0 4px 12px rgba(0,0,0,0.4);
                     pointer-events: none;
                     animation: tie-tooltip-fade 0.18s ease forwards;
+                &.opened:after
+                    content: none !important;
 
     /* RANGE CONTROLS */
     .{prefix}-range-wrap
@@ -628,11 +633,16 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            transition: transform 0.15s;
+            color: var(--tie-text-secondary, #98989f);
+            transition: transform 0.15s, color 0.15s;
             width: 14px;
             height: 14px;
+            svg {
+                display: block;
+            }
             &:hover {
                 transform: scale(1.2);
+                color: #ffffff;
             }
         }
         .step-control-wrapper {
@@ -721,7 +731,7 @@
         }
         /* 箭头 SVG 图标色彩规范 */
         .tui-image-editor-button svg {
-            stroke: #98989f;
+            stroke: #c7c7cc;
             fill: none;
             width: 16px;
             height: 16px;
@@ -903,7 +913,8 @@
         box-sizing: border-box !important
         transition: all 0.15s ease !important
         svg
-            fill: currentColor
+            fill: none
+            stroke: currentColor
             display: block
         &:hover
             background-color: #3a3a3c !important

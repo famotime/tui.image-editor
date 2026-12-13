@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import UI from '@/ui';
 import Lasso from '@/ui/lasso';
 import { HELP_MENUS } from '@/consts';
@@ -415,6 +417,93 @@ describe('UI', () => {
       expect(ui._paletteManager).toBeNull();
       expect(ui._overflowMenu).toBeNull();
       expect(ui._moreMenuElement).toBeNull();
+    });
+  });
+
+  describe('Help Menu Icon Normalization', () => {
+    it('should render addImage button via theme SVG sprite with #ic-add-image', () => {
+      const addImageBtn = ui._helpMenuBarElement.querySelector('.tie-btn-addImage');
+      const svg = addImageBtn.querySelector('svg.svg_ic-menu');
+      const uses = addImageBtn.querySelectorAll('svg.svg_ic-menu > use');
+
+      expect(addImageBtn.classList.contains('enabled')).toBe(true);
+      expect(svg).not.toBeNull();
+      expect(uses.length).toBe(3);
+      expect(uses[0].getAttribute('xlink:href')).toBe('#ic-add-image');
+      expect(uses[0].getAttribute('class')).toContain('normal use-default');
+      expect(uses[1].getAttribute('class')).toContain('disabled use-default');
+      expect(uses[2].getAttribute('class')).toContain('hover use-default');
+    });
+
+    it('should define #ic-add-image and unified Lucide wireframe symbols in default.svg', async () => {
+      const svgPath = path.resolve(__dirname, '../src/svg/default.svg');
+      const svgContent = await fs.promises.readFile(svgPath, 'utf8');
+      const doc = new DOMParser().parseFromString(svgContent, 'text/xml');
+
+      expect(doc.querySelector('parsererror')).toBeNull();
+
+      const expectedWireframeIds = [
+        'ic-zoom-in',
+        'ic-zoom-out',
+        'ic-hand',
+        'ic-undo',
+        'ic-redo',
+        'ic-history',
+        'ic-reset',
+        'ic-delete',
+        'ic-delete-all',
+        'ic-view-original',
+        'ic-load',
+        'ic-add-image',
+        'ic-download',
+        'ic-draw',
+        'ic-flip',
+        'ic-rotate',
+        'ic-lasso',
+        'ic-shape',
+        'ic-icon',
+        'ic-text',
+        'ic-mask',
+        'ic-filter',
+        'ic-mosaic',
+        'ic-annotation',
+      ];
+
+      expectedWireframeIds.forEach((id) => {
+        const symbol = doc.getElementById(id);
+        expect(symbol).not.toBeNull();
+        expect(symbol.getAttribute('viewBox')).toBe('0 0 24 24');
+        const shapes = symbol.querySelectorAll('path, circle, rect, line, polyline, polygon');
+        expect(shapes.length).toBeGreaterThan(0);
+        shapes.forEach((shape) => {
+          expect(shape.getAttribute('fill')).toBe('none');
+          expect(shape.getAttribute('stroke')).toBe('inherit');
+          expect(shape.getAttribute('stroke-width')).toBe('1.75');
+        });
+      });
+    });
+
+    it('should render overflow more buttons with Lucide wireframe stroke icons', () => {
+      const helpMoreSvg = ui._moreMenuElement.querySelector('svg');
+      const submenuMoreSvg = ui._submenuMoreElement.querySelector('.tie-submenu-more-btn svg');
+
+      expect(helpMoreSvg.getAttribute('fill')).toBe('none');
+      expect(helpMoreSvg.getAttribute('stroke')).toBe('currentColor');
+      expect(helpMoreSvg.getAttribute('stroke-width')).toBe('1.75');
+
+      expect(submenuMoreSvg.getAttribute('fill')).toBe('none');
+      expect(submenuMoreSvg.getAttribute('stroke')).toBe('currentColor');
+      expect(submenuMoreSvg.getAttribute('stroke-width')).toBe('1.75');
+    });
+
+    it('should set empty title on file inputs to prevent native double tooltips', () => {
+      const loadInput = ui._helpMenuBarElement.querySelector('input.tui-image-editor-load-btn');
+      const addImageInput = ui._helpMenuBarElement.querySelector(
+        'input.tui-image-editor-add-image-btn'
+      );
+
+      expect(loadInput.getAttribute('title')).toBe('');
+      expect(addImageInput.getAttribute('title')).toBe('');
     });
   });
 });
