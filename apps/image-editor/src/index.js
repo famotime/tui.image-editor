@@ -30,6 +30,7 @@ import '@/command/changeLayerOpacity';
 import '@/command/updateLayer';
 import '@/command/cropImageObject';
 import '@/command/updateArtboard';
+import '@/command/arrangeLayers';
 
 import zhCN from '@/ui/locale/zh_CN';
 import {

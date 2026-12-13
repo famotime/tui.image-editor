@@ -1242,6 +1242,8 @@ export default {
         fitCanvasToLayers: () => this.fitCanvasToLayers(),
         setArtboardBackground: (background) => this.setArtboardBackground(background),
         getArtboard: () => (this._graphics ? this._graphics.getArtboard() : null),
+        stitchLayers: (options) => this.stitchLayers(options),
+        alignLayers: (alignType, targetIds) => this.alignLayers(alignType, targetIds),
         getArtboard: () => (this._graphics ? this._graphics.getArtboard() : null),
         fitCanvasToLayers: () =>
           this.fitCanvasToLayers().then((res) => {

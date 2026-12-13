@@ -34,6 +34,7 @@ import {
   ImageCropEditSession,
   installImageEdgeCropControls,
 } from '@/helper/imageCropHelper';
+import { SnapGuideController } from '@/helper/snapGuideHelper';
 import { getProperties, includes, isShape, stamp } from '@/util';
 import {
   componentNames as components,
@@ -175,6 +176,7 @@ class Graphics {
       background: 'transparent',
     };
     this._ghostOverlay = new GhostOverflowOverlay(this);
+    this._snapController = new SnapGuideController(this);
     this._imageCropSession = new ImageCropEditSession(this, (target, finalState, prevState) => {
       this.fire('imageCropCommitted', {
         id: this.getObjectId(target),
@@ -198,6 +200,9 @@ class Graphics {
   destroy() {
     const { wrapperEl } = this._canvas;
 
+    if (this._snapController) {
+      this._snapController.destroy();
+    }
     if (this._imageCropSession) {
       this._imageCropSession.destroy();
     }
@@ -759,11 +764,17 @@ class Graphics {
     if (this._ghostOverlay) {
       this._ghostOverlay.setSuspended(true);
     }
+    if (this._snapController) {
+      this._snapController.setSuspended(true);
+    }
 
     const dataUrl = this._canvas && this._canvas.toDataURL(options);
     cropper.changeVisibility(true);
     if (this._ghostOverlay) {
       this._ghostOverlay.setSuspended(false);
+    }
+    if (this._snapController) {
+      this._snapController.setSuspended(false);
     }
 
     return dataUrl;
@@ -972,6 +983,24 @@ class Graphics {
    */
   getCanvasImage() {
     return this.canvasImage || this.getPrimaryImageObject();
+  }
+
+  /**
+   * Enable or disable smart snapping guides
+   * @param {boolean} enabled - Snap enabled
+   */
+  setSnapEnabled(enabled) {
+    if (this._snapController) {
+      this._snapController.setEnabled(enabled);
+    }
+  }
+
+  /**
+   * Whether smart snapping guides are enabled
+   * @returns {boolean}
+   */
+  isSnapEnabled() {
+    return Boolean(this._snapController && this._snapController.isEnabled());
   }
 
   /**
@@ -1420,6 +1449,9 @@ class Graphics {
     this.syncSelectionScale();
     if (this._ghostOverlay) {
       this._ghostOverlay.attach(this._canvas);
+    }
+    if (this._snapController) {
+      this._snapController.attach(this._canvas);
     }
     applyArtboardBackground(this._canvas, this._artboard.background);
 

@@ -1964,6 +1964,43 @@ class ImageEditor {
   }
 
   /**
+   * Stitch image layers horizontally or vertically and optionally fit artboard
+   * @param {Object} [options] - { direction, gap, normalize, crossAlign, targetIds, fitArtboard }
+   * @returns {Promise}
+   */
+  stitchLayers(options = {}) {
+    return this.execute(commands.ARRANGE_LAYERS, 'stitch', options);
+  }
+
+  /**
+   * Align or distribute layers relative to selection or artboard
+   * @param {string} alignType - 'left'|'centerX'|'right'|'top'|'centerY'|'bottom'|'distributeH'|'distributeV'
+   * @param {Array.<string|number>} [targetIds] - Optional layer ids
+   * @returns {Promise}
+   */
+  alignLayers(alignType, targetIds = null) {
+    return this.execute(commands.ARRANGE_LAYERS, 'align', { alignType, targetIds });
+  }
+
+  /**
+   * Enable or disable smart snapping guidelines
+   * @param {boolean} enabled - Snap enabled
+   */
+  setSnapEnabled(enabled) {
+    if (this._graphics) {
+      this._graphics.setSnapEnabled(enabled);
+    }
+  }
+
+  /**
+   * Whether smart snapping guidelines are enabled
+   * @returns {boolean}
+   */
+  isSnapEnabled() {
+    return Boolean(this._graphics && this._graphics.isSnapEnabled());
+  }
+
+  /**
    * Get object position by originX, originY
    * @param {number} id - object id
    * @param {string} originX - can be 'left', 'center', 'right'
