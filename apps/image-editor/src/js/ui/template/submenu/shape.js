@@ -5,23 +5,29 @@
  *   @param {Function} makeSvgIcon - svg icon generator
  * @returns {string}
  */
-export default ({ locale, makeSvgIcon }) => `
+export default ({ locale }) => `
     <ul class="tui-image-editor-submenu-item">
         <!-- 形状类型分段控制器：矩形 / 圆形 / 三角形 -->
         <li class="tie-shape-button tui-segmented-control">
             <div class="tui-image-editor-button rect" tooltip-content="${locale.localize('Rectangle')}">
                 <div>
-                    ${makeSvgIcon(['normal', 'active'], 'shape-rectangle', true)}
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="4.5" y="4.5" width="15" height="15" rx="2" />
+                    </svg>
                 </div>
             </div>
             <div class="tui-image-editor-button circle" tooltip-content="${locale.localize('Circle')}">
                 <div>
-                    ${makeSvgIcon(['normal', 'active'], 'shape-circle', true)}
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                        <circle cx="12" cy="12" r="8" />
+                    </svg>
                 </div>
             </div>
             <div class="tui-image-editor-button triangle" tooltip-content="${locale.localize('Triangle')}">
                 <div>
-                    ${makeSvgIcon(['normal', 'active'], 'shape-triangle', true)}
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="12 4.5 4.5 18.5 19.5 18.5" />
+                    </svg>
                 </div>
             </div>
         </li>

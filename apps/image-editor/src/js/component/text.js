@@ -4,7 +4,7 @@ import isExisty from 'tui-code-snippet/type/isExisty';
 import forEach from 'tui-code-snippet/collection/forEach';
 import Component from '@/interface/component';
 import { stamp } from '@/util';
-import { componentNames, eventNames as events, fObjectOptions } from '@/consts';
+import { componentNames, eventNames as events } from '@/consts';
 
 const defaultStyles = {
   fill: '#000000',
@@ -195,7 +195,7 @@ class Text extends Component {
     return new Promise((resolve) => {
       const canvas = this.getCanvas();
       let newText = null;
-      let selectionStyle = fObjectOptions.SELECTION_STYLE;
+      let selectionStyle = this.graphics.getScaledSelectionStyle();
       const initPos = this._getInitPos(options.position);
       const styles = extend({}, this._defaultStyles, {
         left: initPos.x,

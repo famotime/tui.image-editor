@@ -305,7 +305,7 @@ class ImageEditor {
     if (applyGroupSelectionStyle) {
       this.on('selectionCreated', (eventTarget) => {
         if (eventTarget.type === 'activeSelection') {
-          eventTarget.set(selectionStyle);
+          eventTarget.set(this._graphics.getScaledSelectionStyle(selectionStyle));
         }
       });
     }

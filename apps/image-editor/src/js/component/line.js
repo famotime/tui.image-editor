@@ -2,7 +2,7 @@ import { fabric } from 'fabric';
 import extend from 'tui-code-snippet/object/extend';
 import Component from '@/interface/component';
 import ArrowLine from '@/extension/arrowLine';
-import { eventNames, componentNames, fObjectOptions } from '@/consts';
+import { eventNames, componentNames } from '@/consts';
 
 /**
  * Line
@@ -156,7 +156,7 @@ class Line extends Component {
       evented: false,
     });
 
-    this._line.set(fObjectOptions.SELECTION_STYLE);
+    this._line.set(this.graphics.getScaledSelectionStyle());
 
     canvas.add(this._line);
 

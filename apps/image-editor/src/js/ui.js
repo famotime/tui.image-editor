@@ -195,12 +195,16 @@ class Ui {
         applyGroupSelectionStyle: true,
         selectionStyle: {
           cornerStyle: 'circle',
-          cornerSize: 16,
-          cornerColor: '#fff',
-          cornerStrokeColor: '#fff',
+          cornerSize: 9,
+          cornerColor: '#ffffff',
+          cornerStrokeColor: 'rgba(0, 0, 0, 0.45)',
           transparentCorners: false,
           lineWidth: 2,
-          borderColor: '#fff',
+          borderColor: 'rgba(255, 255, 255, 0.92)',
+          borderScaleFactor: 1.5,
+          borderDashArray: [4, 3],
+          padding: 4,
+          rotatingPointOffset: 24,
         },
       },
       option
@@ -1445,7 +1449,7 @@ class Ui {
       }
       this.submenu = menuName;
       this._updateActiveToolBadge(menuName);
-      this[this.submenu].changeStartMode();
+      this[this.submenu].changeStartMode(discardSelection);
       this._persistenceManager.saveActiveMenu(menuName);
     }
 

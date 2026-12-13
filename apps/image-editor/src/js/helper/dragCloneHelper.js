@@ -1,6 +1,6 @@
 import extend from 'tui-code-snippet/object/extend';
 import { isShape } from '@/util';
-import { componentNames as components, eventNames as events, fObjectOptions } from '@/consts';
+import { componentNames as components, eventNames as events } from '@/consts';
 
 const CLONE_DRAG_THRESHOLD = 3;
 
@@ -223,7 +223,7 @@ function cloneSingleTarget(graphics, target, dragState, currentLeft, currentTop)
       shapeComp.processForCopiedObject(cloned, target);
     }
 
-    cloned.set(extend({ left: currentLeft, top: currentTop }, fObjectOptions.SELECTION_STYLE));
+    cloned.set(extend({ left: currentLeft, top: currentTop }, graphics.getScaledSelectionStyle()));
     graphics.add(cloned);
     const clonedList = [cloned];
 

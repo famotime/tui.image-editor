@@ -228,11 +228,46 @@ describe('UI Submenus', () => {
   });
 
   it('Shape, Text, Icon, and Mask bind actions and clean up on destroy', () => {
-    const shapeUi = new Shape(document.createElement('div'), makeOptions());
-    shapeUi.addEvent({
+    const shapeEl = document.createElement('div');
+    const shapeUi = new Shape(shapeEl, makeOptions());
+    const shapeActions = {
       changeShape: jest.fn(),
       setDrawingShape: jest.fn(),
-    });
+      stopDrawingMode: jest.fn(),
+      discardSelection: jest.fn(),
+      changeSelectableAll: jest.fn(),
+      setShapeModeSelectable: jest.fn(),
+      modeChange: jest.fn(),
+    };
+    shapeUi.addEvent(shapeActions);
+    expect(shapeEl.querySelectorAll('.tie-shape-button svg').length).toBe(3);
+    expect(shapeEl.querySelector('.tie-shape-button .triangle polygon')).not.toBeNull();
+
+    shapeUi.changeStartMode();
+    expect(shapeEl.querySelector('.tie-shape-button .rect').classList.contains('active')).toBe(
+      true
+    );
+    expect(shapeActions.discardSelection).toHaveBeenCalledTimes(1);
+    expect(shapeActions.setShapeModeSelectable).toHaveBeenCalledTimes(1);
+
+    shapeEl.querySelector('.tie-shape-button .triangle').click();
+    expect(shapeEl.querySelector('.tie-shape-button .triangle').classList.contains('active')).toBe(
+      true
+    );
+    expect(shapeEl.querySelector('.tie-shape-button .rect').classList.contains('active')).toBe(
+      false
+    );
+    expect(shapeActions.setShapeModeSelectable).toHaveBeenCalledTimes(2);
+
+    shapeEl.querySelector('.tie-shape-button .triangle').click();
+    expect(shapeEl.querySelector('.tie-shape-button .triangle').classList.contains('active')).toBe(
+      false
+    );
+    expect(shapeActions.changeSelectableAll).toHaveBeenCalledWith(true);
+
+    shapeUi.changeStartMode(false);
+    expect(shapeActions.discardSelection).toHaveBeenCalledTimes(3);
+
     shapeUi.destroy();
     expect(shapeUi._els).toBeNull();
 

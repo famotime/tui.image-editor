@@ -386,4 +386,44 @@ describe('Shape', () => {
 
     expect(shapeObj).toMatchObject({ width: 200, height: 200 });
   });
+
+  it('should enable perPixelTargetFind on created and copied shapes for hollow interior pass-through', () => {
+    shape.add('triangle', { left: 50, top: 50, width: 120, height: 120, fill: '' });
+    [shapeObj] = canvas.getObjects();
+    expect(shapeObj.perPixelTargetFind).toBe(true);
+
+    const cloned = new fabric.Triangle({ left: 60, top: 60, width: 120, height: 120 });
+    shape.processForCopiedObject(cloned, shapeObj);
+    expect(cloned.perPixelTargetFind).toBe(true);
+  });
+
+  it('should select existing selectable shape on mousedown without starting a new drawing', () => {
+    shape.add('triangle', { left: 50, top: 50, width: 120, height: 120 });
+    [shapeObj] = canvas.getObjects();
+    const canvasOnSpy = jest.spyOn(canvas, 'on');
+
+    shape._isSelected = false;
+    shape._shapeObj = null;
+    shape._onFabricMouseDown({ e: {}, target: shapeObj });
+
+    expect(shape._isSelected).toBe(true);
+    expect(shape._shapeObj).toBe(shapeObj);
+    expect(canvasOnSpy).not.toHaveBeenCalled();
+
+    canvasOnSpy.mockRestore();
+  });
+
+  it('should preserve active shape selection when start() is called with an already selected shape', () => {
+    shape.add('rect', { left: 50, top: 50, width: 80, height: 80 });
+    [shapeObj] = canvas.getObjects();
+    canvas.setActiveObject(shapeObj);
+
+    shape.start();
+
+    expect(shape._isSelected).toBe(true);
+    expect(shape._shapeObj).toBe(shapeObj);
+    expect(canvas.defaultCursor).toBe('default');
+
+    shape.end();
+  });
 });

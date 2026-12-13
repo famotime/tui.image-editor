@@ -10,6 +10,11 @@ import {
   makeSelectionUndoDatum,
   setCachedUndoDataForDimension,
 } from '@/helper/selectionModifyHelper';
+import {
+  getScaledSelectionStyle,
+  installRefinedSelectionRenderer,
+  syncCanvasSelectionScale,
+} from '@/helper/selectionStyleHelper';
 import { createComponentInstances, createDrawingModeInstances } from '@/graphicsRegistry';
 import EditorStateMachine from '@/editorStateMachine';
 import {
@@ -155,6 +160,7 @@ class Graphics {
     this._dragState = null;
 
     this._setObjectCachingToFalse();
+    installRefinedSelectionRenderer();
     this._setCanvasElement(element);
     this._createDrawingModeInstances();
     this._createComponents();
@@ -823,6 +829,7 @@ class Graphics {
    */
   setCanvasCssDimension(dimension) {
     this._canvas.setDimensions(dimension, cssOnly);
+    this.syncSelectionScale();
   }
 
   /**
@@ -832,6 +839,7 @@ class Graphics {
    */
   setCanvasBackstoreDimension(dimension) {
     this._canvas.setDimensions(dimension, backstoreOnly);
+    this.syncSelectionScale();
   }
 
   /**
@@ -1036,6 +1044,23 @@ class Graphics {
    */
   setSelectionStyle(styles) {
     extend(fObjectOptions.SELECTION_STYLE, styles);
+    this.syncSelectionScale();
+  }
+
+  /**
+   * Get selection style scaled for the current canvas display ratio
+   * @param {Object} [baseStyle] - Base selection style
+   * @returns {Object}
+   */
+  getScaledSelectionStyle(baseStyle = fObjectOptions.SELECTION_STYLE) {
+    return getScaledSelectionStyle(this._canvas, baseStyle);
+  }
+
+  /**
+   * Sync canvas hit-test tolerance and selection handle sizes with display ratio
+   */
+  syncSelectionScale() {
+    syncCanvasSelectionScale(this._canvas, fObjectOptions.SELECTION_STYLE);
   }
 
   /**
@@ -1209,6 +1234,7 @@ class Graphics {
       containerClass: 'tui-image-editor-canvas-container',
       enableRetinaScaling: false,
     });
+    this.syncSelectionScale();
 
     // 对 Fabric 的 2D 滤镜后端打补丁，在 getContext 时启用 willReadFrequently:true
     // 避免 getImageData 多次读取时产生浏览器性能警告
@@ -1354,7 +1380,7 @@ class Graphics {
     const canvas = this.getCanvas();
 
     this._fitImageObjectToCanvas(obj, canvas);
-    obj.set(fObjectOptions.SELECTION_STYLE);
+    obj.set(this.getScaledSelectionStyle());
     obj.set({
       left: centerPos.x,
       top: centerPos.y,
@@ -1411,6 +1437,7 @@ class Graphics {
    * @private
    */
   _onMouseDown(fEvent) {
+    this.syncSelectionScale();
     const { e: event, target } = fEvent;
     const startPointer = this._resolveStartPointer(event, target);
 
@@ -1589,7 +1616,7 @@ class Graphics {
           left,
           top,
         },
-        fObjectOptions.SELECTION_STYLE
+        this.getScaledSelectionStyle()
       )
     );
 
@@ -1614,6 +1641,7 @@ class Graphics {
    * @private
    */
   _onSelectionCreated(fEvent) {
+    this.syncSelectionScale();
     const target =
       fEvent.target || (fEvent.selected && fEvent.selected[0]) || this._canvas.getActiveObject();
     if (!target) {
@@ -1639,8 +1667,31 @@ class Graphics {
    */
   changeSelectableAll(selectable) {
     this._canvas.forEachObject((obj) => {
+      if (obj.locked || obj.__isLayerLocked) {
+        obj.selectable = false;
+        obj.evented = false;
+
+        return;
+      }
       obj.selectable = selectable;
       obj.hoverCursor = selectable ? 'move' : 'crosshair';
+    });
+  }
+
+  /**
+   * Keep unlocked non-mosaic shapes selectable in shape mode while locking other objects
+   */
+  setShapeModeSelectable() {
+    this._canvas.forEachObject((obj) => {
+      if (obj.locked || obj.__isLayerLocked) {
+        obj.selectable = false;
+        obj.evented = false;
+
+        return;
+      }
+      const isEditableShape = isShape(obj) && !obj._isMosaicShape;
+      obj.selectable = isEditableShape;
+      obj.hoverCursor = isEditableShape ? 'move' : 'crosshair';
     });
   }
 
@@ -1860,7 +1911,7 @@ class Graphics {
             left: addExtraPx(left, rightEdge + EXTRA_PX_FOR_PASTE > canvasWidth),
             top: addExtraPx(top, bottomEdge + EXTRA_PX_FOR_PASTE > canvasHeight),
           },
-          fObjectOptions.SELECTION_STYLE
+          this.getScaledSelectionStyle()
         )
       );
 

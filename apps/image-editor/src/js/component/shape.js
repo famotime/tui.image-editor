@@ -22,6 +22,7 @@ import {
   eventNames,
   keyCodes as KEY_CODES,
   componentNames,
+  drawingModes,
   fObjectOptions,
   SHAPE_DEFAULT_OPTIONS,
   SHAPE_FILL_TYPE,
@@ -142,12 +143,21 @@ export default class Shape extends Component {
    */
   start() {
     const canvas = this.getCanvas();
+    const activeObject = canvas.getActiveObject();
 
-    this._isSelected = false;
+    if (activeObject && isShape(activeObject) && activeObject.selectable !== false) {
+      this._isSelected = true;
+      this._shapeObj = activeObject;
+      canvas.defaultCursor = 'default';
+      canvas.uniformScaling = true;
+    } else {
+      this._isSelected = false;
+      this._shapeObj = null;
+      canvas.defaultCursor = 'crosshair';
+      canvas.uniformScaling = false;
+    }
 
-    canvas.defaultCursor = 'crosshair';
     canvas.selection = false;
-    canvas.uniformScaling = true;
     canvas.on({
       'mouse:down': this._handlers.mousedown,
     });
@@ -310,6 +320,7 @@ export default class Shape extends Component {
    * @param {fabric.Object} originalShapeObj - Shape object
    */
   processForCopiedObject(shapeObj, originalShapeObj) {
+    shapeObj.set({ perPixelTargetFind: true });
     this._bindEventOnShape(shapeObj);
 
     if (getFillTypeFromObject(shapeObj) === 'filter') {
@@ -365,10 +376,22 @@ export default class Shape extends Component {
    * @private
    */
   _extendOptions(options) {
-    const selectionStyles = fObjectOptions.SELECTION_STYLE;
+    const selectionStyles =
+      this.graphics && this.graphics.getScaledSelectionStyle
+        ? this.graphics.getScaledSelectionStyle()
+        : fObjectOptions.SELECTION_STYLE;
     const { canvasImage, createStaticCanvas } = this.graphics;
 
-    options = extend({}, SHAPE_INIT_OPTIONS, this._options, selectionStyles, options);
+    options = extend(
+      {},
+      SHAPE_INIT_OPTIONS,
+      this._options,
+      selectionStyles,
+      {
+        perPixelTargetFind: true,
+      },
+      options
+    );
 
     return makeFabricFillOption(options, canvasImage, createStaticCanvas);
   }
@@ -397,7 +420,9 @@ export default class Shape extends Component {
       deselected() {
         self._isSelected = false;
         self._shapeObj = null;
-        canvas.defaultCursor = 'crosshair';
+        if (self.graphics && self.graphics.getDrawingMode() === drawingModes.SHAPE) {
+          canvas.defaultCursor = 'crosshair';
+        }
         canvas.uniformScaling = false;
       },
       modified() {
@@ -439,7 +464,16 @@ export default class Shape extends Component {
    * @private
    */
   _onFabricMouseDown(fEvent) {
-    if (!fEvent.target) {
+    const { target } = fEvent;
+
+    if (target && isShape(target) && target.selectable !== false) {
+      this._isSelected = true;
+      this._shapeObj = target;
+
+      return;
+    }
+
+    if (!target || target.selectable === false) {
       this._isSelected = false;
       this._shapeObj = false;
     }

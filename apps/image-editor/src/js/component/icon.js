@@ -2,7 +2,7 @@ import { fabric } from 'fabric';
 import extend from 'tui-code-snippet/object/extend';
 import forEach from 'tui-code-snippet/collection/forEach';
 import Component from '@/interface/component';
-import { eventNames as events, rejectMessages, componentNames, fObjectOptions } from '@/consts';
+import { eventNames as events, rejectMessages, componentNames } from '@/consts';
 
 const pathMap = {
   arrow: 'M 0 90 H 105 V 120 L 160 60 L 105 0 V 30 H 0 Z',
@@ -110,7 +110,7 @@ class Icon extends Component {
     return new Promise((resolve, reject) => {
       const canvas = this.getCanvas();
       const path = this._pathMap[type];
-      const selectionStyle = fObjectOptions.SELECTION_STYLE;
+      const selectionStyle = this.graphics.getScaledSelectionStyle();
       const icon = path ? this._createIcon(path) : null;
       this._icon = icon;
 

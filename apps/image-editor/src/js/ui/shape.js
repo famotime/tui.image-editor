@@ -147,15 +147,45 @@ class Shape extends Submenu {
   }
 
   /**
-   * Executed when the menu starts.
+   * 更新形状按钮组选中高亮态
+   * @param {?string} shapeType - 当前激活的形状类型
+   * @private
    */
-  changeStartMode() {
+  _setActiveShapeButton(shapeType) {
+    const buttons = this._els.shapeSelectButton.querySelectorAll('.tui-image-editor-button');
+    forEachArray(buttons, (btn) => {
+      btn.classList.remove('active');
+    });
+    this._els.shapeSelectButton.classList.remove('circle', 'triangle', 'rect');
+
+    if (shapeType) {
+      this._els.shapeSelectButton.classList.add(shapeType);
+      const activeBtn = this._els.shapeSelectButton.querySelector(
+        `.tui-image-editor-button.${shapeType}`
+      );
+      if (activeBtn) {
+        activeBtn.classList.add('active');
+      }
+    }
+  }
+
+  /**
+   * Executed when the menu starts.
+   * @param {boolean} [discardSelection=true] - whether to discard current selection
+   */
+  changeStartMode(discardSelection = true) {
     this.actions.stopDrawingMode();
-    this.actions.discardSelection();
-    this.changeStandbyMode();
-    this.type = this.savedType || 'rect';
-    this._els.shapeSelectButton.classList.add(this.type);
-    this.actions.changeSelectableAll(false);
+    if (discardSelection && this.actions.discardSelection) {
+      this.actions.discardSelection();
+    }
+    const nextType = this.savedType || 'rect';
+    this.type = nextType;
+    this._setActiveShapeButton(nextType);
+    if (this.actions.setShapeModeSelectable) {
+      this.actions.setShapeModeSelectable();
+    } else if (this.actions.changeSelectableAll) {
+      this.actions.changeSelectableAll(false);
+    }
     this.actions.modeChange('shape');
     this.actions.setDrawingShape(this.type, this.options);
   }
@@ -165,10 +195,10 @@ class Shape extends Submenu {
    */
   changeStandbyMode() {
     this.type = null;
-    this.actions.changeSelectableAll(true);
-    this._els.shapeSelectButton.classList.remove('circle');
-    this._els.shapeSelectButton.classList.remove('triangle');
-    this._els.shapeSelectButton.classList.remove('rect');
+    if (this.actions && this.actions.changeSelectableAll) {
+      this.actions.changeSelectableAll(true);
+    }
+    this._setActiveShapeButton(null);
   }
 
   /**
@@ -217,11 +247,14 @@ class Shape extends Submenu {
 
         return;
       }
-      this.changeStandbyMode();
       this.type = shapeType;
       this.savedType = shapeType;
-      event.currentTarget.classList.add(shapeType);
-      this.actions.changeSelectableAll(false);
+      this._setActiveShapeButton(shapeType);
+      if (this.actions.setShapeModeSelectable) {
+        this.actions.setShapeModeSelectable();
+      } else if (this.actions.changeSelectableAll) {
+        this.actions.changeSelectableAll(false);
+      }
       this.actions.modeChange('shape');
       this._fireConfigChanged();
     }

@@ -261,6 +261,7 @@ class Annotation extends Component {
     });
 
     const setHandleStyle = (obj) => {
+      obj._preserveSelectionStyle = true;
       obj.set({
         cornerSize: 8,
         borderScaleFactor: 1,

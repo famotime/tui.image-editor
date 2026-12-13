@@ -441,4 +441,29 @@ describe('Graphics', () => {
       expect(obj1.visible).toBe(true);
     });
   });
+
+  describe('Shape Mode Selectable Control', () => {
+    it('setShapeModeSelectable should keep unlocked non-mosaic shapes selectable and exclude mosaic/locked/non-shape objects', () => {
+      canvas = graphics.getCanvas();
+      const rect = new fabric.Rect({ width: 50, height: 50 });
+      const triangle = new fabric.Triangle({ width: 50, height: 50 });
+      const lockedShape = new fabric.Rect({ width: 40, height: 40, locked: true });
+      const mosaicShape = new fabric.Rect({ width: 40, height: 40 });
+      mosaicShape._isMosaicShape = true;
+      const textObj = new fabric.IText('hello');
+
+      canvas.add(rect, triangle, lockedShape, mosaicShape, textObj);
+
+      graphics.setShapeModeSelectable();
+
+      expect(rect.selectable).toBe(true);
+      expect(rect.hoverCursor).toBe('move');
+      expect(triangle.selectable).toBe(true);
+      expect(lockedShape.selectable).toBe(false);
+      expect(lockedShape.evented).toBe(false);
+      expect(mosaicShape.selectable).toBe(false);
+      expect(textObj.selectable).toBe(false);
+      expect(textObj.hoverCursor).toBe('crosshair');
+    });
+  });
 });

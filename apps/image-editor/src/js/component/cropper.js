@@ -133,7 +133,9 @@ class Cropper extends Component {
     const cropzoneRect = this._createInitialCropzoneRect();
     this._cropzone = new Cropzone(
       canvas,
-      extend(cropzoneRect, CROPZONE_DEFAULT_OPTIONS, this.graphics.cropSelectionStyle)
+      extend(cropzoneRect, CROPZONE_DEFAULT_OPTIONS, this.graphics.cropSelectionStyle, {
+        padding: 0,
+      })
     );
 
     canvas.discardActiveObject();

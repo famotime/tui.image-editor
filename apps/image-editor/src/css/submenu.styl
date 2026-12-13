@@ -117,6 +117,20 @@
                         margin-left: 0;
                         color: inherit;
 
+            .tie-shape-button
+                .{prefix}-button.active,
+                &.rect .{prefix}-button.rect,
+                &.circle .{prefix}-button.circle,
+                &.triangle .{prefix}-button.triangle
+                    background-color: #2563eb;
+                    color: #fff;
+                    box-shadow: 0 1px 4px rgba(37, 99, 235, 0.45);
+                    svg
+                        stroke: #fff;
+                    &:hover
+                        background-color: #3b82f6;
+                        color: #fff;
+
             /* 通用按钮基础样式 */
             .{prefix}-button
                 position: relative;

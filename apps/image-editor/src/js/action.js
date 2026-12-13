@@ -423,6 +423,11 @@ export default {
         setDrawingShape: (shapeType, options) => {
           this.setDrawingShape(shapeType, options);
         },
+        setShapeModeSelectable: () => {
+          if (this._graphics && this._graphics.setShapeModeSelectable) {
+            this._graphics.setShapeModeSelectable();
+          }
+        },
       },
       this._commonAction()
     );
