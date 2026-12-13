@@ -5,6 +5,9 @@ import commandFactory from '@/factory/command';
 import { componentNames, commandNames as commands } from '@/consts';
 import changeLayerOrderCommand from '@/command/changeLayerOrder';
 import changeLayerOpacityCommand from '@/command/changeLayerOpacity';
+import updateLayerCommand from '@/command/updateLayer';
+import groupLayersCommand from '@/command/groupLayers';
+import mergeLayersCommand from '@/command/mergeLayers';
 import flipCommand from '@/command/flip';
 import rotateCommand from '@/command/rotate';
 import cropImageObjectCommand from '@/command/cropImageObject';
@@ -17,6 +20,9 @@ describe('Layer Management & Multi-Image Addition', () => {
   beforeAll(() => {
     commandFactory.register(changeLayerOrderCommand);
     commandFactory.register(changeLayerOpacityCommand);
+    commandFactory.register(updateLayerCommand);
+    commandFactory.register(groupLayersCommand);
+    commandFactory.register(mergeLayersCommand);
     commandFactory.register(flipCommand);
     commandFactory.register(rotateCommand);
     commandFactory.register(cropImageObjectCommand);
@@ -155,6 +161,30 @@ describe('Layer Management & Multi-Image Addition', () => {
             canvas.setActiveObject(target);
           }
         }),
+        selectLayers: jest.fn((ids) => {
+          const objs = ids.map((id) => graphics.getObject(id)).filter(Boolean);
+          if (objs.length >= 2) {
+            canvas.setActiveObject(new fabric.ActiveSelection(objs, { canvas }));
+          }
+        }),
+        setLayerBlendMode: jest.fn((id, blendMode) => {
+          const target = graphics.getObject(id);
+          if (target) {
+            target.set('globalCompositeOperation', blendMode);
+          }
+          return Promise.resolve();
+        }),
+        stitchLayers: jest.fn(() => Promise.resolve()),
+        alignLayers: jest.fn(() => Promise.resolve()),
+        fitCanvasToLayers: jest.fn(() => Promise.resolve()),
+        updateArtboardDimension: jest.fn(() => Promise.resolve()),
+        setArtboardBackground: jest.fn(() => Promise.resolve()),
+        getArtboard: () => ({ width: 400, height: 300, background: 'transparent' }),
+        groupLayers: jest.fn(() => Promise.resolve()),
+        ungroupLayer: jest.fn(() => Promise.resolve()),
+        mergeDownLayer: jest.fn(() => Promise.resolve()),
+        mergeVisibleLayers: jest.fn(() => Promise.resolve()),
+        enterImageCropEdit: jest.fn(),
         getCanvas: () => canvas,
         getCanvasImage: () => graphics.getCanvasImage(),
         getObject: (id) => graphics.getObject(id),
@@ -169,11 +199,10 @@ describe('Layer Management & Multi-Image Addition', () => {
       }
     });
 
-    it('renders list items for canvas objects and background', () => {
+    it('renders list items for canvas objects and legacy background when present', () => {
       const items = container.querySelectorAll('.tie-layer-item');
-      // 3 canvas objects + 1 background layer = 4 items
+      // 3 canvas objects + 1 legacy background layer = 4 items
       expect(items.length).toBe(4);
-      // Background layer should be at the bottom
       expect(items[3].getAttribute('data-id')).toBe('background');
     });
 
@@ -193,37 +222,56 @@ describe('Layer Management & Multi-Image Addition', () => {
       expect(actions.setLayerLock).toHaveBeenCalledWith(String(rect1.id), true);
     });
 
-    it('calls removeLayer when delete button is clicked', () => {
+    it('calls removeLayer via context menu delete action', () => {
       const item = container.querySelector(`.tie-layer-item[data-id="${rect1.id}"]`);
-      const delBtn = item.querySelector('.tie-layer-item-del-btn');
+      item.querySelector('.tie-layer-item-more-btn').click();
 
-      delBtn.click();
+      const delCtx = container.querySelector('.tie-ctx-item[data-ctx="delete"]');
+      delCtx.click();
       expect(actions.removeLayer).toHaveBeenCalledWith(String(rect1.id));
     });
 
-    it('synchronizes active object selection to UI list item', () => {
+    it('synchronizes active object selection to UI list item and supports Ctrl/Shift multi-select', () => {
       canvas.setActiveObject(rect2);
       layer._syncSelection();
 
       const activeItem = container.querySelector('.tie-layer-item.active');
       expect(activeItem).not.toBeNull();
       expect(activeItem.getAttribute('data-id')).toBe(String(rect2.id));
+
+      // Click rect1 then Ctrl+Click imgObj for multi-select
+      const item1 = container.querySelector(`.tie-layer-item[data-id="${rect1.id}"]`);
+      const itemImg = container.querySelector(`.tie-layer-item[data-id="${imgObj.id}"]`);
+      item1.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      itemImg.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+
+      expect(actions.selectLayers).toHaveBeenCalledWith([String(rect1.id), String(imgObj.id)]);
     });
 
-    it('moves layer up and down via tool buttons', () => {
-      canvas.setActiveObject(rect1); // at index 0
-
-      const btnUp = container.querySelector('.tie-layer-btn-up');
-      btnUp.click();
-
+    it('moves layer up, top, bottom, and clones via context menu', () => {
+      const item1 = container.querySelector(`.tie-layer-item[data-id="${rect1.id}"]`);
+      item1.querySelector('.tie-layer-item-more-btn').click();
+      container.querySelector('.tie-ctx-item[data-ctx="up"]').click();
       expect(actions.reorderLayer).toHaveBeenCalledWith(String(rect1.id), 1);
+
+      const item2 = container.querySelector(`.tie-layer-item[data-id="${rect2.id}"]`);
+      item2.querySelector('.tie-layer-item-more-btn').click();
+      container.querySelector('.tie-ctx-item[data-ctx="top"]').click();
+      expect(actions.reorderLayer).toHaveBeenCalledWith(String(rect2.id), 2);
+
+      item2.querySelector('.tie-layer-item-more-btn').click();
+      container.querySelector('.tie-ctx-item[data-ctx="bottom"]').click();
+      expect(actions.reorderLayer).toHaveBeenCalledWith(String(rect2.id), 0);
+
+      item2.querySelector('.tie-layer-item-more-btn').click();
+      container.querySelector('.tie-ctx-item[data-ctx="clone"]').click();
+      expect(actions.cloneLayer).toHaveBeenCalledWith(String(rect2.id));
     });
 
     it('renames layer on inline edit', () => {
       const item = container.querySelector(`.tie-layer-item[data-id="${rect1.id}"]`);
       const nameSpan = item.querySelector('.tie-layer-item-name');
 
-      // Double click to trigger rename input
       nameSpan.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
 
       const renameInput = item.querySelector('.tie-layer-rename-input');
@@ -235,24 +283,20 @@ describe('Layer Management & Multi-Image Addition', () => {
       expect(actions.renameLayer).toHaveBeenCalledWith(String(rect1.id), 'New Layer Name');
     });
 
-    it('renders Lucide wireframe icons for toolbar tools and layer items', () => {
-      // Check toolbar buttons have lucide-icon SVGs
-      const topBtn = container.querySelector('.tie-layer-btn-top');
+    it('renders Lucide wireframe icons for V2 toolbar, thumbnails, and layer items', () => {
+      const stitchBtn = container.querySelector('.tie-layer-stitch-btn');
       const addBtn = container.querySelector('.tie-layer-add-btn');
-      expect(topBtn.querySelector('svg.lucide-icon')).not.toBeNull();
+      const fitBtn = container.querySelector('.tie-layer-fit-btn');
+      expect(stitchBtn.querySelector('svg.lucide-icon')).not.toBeNull();
       expect(addBtn.querySelector('svg.lucide-icon')).not.toBeNull();
+      expect(fitBtn.querySelector('svg.lucide-icon')).not.toBeNull();
 
-      // Check item buttons have lucide-icon SVGs
       const item = container.querySelector(`.tie-layer-item[data-id="${rect1.id}"]`);
-      const dragHandle = item.querySelector('.tie-layer-item-drag-handle');
-      const visBtn = item.querySelector('.tie-layer-item-vis-btn');
-      const lockBtn = item.querySelector('.tie-layer-item-lock-btn');
-      const delBtn = item.querySelector('.tie-layer-item-del-btn');
-
-      expect(dragHandle.querySelector('svg.lucide-icon')).not.toBeNull();
-      expect(visBtn.querySelector('svg.lucide-icon')).not.toBeNull();
-      expect(lockBtn.querySelector('svg.lucide-icon')).not.toBeNull();
-      expect(delBtn.querySelector('svg.lucide-icon')).not.toBeNull();
+      expect(item.querySelector('.tie-layer-item-drag-handle svg.lucide-icon')).not.toBeNull();
+      expect(item.querySelector('.tie-layer-item-thumb')).not.toBeNull();
+      expect(item.querySelector('.tie-layer-item-vis-btn svg.lucide-icon')).not.toBeNull();
+      expect(item.querySelector('.tie-layer-item-lock-btn svg.lucide-icon')).not.toBeNull();
+      expect(item.querySelector('.tie-layer-item-more-btn svg.lucide-icon')).not.toBeNull();
     });
 
     it('unbinds canvas listeners on destroy to prevent memory leaks', () => {
@@ -262,18 +306,24 @@ describe('Layer Management & Multi-Image Addition', () => {
       expect(offSpy).toHaveBeenCalled();
     });
 
-    it('formats layer labels by object type and excludes non-manageable helper objects', () => {
+    it('formats layer labels, collapses strokeGroup paths, and excludes untagged helper objects', () => {
       const circle = new fabric.Circle({ radius: 20 });
       const triangle = new fabric.Triangle({ width: 20, height: 20 });
       const text = new fabric.IText('HelloWorld123456', {});
-      const brushPath = new fabric.Path('M 0 0 L 10 10');
+      const untaggedBrushPath = new fabric.Path('M 0 0 L 10 10');
+      const groupedStroke1 = new fabric.Path('M 0 0 L 5 5');
+      groupedStroke1.layerGroupId = 'stroke-group-1';
+      const groupedStroke2 = new fabric.Path('M 5 5 L 15 15');
+      groupedStroke2.layerGroupId = 'stroke-group-1';
       const cropzone = new fabric.Rect({ width: 10, height: 10 });
       cropzone.isCropzone = true;
 
-      [circle, triangle, text, brushPath, cropzone].forEach((obj) => {
-        graphics.add(obj);
-        graphics.createObjectProperties(obj);
-      });
+      [circle, triangle, text, untaggedBrushPath, groupedStroke1, groupedStroke2, cropzone].forEach(
+        (obj) => {
+          graphics.add(obj);
+          graphics.createObjectProperties(obj);
+        }
+      );
       layer.refresh();
 
       const names = Array.from(container.querySelectorAll('.tie-layer-item-name')).map((el) =>
@@ -282,20 +332,18 @@ describe('Layer Management & Multi-Image Addition', () => {
       expect(names).toContain('"HelloWorld12"');
       expect(names.some((n) => n.startsWith('Triangle'))).toBe(true);
       expect(names.some((n) => n.startsWith('Circle'))).toBe(true);
-      // 3 initial + circle + triangle + text + background = 7 (brushPath & cropzone excluded)
-      expect(container.querySelectorAll('.tie-layer-item').length).toBe(7);
+      expect(names.some((n) => n.includes('涂鸦图层') && n.includes('(2)'))).toBe(true);
+      // 3 initial + circle + triangle + text + 1 collapsed strokeGroup + background = 8
+      expect(container.querySelectorAll('.tie-layer-item').length).toBe(8);
     });
 
-    it('handles top, bottom, clone, opacity slider, and background unlock actions', () => {
+    it('handles blend mode, opacity slider, stitch popover, artboard bar, and background unlock', () => {
       canvas.setActiveObject(rect2);
-      container.querySelector('.tie-layer-btn-top').click();
-      expect(actions.reorderLayer).toHaveBeenCalledWith(String(rect2.id), 2);
 
-      container.querySelector('.tie-layer-btn-bottom').click();
-      expect(actions.reorderLayer).toHaveBeenCalledWith(String(rect2.id), 0);
-
-      container.querySelector('.tie-layer-btn-clone').click();
-      expect(actions.cloneLayer).toHaveBeenCalledWith(String(rect2.id));
+      const blendSelect = container.querySelector('.tie-layer-blend-select');
+      blendSelect.value = 'multiply';
+      blendSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      expect(actions.setLayerBlendMode).toHaveBeenCalledWith(String(rect2.id), 'multiply');
 
       const opacityRange = container.querySelector('.tie-layer-opacity-range');
       opacityRange.value = '45';
@@ -304,11 +352,67 @@ describe('Layer Management & Multi-Image Addition', () => {
       opacityRange.dispatchEvent(new Event('change', { bubbles: true }));
       expect(actions.setLayerOpacity).toHaveBeenCalledWith(String(rect2.id), 0.45);
 
+      // Stitch popover & fit canvas
+      container.querySelector('.tie-layer-stitch-btn').click();
+      container.querySelector('[data-stitch="horizontal"]').click();
+      expect(actions.stitchLayers).toHaveBeenCalledWith(
+        expect.objectContaining({ direction: 'horizontal', normalize: 'matchFirst', gap: 0 })
+      );
+      container.querySelector('.tie-layer-fit-btn').click();
+      expect(actions.fitCanvasToLayers).toHaveBeenCalled();
+
+      // Artboard bar size & background
+      expect(container.querySelector('.tie-layer-artboard-size-text').textContent).toBe('400 × 300');
+      container.querySelector('.tie-artboard-bg-white').click();
+      expect(actions.setArtboardBackground).toHaveBeenCalledWith('#ffffff');
+
       const bgLockBtn = container.querySelector(
         '.tie-layer-item[data-id="background"] .tie-layer-item-lock-btn'
       );
       bgLockBtn.click();
       expect(actions.setLayerLock).toHaveBeenCalledWith('background', false);
+    });
+  });
+
+  describe('Phase 4 Commands (Blend Mode, Group/Ungroup, Merge)', () => {
+    it('executes blendMode, group/ungroup, and mergeDown with undo/redo', async () => {
+      await invoker.execute(
+        commandFactory.create(commands.UPDATE_LAYER, graphics, 'blendMode', rect1.id, {
+          blendMode: 'multiply',
+        })
+      );
+      expect(rect1.globalCompositeOperation).toBe('multiply');
+      await invoker.undo();
+      expect(rect1.globalCompositeOperation).toBe('source-over');
+
+      // Group rect1 & rect2
+      const groupProps = await invoker.execute(
+        commandFactory.create(commands.GROUP_LAYERS, graphics, 'group', {
+          targetIds: [rect1.id, rect2.id],
+          layerName: 'MergedGroup',
+        })
+      );
+      const groupObj = graphics.getObject(groupProps.id);
+      expect(groupObj.type).toBe('group');
+      expect(groupObj.layerName).toBe('MergedGroup');
+
+      await invoker.undo();
+      expect(canvas.getObjects()).toContain(rect1);
+      expect(canvas.getObjects()).toContain(rect2);
+
+      // Merge down rect2 onto rect1
+      await invoker.execute(
+        commandFactory.create(commands.MERGE_LAYERS, graphics, 'mergeDown', {
+          targetId: rect2.id,
+        })
+      );
+      expect(canvas.getObjects()).not.toContain(rect1);
+      expect(canvas.getObjects()).not.toContain(rect2);
+      expect(canvas.getObjects().some((o) => o.type === 'image')).toBe(true);
+
+      await invoker.undo();
+      expect(canvas.getObjects()).toContain(rect1);
+      expect(canvas.getObjects()).toContain(rect2);
     });
   });
 

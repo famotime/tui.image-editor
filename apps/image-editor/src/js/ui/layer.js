@@ -2,6 +2,17 @@ import templateHtml from '@/ui/template/submenu/layer';
 import { isNil, stamp } from '@/util';
 import { layerIcons, getLayerTypeIcon } from '@/ui/icons/layerIcons';
 
+const THUMB_SIZE = 28;
+
+const LAYER_LABEL_PREFIX_MAP = {
+  image: 'Image',
+  rect: 'Rectangle',
+  circle: 'Circle',
+  triangle: 'Triangle',
+  icon: 'Icon',
+  group: 'Group',
+};
+
 /**
  * Get or assign unique id of a fabric object
  * @param {fabric.Object} obj - Fabric object
@@ -24,69 +35,189 @@ function getObjectId(obj) {
   return String(obj.id);
 }
 
-const LAYER_LABEL_PREFIX_MAP = {
-  image: 'Image',
-  rect: 'Rectangle',
-  circle: 'Circle',
-  triangle: 'Triangle',
-  icon: 'Icon',
-};
-
 /**
- * Filter manageable layers (excluding cropzone, resizezone, freehand brush paths, etc.)
+ * Filter manageable layers (excluding cropzone, resizezone, untagged standalone brush paths, etc.)
  * @param {fabric.Object} obj - Fabric object
  * @returns {boolean}
  */
 function isManageableLayer(obj) {
-  if (!obj || obj.isCropzone || obj.isResizezone || obj.isCompresszone) {
+  if (!obj || obj.isCropzone || obj.isResizezone || obj.isCompresszone || obj.isGuideObject) {
+    return false;
+  }
+  if (obj._isEraserPath) {
     return false;
   }
 
-  return obj.type !== 'path' || Boolean(obj.isIcon);
+  return obj.type !== 'path' || Boolean(obj.isIcon) || Boolean(obj.layerGroupId);
 }
 
 /**
- * Build HTML string for a single manageable layer item
+ * Compute lightweight cache signature for object thumbnail invalidation
+ * @param {fabric.Object} obj - Fabric object
+ * @returns {string}
+ */
+function getThumbnailSignature(obj) {
+  return [
+    obj.type,
+    obj.width,
+    obj.height,
+    obj.cropX || 0,
+    obj.cropY || 0,
+    obj.scaleX || 1,
+    obj.scaleY || 1,
+    obj.angle || 0,
+    obj.fill || '',
+    obj.stroke || '',
+    obj.text || '',
+  ].join('|');
+}
+
+/**
+ * Render a 28x28 thumbnail data URL for a fabric object (returns null in headless/mock envs)
+ * @param {fabric.Object} obj - Fabric object
+ * @returns {string|null}
+ */
+// eslint-disable-next-line complexity
+function renderObjectThumbnailUrl(obj) {
+  if (typeof document === 'undefined' || !obj || typeof obj.render !== 'function') {
+    return null;
+  }
+
+  // Skip real canvas drawing when image element is missing/mocked
+  if (obj.type === 'image' && (!obj._element || typeof obj._element.nodeName !== 'string')) {
+    return null;
+  }
+
+  try {
+    const el = document.createElement('canvas');
+    el.width = THUMB_SIZE;
+    el.height = THUMB_SIZE;
+    const ctx = el.getContext ? el.getContext('2d') : null;
+    if (!ctx) {
+      return null;
+    }
+
+    const bound = obj.getBoundingRect
+      ? obj.getBoundingRect(true, true)
+      : { left: 0, top: 0, width: obj.width || 1, height: obj.height || 1 };
+    const bw = Math.max(1, bound.width);
+    const bh = Math.max(1, bound.height);
+    const scale = Math.min((THUMB_SIZE - 4) / bw, (THUMB_SIZE - 4) / bh);
+
+    ctx.save();
+    ctx.translate(THUMB_SIZE / 2, THUMB_SIZE / 2);
+    ctx.scale(scale, scale);
+    ctx.translate(-(bound.left + bw / 2), -(bound.top + bh / 2));
+    obj.render(ctx);
+    ctx.restore();
+
+    const url = el.toDataURL('image/png');
+
+    return url && url !== 'data:,' && !url.includes('data:,') ? url : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+/**
+ * Aggregate canvas objects (top-to-bottom) and collapse stroke-session paths into virtual group entries
+ * @param {Array.<fabric.Object>} objects - Canvas objects
+ * @param {Function} getLabel - Label resolver
+ * @returns {Array.<Object>}
+ */
+function buildLayerEntries(objects, getLabel) {
+  const manageable = objects.filter(isManageableLayer).reverse();
+  const entries = [];
+  const strokeMap = new Map();
+
+  manageable.forEach((obj, idx) => {
+    if (obj.type === 'path' && obj.layerGroupId) {
+      const existing = strokeMap.get(obj.layerGroupId);
+      if (existing) {
+        existing.objects.push(obj);
+
+        return;
+      }
+      const entry = {
+        kind: 'strokeGroup',
+        id: obj.layerGroupId,
+        obj,
+        objects: [obj],
+        label: obj._isMosaicPath
+          ? '马赛克图层'
+          : obj.layerGroupLabel || `涂鸦图层 ${entries.length + 1}`,
+      };
+      strokeMap.set(obj.layerGroupId, entry);
+      entries.push(entry);
+
+      return;
+    }
+
+    const id = getObjectId(obj);
+    entries.push({
+      kind: 'single',
+      id,
+      obj,
+      objects: [obj],
+      label: getLabel(obj, idx + 1),
+    });
+  });
+
+  return entries;
+}
+
+/**
+ * Build HTML string for a single layer row
  * @param {Object} params - Item render data
  * @returns {string}
  */
-function buildLayerItemHtml({ obj, id, label, isActive, localize }) {
-  const isVisible = obj.visible !== false;
-  const isLocked = obj.selectable === false;
+// eslint-disable-next-line complexity
+function buildLayerItemHtml({ entry, isActive, thumbUrl, localize }) {
+  const { obj, id, label, kind, objects } = entry;
+  const isVisible = objects.some((o) => o.visible !== false);
+  const isLocked = objects.every((o) => o.selectable === false);
   const stateClasses = [
     isActive ? 'active' : '',
     isLocked ? 'locked' : '',
     !isVisible ? 'hidden' : '',
+    kind === 'strokeGroup' ? 'stroke-group' : '',
   ]
     .filter(Boolean)
     .join(' ');
+
   const dragTitle = localize('Drag to reorder', '拖拽排序');
   const visTitle = isVisible ? localize('Hide', '隐藏') : localize('Show', '显示');
   const lockTitle = isLocked ? localize('Unlock', '解锁') : localize('Lock', '锁定');
-  const delTitle = localize('Delete', '删除');
+  const moreTitle = localize('More', '更多');
+  const countBadge = kind === 'strokeGroup' && objects.length > 1 ? ` (${objects.length})` : '';
+  const thumbInner = thumbUrl
+    ? `<img class="tie-layer-thumb-img" src="${thumbUrl}" alt="" />`
+    : getLayerTypeIcon(obj.type);
 
   return `
-        <li class="tie-layer-item ${stateClasses}" data-id="${id}" draggable="true">
+        <li class="tie-layer-item ${stateClasses}" data-id="${id}" data-kind="${kind}" data-type="${
+    obj.type
+  }" draggable="true">
           <div class="tie-layer-item-drag-handle" title="${dragTitle}">${
     layerIcons.gripVertical
   }</div>
+          <div class="tie-layer-item-thumb">${thumbInner}</div>
+          <span class="tie-layer-item-name" title="${label}${countBadge}">${label}${countBadge}</span>
           <button type="button" class="tie-layer-item-vis-btn" title="${visTitle}">
             ${isVisible ? layerIcons.eye : layerIcons.eyeOff}
           </button>
-          <div class="tie-layer-item-type-icon">${getLayerTypeIcon(obj.type)}</div>
-          <span class="tie-layer-item-name" title="${label}">${label}</span>
           <button type="button" class="tie-layer-item-lock-btn" title="${lockTitle}">
             ${isLocked ? layerIcons.lock : layerIcons.unlock}
           </button>
-          <button type="button" class="tie-layer-item-del-btn" title="${delTitle}">${
-    layerIcons.close
-  }</button>
+          <button type="button" class="tie-layer-item-more-btn" title="${moreTitle}">
+            ${layerIcons.moreHorizontal}
+          </button>
         </li>
       `;
 }
 
 /**
- * Build HTML string for the canvas background image layer item
+ * Build HTML string for legacy detached canvas background image item (if explicitly present)
  * @param {fabric.Image} bgImage - Background image object
  * @param {string} bgLabel - Localized background label
  * @param {Function} localize - Localization helper
@@ -96,30 +227,26 @@ function buildBackgroundItemHtml(bgImage, bgLabel, localize) {
   const isVisible = bgImage.visible !== false;
   const visTitle = isVisible ? localize('Hide', '隐藏') : localize('Show', '显示');
   const unlockBgTitle = localize('Click to unlock as normal layer', '点击解锁为普通图层');
-  const delBgTitle = localize('Background cannot be deleted', '底图不可删除');
 
   return `
         <li class="tie-layer-item tie-layer-bg-item ${
           !isVisible ? 'hidden' : ''
         }" data-id="background">
           <div class="tie-layer-item-drag-handle disabled">${layerIcons.gripVertical}</div>
+          <div class="tie-layer-item-thumb">${layerIcons.typeBackground}</div>
+          <span class="tie-layer-item-name" title="${bgLabel}">${bgLabel}</span>
           <button type="button" class="tie-layer-item-vis-btn" title="${visTitle}">
             ${isVisible ? layerIcons.eye : layerIcons.eyeOff}
           </button>
-          <div class="tie-layer-item-type-icon">${layerIcons.typeBackground}</div>
-          <span class="tie-layer-item-name" title="${bgLabel}">${bgLabel}</span>
           <button type="button" class="tie-layer-item-lock-btn" title="${unlockBgTitle}">${
     layerIcons.lock
-  }</button>
-          <button type="button" class="tie-layer-item-del-btn disabled" title="${delBgTitle}">${
-    layerIcons.close
   }</button>
         </li>
       `;
 }
 
 /**
- * Layer Management UI Component
+ * Layer Management UI Component (V2: Thumbnails, Blend Mode, Multi-select, Context Menu, Stitch & Artboard Bar)
  * @class
  */
 class Layer {
@@ -135,6 +262,11 @@ class Layer {
     this.actions = actions;
     this._domCleanups = [];
     this._lastRenderedHtml = null;
+    this._thumbCache = new WeakMap();
+    this._selectedIds = new Set();
+    this._lastClickedId = null;
+    this._contextTargetId = null;
+    this._entries = [];
 
     this.container = paletteElement.querySelector('.tui-image-editor-layer-body');
     if (this.container) {
@@ -158,35 +290,25 @@ class Layer {
    * @private
    */
   _initElements() {
-    this._addInput = this.container.querySelector('.tie-layer-add-input');
-    this._btnTop = this.container.querySelector('.tie-layer-btn-top');
-    this._btnUp = this.container.querySelector('.tie-layer-btn-up');
-    this._btnDown = this.container.querySelector('.tie-layer-btn-down');
-    this._btnBottom = this.container.querySelector('.tie-layer-btn-bottom');
-    this._btnClone = this.container.querySelector('.tie-layer-btn-clone');
-    this._btnDelete = this.container.querySelector('.tie-layer-btn-delete');
-    this._opacityRange = this.container.querySelector('.tie-layer-opacity-range');
-    this._opacityVal = this.container.querySelector('.tie-layer-opacity-val');
-    this._list = this.container.querySelector('.tie-layer-list');
-  }
-
-  /**
-   * Get active layer ID
-   * @returns {string|number|null}
-   * @private
-   */
-  _getActiveLayerId() {
-    const canvas = this.actions.getCanvas();
-    if (!canvas) {
-      return null;
-    }
-    const active = canvas.getActiveObject();
-    if (active) {
-      return getObjectId(active);
-    }
-    const activeItem = this._list.querySelector('.tie-layer-item.active');
-
-    return activeItem ? activeItem.getAttribute('data-id') : null;
+    const q = (sel) => this.container.querySelector(sel);
+    this._addInput = q('.tie-layer-add-input');
+    this._btnStitchToggle = q('.tie-layer-stitch-btn');
+    this._btnFitCanvas = q('.tie-layer-fit-btn');
+    this._stitchPopover = q('.tie-layer-stitch-popover');
+    this._stitchNormCheck = q('.tie-stitch-normalize-input');
+    this._stitchGapInput = q('.tie-stitch-gap-input');
+    this._blendSelect = q('.tie-layer-blend-select');
+    this._opacityRange = q('.tie-layer-opacity-range');
+    this._opacityVal = q('.tie-layer-opacity-val');
+    this._list = q('.tie-layer-list');
+    this._artboardSizeBtn = q('.tie-layer-artboard-size-btn');
+    this._artboardSizeText = q('.tie-layer-artboard-size-text');
+    this._artboardEditBox = q('.tie-layer-artboard-edit');
+    this._artboardWInput = q('.tie-artboard-w-input');
+    this._artboardHInput = q('.tie-artboard-h-input');
+    this._artboardApplyBtn = q('.tie-artboard-apply-btn');
+    this._artboardBgPicker = q('.tie-artboard-bg-picker');
+    this._contextMenu = q('.tie-layer-context-menu');
   }
 
   _listenDom(el, eventName, handler) {
@@ -198,68 +320,305 @@ class Layer {
   }
 
   /**
-   * Bind toolbar action buttons via click map
+   * Get primary active layer id
+   * @returns {string|null}
    * @private
    */
-  _bindToolbarButtons() {
-    const bindings = [
-      [this._btnTop, () => this._moveLayerToExtreme('top')],
-      [this._btnBottom, () => this._moveLayerToExtreme('bottom')],
-      [this._btnUp, () => this._stepLayer('up')],
-      [this._btnDown, () => this._stepLayer('down')],
-      [this._btnClone, () => this._cloneActiveLayer()],
-      [this._btnDelete, () => this._deleteActiveLayer()],
-    ];
+  _getActiveLayerId() {
+    const canvas = this.actions.getCanvas ? this.actions.getCanvas() : null;
+    if (canvas) {
+      const active = canvas.getActiveObject();
+      if (active) {
+        if (active.type === 'activeSelection' && active.getObjects && active.getObjects()[0]) {
+          return getObjectId(active.getObjects()[0]);
+        }
 
-    bindings.forEach(([btn, handler]) => {
-      this._listenDom(btn, 'click', handler);
-    });
+        return getObjectId(active);
+      }
+    }
+    if (this._selectedIds.size > 0) {
+      return Array.from(this._selectedIds)[0];
+    }
+
+    return null;
   }
 
   /**
-   * Clone currently active non-background layer
+   * Resolve entry by layer id (supports single objects and virtual stroke groups)
+   * @param {string} id - Layer id
+   * @returns {Object|null}
    * @private
    */
-  _cloneActiveLayer() {
-    const activeId = this._getActiveLayerId();
-    if (activeId && activeId !== 'background') {
-      this.actions.cloneLayer(activeId);
-    }
+  _findEntry(id) {
+    return this._entries.find((entry) => String(entry.id) === String(id)) || null;
   }
 
   /**
-   * Delete currently active layer
+   * Attach all DOM listeners
    * @private
    */
-  _deleteActiveLayer() {
-    const activeId = this._getActiveLayerId();
-    if (activeId) {
-      this.actions.removeLayer(activeId).then(() => this.refresh());
-    }
-  }
-
-  /**
-   * Bind opacity range slider events
-   * @private
-   */
-  _bindOpacityEvents() {
-    if (!this._opacityRange) {
-      return;
-    }
-
-    this._listenDom(this._opacityRange, 'input', () => {
-      const val = parseInt(this._opacityRange.value, 10);
-      this._opacityVal.textContent = `${val}%`;
-      this._previewLayerOpacity(val / 100);
-    });
-
-    this._listenDom(this._opacityRange, 'change', () => {
-      const val = parseInt(this._opacityRange.value, 10);
-      const activeId = this._getActiveLayerId();
-      if (activeId) {
-        this.actions.setLayerOpacity(activeId, val / 100).then(() => this.refresh());
+  _attachDomEvents() {
+    this._listenDom(this._addInput, 'change', (e) => {
+      const [file] = e.target.files;
+      if (file) {
+        this.actions.addImage(file);
+        e.target.value = '';
       }
     });
+
+    this._bindStitchAndAlignEvents();
+    this._bindPropertyEvents();
+    this._bindArtboardBarEvents();
+    this._bindContextMenuEvents();
+
+    if (this._list) {
+      this._listenDom(this._list, 'click', (e) => this._onListClick(e));
+      this._listenDom(this._list, 'dblclick', (e) => this._onListDblClick(e));
+      this._listenDom(this._list, 'contextmenu', (e) => this._onListContextMenu(e));
+      this._attachDragEvents();
+    }
+  }
+
+  /**
+   * Bind quick stitch & align popover actions
+   * @private
+   */
+  _bindStitchAndAlignEvents() {
+    this._listenDom(this._btnStitchToggle, 'click', () => {
+      if (!this._stitchPopover) {
+        return;
+      }
+      const isHidden = this._stitchPopover.style.display === 'none';
+      this._stitchPopover.style.display = isHidden ? 'block' : 'none';
+    });
+
+    this._listenDom(this._btnFitCanvas, 'click', () => {
+      if (this.actions.fitCanvasToLayers) {
+        this.actions.fitCanvasToLayers().then(() => this.refresh());
+      }
+    });
+
+    if (this._stitchPopover) {
+      this._listenDom(this._stitchPopover, 'click', (e) => {
+        const stitchBtn = e.target.closest('[data-stitch]');
+        if (stitchBtn && this.actions.stitchLayers) {
+          const direction = stitchBtn.getAttribute('data-stitch');
+          const normalize =
+            this._stitchNormCheck && this._stitchNormCheck.checked ? 'matchFirst' : 'none';
+          const gap = this._stitchGapInput ? parseInt(this._stitchGapInput.value, 10) || 0 : 0;
+          const targetIds = this._selectedIds.size >= 2 ? Array.from(this._selectedIds) : null;
+          this.actions
+            .stitchLayers({ direction, normalize, gap, targetIds })
+            .then(() => this.refresh());
+
+          return;
+        }
+
+        const alignBtn = e.target.closest('[data-align]');
+        if (alignBtn && this.actions.alignLayers) {
+          const alignType = alignBtn.getAttribute('data-align');
+          const targetIds = this._selectedIds.size > 0 ? Array.from(this._selectedIds) : null;
+          this.actions.alignLayers(alignType, targetIds).then(() => this.refresh());
+        }
+      });
+    }
+  }
+
+  /**
+   * Bind blend mode & opacity slider events
+   * @private
+   */
+  _bindPropertyEvents() {
+    if (this._blendSelect) {
+      this._listenDom(this._blendSelect, 'change', () => {
+        const activeId = this._getActiveLayerId();
+        if (activeId && activeId !== 'background' && this.actions.setLayerBlendMode) {
+          this.actions
+            .setLayerBlendMode(activeId, this._blendSelect.value)
+            .then(() => this.refresh());
+        }
+      });
+    }
+
+    if (this._opacityRange) {
+      this._listenDom(this._opacityRange, 'input', () => {
+        const val = parseInt(this._opacityRange.value, 10);
+        this._opacityVal.textContent = `${val}%`;
+        this._previewLayerOpacity(val / 100);
+      });
+
+      this._listenDom(this._opacityRange, 'change', () => {
+        const val = parseInt(this._opacityRange.value, 10);
+        const activeId = this._getActiveLayerId();
+        if (activeId) {
+          this.actions.setLayerOpacity(activeId, val / 100).then(() => this.refresh());
+        }
+      });
+    }
+  }
+
+  /**
+   * Bind bottom pinned artboard dimension & background swatch events
+   * @private
+   */
+  _bindArtboardBarEvents() {
+    this._listenDom(this._artboardSizeBtn, 'click', () => {
+      if (!this._artboardEditBox) {
+        return;
+      }
+      const isHidden = this._artboardEditBox.style.display === 'none';
+      this._artboardEditBox.style.display = isHidden ? 'flex' : 'none';
+      if (isHidden && this.actions.getArtboard) {
+        const ab = this.actions.getArtboard() || {};
+        if (this._artboardWInput) {
+          this._artboardWInput.value = ab.width || 800;
+        }
+        if (this._artboardHInput) {
+          this._artboardHInput.value = ab.height || 600;
+        }
+      }
+    });
+
+    this._listenDom(this._artboardApplyBtn, 'click', () => {
+      const width = this._artboardWInput ? parseInt(this._artboardWInput.value, 10) : 0;
+      const height = this._artboardHInput ? parseInt(this._artboardHInput.value, 10) : 0;
+      if (width > 0 && height > 0 && this.actions.updateArtboardDimension) {
+        this.actions.updateArtboardDimension({ width, height }).then(() => {
+          if (this._artboardEditBox) {
+            this._artboardEditBox.style.display = 'none';
+          }
+          this.refresh();
+        });
+      }
+    });
+
+    this.container.querySelectorAll('.tie-artboard-bg-btn').forEach((btn) => {
+      this._listenDom(btn, 'click', () => {
+        const bg = btn.getAttribute('data-bg');
+        if (this.actions.setArtboardBackground) {
+          this.actions.setArtboardBackground(bg).then(() => this._syncArtboardBar());
+        }
+      });
+    });
+
+    this._listenDom(this._artboardBgPicker, 'change', (e) => {
+      if (this.actions.setArtboardBackground) {
+        this.actions.setArtboardBackground(e.target.value).then(() => this._syncArtboardBar());
+      }
+    });
+  }
+
+  /**
+   * Bind layer context menu clicks and dismissal
+   * @private
+   */
+  _bindContextMenuEvents() {
+    if (this._contextMenu) {
+      this._listenDom(this._contextMenu, 'click', (e) => {
+        const item = e.target.closest('.tie-ctx-item');
+        if (!item) {
+          return;
+        }
+        const actionKey = item.getAttribute('data-ctx');
+        const targetId = this._contextTargetId || this._getActiveLayerId();
+        this._hideContextMenu();
+        this._executeContextAction(actionKey, targetId);
+      });
+    }
+
+    if (typeof document !== 'undefined') {
+      this._listenDom(document, 'click', (e) => {
+        if (
+          this._contextMenu &&
+          this._contextMenu.style.display !== 'none' &&
+          !this._contextMenu.contains(e.target) &&
+          !e.target.closest('.tie-layer-item-more-btn')
+        ) {
+          this._hideContextMenu();
+        }
+      });
+    }
+  }
+
+  /**
+   * Show floating context menu for target layer item
+   * @param {string} id - Layer id
+   * @param {number} clientX - Pointer X
+   * @param {number} clientY - Pointer Y
+   * @private
+   */
+  // eslint-disable-next-line complexity
+  _showContextMenu(id, clientX, clientY) {
+    if (!this._contextMenu || id === 'background') {
+      return;
+    }
+    this._contextTargetId = id;
+    const entry = this._findEntry(id);
+    const obj = entry ? entry.obj : this.actions.getObject(id);
+    const isImage = Boolean(obj && obj.type === 'image');
+    const isGroup = Boolean(obj && obj.type === 'group');
+    const canGroup = this._selectedIds.size >= 2;
+
+    const setVis = (key, visible) => {
+      const el = this._contextMenu.querySelector(`[data-ctx="${key}"]`);
+      if (el) {
+        el.style.display = visible ? 'block' : 'none';
+      }
+    };
+    setVis('cropContent', isImage);
+    setVis('group', canGroup);
+    setVis('ungroup', isGroup);
+
+    this._contextMenu.style.display = 'block';
+    const panelRect = this.container.getBoundingClientRect
+      ? this.container.getBoundingClientRect()
+      : { left: 0, top: 0, width: 256, height: 400 };
+    const left = Math.max(4, Math.min((panelRect.width || 256) - 140, clientX - panelRect.left));
+    const top = Math.max(4, Math.min((panelRect.height || 400) - 180, clientY - panelRect.top));
+    this._contextMenu.style.left = `${left}px`;
+    this._contextMenu.style.top = `${top}px`;
+  }
+
+  _hideContextMenu() {
+    if (this._contextMenu) {
+      this._contextMenu.style.display = 'none';
+    }
+  }
+
+  /**
+   * Dispatch layer context menu action
+   * @param {string} actionKey - Context action key
+   * @param {string|null} id - Target layer id
+   * @private
+   */
+  // eslint-disable-next-line complexity
+  _executeContextAction(actionKey, id) {
+    const actionsMap = {
+      top: () => this._moveLayerToExtreme('top', id),
+      bottom: () => this._moveLayerToExtreme('bottom', id),
+      up: () => this._stepLayer('up', id),
+      down: () => this._stepLayer('down', id),
+      clone: () => id && id !== 'background' && this.actions.cloneLayer(id),
+      delete: () => this._removeLayerOrGroup(id),
+      cropContent: () =>
+        id && this.actions.enterImageCropEdit && this.actions.enterImageCropEdit(id),
+      group: () =>
+        this.actions.groupLayers &&
+        this.actions.groupLayers(Array.from(this._selectedIds)).then(() => this.refresh()),
+      ungroup: () =>
+        id && this.actions.ungroupLayer && this.actions.ungroupLayer(id).then(() => this.refresh()),
+      mergeDown: () =>
+        id &&
+        this.actions.mergeDownLayer &&
+        this.actions.mergeDownLayer(id).then(() => this.refresh()),
+      mergeVisible: () =>
+        this.actions.mergeVisibleLayers &&
+        this.actions.mergeVisibleLayers().then(() => this.refresh()),
+    };
+
+    if (actionsMap[actionKey]) {
+      actionsMap[actionKey]();
+    }
   }
 
   /**
@@ -272,6 +631,13 @@ class Layer {
     if (!activeId) {
       return;
     }
+    const entry = this._findEntry(activeId);
+    if (entry && entry.kind === 'strokeGroup') {
+      entry.objects.forEach((o) => o.set('opacity', opacity));
+      this.actions.getCanvas().renderAll();
+
+      return;
+    }
     const target =
       activeId === 'background' ? this.actions.getCanvasImage() : this.actions.getObject(activeId);
     if (target) {
@@ -280,52 +646,18 @@ class Layer {
     }
   }
 
-  /**
-   * Attach DOM event listeners
-   * @private
-   */
-  _attachDomEvents() {
-    this._listenDom(this._addInput, 'change', (e) => {
-      const [file] = e.target.files;
-      if (file) {
-        this.actions.addImage(file);
-        e.target.value = '';
-      }
-    });
-
-    this._bindToolbarButtons();
-    this._bindOpacityEvents();
-
-    if (this._list) {
-      this._listenDom(this._list, 'click', (e) => this._onListClick(e));
-      this._listenDom(this._list, 'dblclick', (e) => this._onListDblClick(e));
-      this._attachDragEvents();
-    }
-  }
-
-  /**
-   * Move layer to top or bottom
-   * @param {string} direction - 'top' or 'bottom'
-   * @private
-   */
-  _moveLayerToExtreme(direction) {
-    const activeId = this._getActiveLayerId();
+  _moveLayerToExtreme(direction, explicitId = null) {
+    const activeId = explicitId || this._getActiveLayerId();
     if (!activeId || activeId === 'background') {
       return;
     }
-    const canvas = this.actions.getCanvas();
-    const objects = canvas.getObjects();
+    const objects = this.actions.getCanvas().getObjects();
     const toIndex = direction === 'top' ? objects.length - 1 : 0;
     this.actions.reorderLayer(activeId, toIndex).then(() => this.refresh());
   }
 
-  /**
-   * Step layer up or down by 1 position
-   * @param {string} direction - 'up' or 'down'
-   * @private
-   */
-  _stepLayer(direction) {
-    const activeId = this._getActiveLayerId();
+  _stepLayer(direction, explicitId = null) {
+    const activeId = explicitId || this._getActiveLayerId();
     const obj = activeId && activeId !== 'background' ? this.actions.getObject(activeId) : null;
     if (!obj) {
       return;
@@ -339,29 +671,36 @@ class Layer {
     }
   }
 
-  /**
-   * Toggle visibility of clicked layer item
-   * @param {string} id - Layer ID
-   * @private
-   */
   _toggleItemVisibility(id) {
-    const target = id === 'background' ? this.actions.getCanvasImage() : this.actions.getObject(id);
-    if (!target) {
+    const entry = this._findEntry(id);
+    if (entry && entry.kind === 'strokeGroup') {
+      const nextVis = !entry.objects.some((o) => o.visible !== false);
+      Promise.all(
+        entry.objects.map((o) => this.actions.setLayerVisibility(getObjectId(o), nextVis))
+      ).then(() => this.refresh());
+
       return;
     }
-    this.actions.setLayerVisibility(id, target.visible === false);
-    this.refresh();
+    const target = id === 'background' ? this.actions.getCanvasImage() : this.actions.getObject(id);
+    if (target) {
+      this.actions.setLayerVisibility(id, target.visible === false);
+      this.refresh();
+    }
   }
 
-  /**
-   * Toggle lock state of clicked layer item
-   * @param {string} id - Layer ID
-   * @private
-   */
   _toggleItemLock(id) {
     if (id === 'background') {
       this.actions.setLayerLock('background', false);
       this.refresh();
+
+      return;
+    }
+    const entry = this._findEntry(id);
+    if (entry && entry.kind === 'strokeGroup') {
+      const nextLock = !entry.objects.every((o) => o.selectable === false);
+      Promise.all(
+        entry.objects.map((o) => this.actions.setLayerLock(getObjectId(o), nextLock))
+      ).then(() => this.refresh());
 
       return;
     }
@@ -372,11 +711,26 @@ class Layer {
     }
   }
 
+  _removeLayerOrGroup(id) {
+    if (!id) {
+      return Promise.resolve();
+    }
+    const entry = this._findEntry(id);
+    if (entry && entry.kind === 'strokeGroup') {
+      return Promise.all(entry.objects.map((o) => this.actions.removeLayer(getObjectId(o)))).then(
+        () => this.refresh()
+      );
+    }
+
+    return this.actions.removeLayer(id).then(() => this.refresh());
+  }
+
   /**
-   * Handle click on layer item
+   * Handle click on layer item (single, Ctrl/Meta multi, Shift range, or action buttons)
    * @param {MouseEvent} e - Mouse event
    * @private
    */
+  // eslint-disable-next-line complexity
   _onListClick(e) {
     const item = e.target.closest('.tie-layer-item');
     if (!item) {
@@ -384,29 +738,91 @@ class Layer {
     }
     const id = item.getAttribute('data-id');
 
-    const actionHandlers = [
-      ['.tie-layer-item-vis-btn', () => this._toggleItemVisibility(id)],
-      ['.tie-layer-item-lock-btn', () => this._toggleItemLock(id)],
-      ['.tie-layer-item-del-btn', () => this.actions.removeLayer(id).then(() => this.refresh())],
-    ];
-    const matched = actionHandlers.find(([selector]) => e.target.closest(selector));
-    if (matched) {
+    const visBtn = e.target.closest('.tie-layer-item-vis-btn');
+    if (visBtn) {
       e.stopPropagation();
-      matched[1]();
+      this._toggleItemVisibility(id);
+
+      return;
+    }
+    const lockBtn = e.target.closest('.tie-layer-item-lock-btn');
+    if (lockBtn) {
+      e.stopPropagation();
+      this._toggleItemLock(id);
+
+      return;
+    }
+    const moreBtn = e.target.closest('.tie-layer-item-more-btn');
+    if (moreBtn) {
+      e.stopPropagation();
+      const r = moreBtn.getBoundingClientRect
+        ? moreBtn.getBoundingClientRect()
+        : { left: 100, bottom: 100 };
+      this._showContextMenu(id, r.left, r.bottom || r.top);
 
       return;
     }
 
-    this.actions.selectLayer(id);
-    this._highlightItem(id);
-    this._updateOpacityFromTarget(id);
+    if (id !== 'background' && (e.ctrlKey || e.metaKey)) {
+      if (this._selectedIds.has(id)) {
+        this._selectedIds['delete'](id);
+      } else {
+        this._selectedIds.add(id);
+      }
+      this._lastClickedId = id;
+      this._applySelectionToCanvas();
+    } else if (id !== 'background' && e.shiftKey && this._lastClickedId) {
+      const ids = this._entries.map((entry) => String(entry.id));
+      const a = ids.indexOf(String(this._lastClickedId));
+      const b = ids.indexOf(String(id));
+      if (a !== -1 && b !== -1) {
+        const [start, end] = a < b ? [a, b] : [b, a];
+        this._selectedIds = new Set(ids.slice(start, end + 1));
+      } else {
+        this._selectedIds = new Set([id]);
+      }
+      this._applySelectionToCanvas();
+    } else {
+      this._selectedIds = new Set([id]);
+      this._lastClickedId = id;
+      this.actions.selectLayer(id);
+    }
+
+    this._highlightItems(this._selectedIds);
+    this._updatePropsFromTarget(id);
   }
 
   /**
-   * Double click on layer name to inline edit
-   * @param {MouseEvent} e - Mouse event
+   * Sync multi-selection ids back to canvas ActiveSelection
    * @private
    */
+  _applySelectionToCanvas() {
+    const ids = Array.from(this._selectedIds).filter((id) => id !== 'background');
+    if (ids.length === 0) {
+      this.actions.selectLayer('background');
+    } else if (ids.length === 1) {
+      this.actions.selectLayer(ids[0]);
+    } else if (this.actions.selectLayers) {
+      this.actions.selectLayers(ids);
+    }
+  }
+
+  _onListContextMenu(e) {
+    const item = e.target.closest('.tie-layer-item');
+    if (!item) {
+      return;
+    }
+    e.preventDefault();
+    const id = item.getAttribute('data-id');
+    if (!this._selectedIds.has(id)) {
+      this._selectedIds = new Set([id]);
+      this._lastClickedId = id;
+      this.actions.selectLayer(id);
+      this._highlightItems(this._selectedIds);
+    }
+    this._showContextMenu(id, e.clientX, e.clientY);
+  }
+
   _onListDblClick(e) {
     const nameSpan = e.target.closest('.tie-layer-item-name');
     if (!nameSpan) {
@@ -443,10 +859,6 @@ class Layer {
     input.select();
   }
 
-  /**
-   * Attach drag & drop sorting events on list
-   * @private
-   */
   _attachDragEvents() {
     let draggedId = null;
 
@@ -502,8 +914,7 @@ class Layer {
         return;
       }
 
-      const canvas = this.actions.getCanvas();
-      const objects = canvas.getObjects();
+      const objects = this.actions.getCanvas().getObjects();
       let targetIndex = 0;
 
       if (targetId !== 'background') {
@@ -515,10 +926,6 @@ class Layer {
     });
   }
 
-  /**
-   * Attach canvas event listeners
-   * @private
-   */
   _attachCanvasEvents() {
     if (this._canvasEventsAttached) {
       return;
@@ -544,66 +951,94 @@ class Layer {
     });
   }
 
-  /**
-   * Sync active selection from canvas to list
-   * @private
-   */
   _syncSelection() {
-    const canvas = this.actions.getCanvas();
+    const canvas = this.actions.getCanvas ? this.actions.getCanvas() : null;
     if (!canvas) {
       return;
     }
     const active = canvas.getActiveObject();
     if (active) {
-      const activeId = getObjectId(active);
-      this._highlightItem(activeId);
-      this._updateOpacityFromTarget(activeId);
+      if (active.type === 'activeSelection' && active.getObjects) {
+        this._selectedIds = new Set(active.getObjects().map((o) => getObjectId(o)));
+      } else {
+        const activeId = getObjectId(active);
+        this._selectedIds = new Set([activeId]);
+      }
+      this._highlightItems(this._selectedIds);
+      const [firstId] = Array.from(this._selectedIds);
+      if (firstId) {
+        this._updatePropsFromTarget(firstId);
+      }
     } else {
-      this._highlightItem(null);
+      this._selectedIds.clear();
+      this._highlightItems(this._selectedIds);
     }
   }
 
-  /**
-   * Highlight item in list
-   * @param {string|number|null} id - Target layer id
-   * @private
-   */
-  _highlightItem(id) {
+  _highlightItems(idSet) {
     if (!this._list) {
       return;
     }
     this._lastRenderedHtml = null;
     this._list.querySelectorAll('.tie-layer-item').forEach((item) => {
-      if (id !== null && item.getAttribute('data-id') === String(id)) {
-        item.classList.add('active');
-      } else {
-        item.classList.remove('active');
-      }
+      const id = item.getAttribute('data-id');
+      item.classList[idSet && idSet.has(id) ? 'add' : 'remove']('active');
     });
   }
 
-  /**
-   * Update opacity slider from active target
-   * @param {string|number} id - Target layer id
-   * @private
-   */
-  _updateOpacityFromTarget(id) {
-    const target = id === 'background' ? this.actions.getCanvasImage() : this.actions.getObject(id);
-    if (target && this._opacityRange) {
+  _updatePropsFromTarget(id) {
+    const entry = this._findEntry(id);
+    let target = entry ? entry.obj : null;
+    if (!target) {
+      target = id === 'background' ? this.actions.getCanvasImage() : this.actions.getObject(id);
+    }
+    if (!target) {
+      return;
+    }
+    if (this._opacityRange) {
       const opacity = typeof target.opacity === 'number' ? target.opacity : 1;
       const pct = Math.round(opacity * 100);
       this._opacityRange.value = pct;
       this._opacityVal.textContent = `${pct}%`;
     }
+    if (this._blendSelect) {
+      this._blendSelect.value = target.globalCompositeOperation || 'source-over';
+    }
   }
 
-  /**
-   * Get layer display label
-   * @param {fabric.Object} obj - Fabric object
-   * @param {number} idx - Index
-   * @returns {string}
-   * @private
-   */
+  _syncArtboardBar() {
+    if (!this.actions.getArtboard) {
+      return;
+    }
+    const ab = this.actions.getArtboard();
+    if (!ab) {
+      return;
+    }
+    if (this._artboardSizeText) {
+      this._artboardSizeText.textContent = `${ab.width || 0} × ${ab.height || 0}`;
+    }
+    const activeBg = ab.background || 'transparent';
+    this.container.querySelectorAll('.tie-artboard-bg-btn').forEach((btn) => {
+      const isMatch = btn.getAttribute('data-bg') === activeBg;
+      btn.classList[isMatch ? 'add' : 'remove']('active');
+    });
+  }
+
+  _getThumbnailUrl(obj) {
+    if (!obj) {
+      return null;
+    }
+    const sig = getThumbnailSignature(obj);
+    const cached = this._thumbCache.get(obj);
+    if (cached && cached.sig === sig) {
+      return cached.url;
+    }
+    const url = renderObjectThumbnailUrl(obj);
+    this._thumbCache.set(obj, { sig, url });
+
+    return url;
+  }
+
   _getLayerLabel(obj, idx) {
     if (obj.layerName) {
       return obj.layerName;
@@ -618,13 +1053,6 @@ class Layer {
     return `${LAYER_LABEL_PREFIX_MAP[type] || 'Layer'} ${idx}`;
   }
 
-  /**
-   * Localize layer label/title text with fallback
-   * @param {string} key - Locale key
-   * @param {string} fallback - Fallback text
-   * @returns {string}
-   * @private
-   */
   _localize(key, fallback) {
     if (this.locale && this.locale.localize) {
       return this.locale.localize(key);
@@ -634,35 +1062,9 @@ class Layer {
   }
 
   /**
-   * Build HTML list for all manageable canvas objects (top-to-bottom order)
-   * @param {Array.<fabric.Object>} objects - Canvas objects
-   * @param {string|null} activeId - Active object id
-   * @returns {string}
-   * @private
+   * Refresh layer list, properties bar, and artboard footer from canvas
    */
-  _renderLayerItemsHtml(objects, activeId) {
-    const manageable = objects.filter(isManageableLayer).reverse();
-    const localize = (key, fallback) => this._localize(key, fallback);
-
-    return manageable
-      .map((obj, idx) => {
-        const id = getObjectId(obj);
-        const label = this._getLayerLabel(obj, idx + 1);
-
-        return buildLayerItemHtml({
-          obj,
-          id,
-          label,
-          isActive: activeId === id,
-          localize,
-        });
-      })
-      .join('');
-  }
-
-  /**
-   * Refresh layer list from canvas
-   */
+  // eslint-disable-next-line complexity
   refresh() {
     const canvas = this._list && this.actions.getCanvas ? this.actions.getCanvas() : null;
     if (!canvas) {
@@ -670,18 +1072,34 @@ class Layer {
     }
 
     const active = canvas.getActiveObject();
-    const activeId = active ? getObjectId(active) : null;
-    let html = this._renderLayerItemsHtml(canvas.getObjects(), activeId);
+    if (active) {
+      if (active.type === 'activeSelection' && active.getObjects) {
+        this._selectedIds = new Set(active.getObjects().map((o) => getObjectId(o)));
+      } else {
+        this._selectedIds = new Set([getObjectId(active)]);
+      }
+    }
 
-    const legacyBg = this.actions.getLegacyCanvasImage
-      ? this.actions.getLegacyCanvasImage()
-      : this.actions.getCanvasImage && this.actions.getCanvasImage();
-    const bgImage = canvas.backgroundImage || legacyBg;
-    if (bgImage && (!canvas.contains || !canvas.contains(bgImage))) {
-      const bgLabel = this._localize('Background', '画布底图');
-      html += buildBackgroundItemHtml(bgImage, bgLabel, (key, fallback) =>
-        this._localize(key, fallback)
-      );
+    const localize = (key, fallback) => this._localize(key, fallback);
+    this._entries = buildLayerEntries(canvas.getObjects(), (o, i) => this._getLayerLabel(o, i));
+
+    let html = this._entries
+      .map((entry) =>
+        buildLayerItemHtml({
+          entry,
+          isActive: this._selectedIds.has(String(entry.id)),
+          thumbUrl: this._getThumbnailUrl(entry.obj),
+          localize,
+        })
+      )
+      .join('');
+
+    const legacyBg = this.actions.getCanvasImage ? this.actions.getCanvasImage() : null;
+    const isLegacyDetachedBg = legacyBg && (!canvas.contains || !canvas.contains(legacyBg));
+    const bgImage = canvas.backgroundImage || (isLegacyDetachedBg ? legacyBg : null);
+    if (bgImage) {
+      const bgLabel = localize('Background', '画布底图');
+      html += buildBackgroundItemHtml(bgImage, bgLabel, localize);
     }
 
     if (this._lastRenderedHtml !== html) {
@@ -690,13 +1108,14 @@ class Layer {
     }
 
     if (active) {
-      this._updateOpacityFromTarget(activeId);
+      const [firstId] = Array.from(this._selectedIds);
+      if (firstId) {
+        this._updatePropsFromTarget(firstId);
+      }
     }
+    this._syncArtboardBar();
   }
 
-  /**
-   * Destroy layer instance
-   */
   destroy() {
     if (this._domCleanups) {
       this._domCleanups.forEach((cleanup) => cleanup());
@@ -719,6 +1138,7 @@ class Layer {
     }
     this._list = null;
     this._lastRenderedHtml = null;
+    this._entries = [];
     this.container = null;
     this.paletteElement = null;
   }

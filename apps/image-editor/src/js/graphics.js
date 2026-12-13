@@ -125,6 +125,12 @@ class Graphics {
     this._stateMachine = new EditorStateMachine();
     this._stateMachine.on('modeChanged', (mode) => {
       this._drawingMode = mode;
+      if (mode === drawingModes.FREE_DRAWING || mode === drawingModes.LINE_DRAWING) {
+        this._strokeGroupSeq += 1;
+        this._activeStrokeGroupId = `stroke-group-${this._strokeGroupSeq}`;
+      } else {
+        this._activeStrokeGroupId = null;
+      }
     });
 
     /**
@@ -170,6 +176,8 @@ class Graphics {
     };
 
     this._dragState = null;
+    this._strokeGroupSeq = 0;
+    this._activeStrokeGroupId = null;
     this._artboard = {
       width: 0,
       height: 0,
@@ -1889,6 +1897,10 @@ class Graphics {
         this.getScaledSelectionStyle()
       )
     );
+
+    if (!obj.path._isEraserPath && this._activeStrokeGroupId) {
+      obj.path.layerGroupId = this._activeStrokeGroupId;
+    }
 
     this._addFabricObject(obj.path);
 

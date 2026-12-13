@@ -12,45 +12,79 @@ import { componentNames } from '@/consts';
 class Rotation extends Component {
   constructor(graphics) {
     super(componentNames.ROTATION, graphics);
+    this._artboardAngle = 0;
+  }
+
+  /**
+   * Reset artboard angle tracking state (called when loading a new base image)
+   */
+  resetState() {
+    this._artboardAngle = 0;
   }
 
   getCurrentAngle(targetId) {
+    const legacyCanvasImage = this.graphics ? this.graphics.canvasImage : null;
+    if (!legacyCanvasImage) {
+      const canvas = this.getCanvas();
+      const target =
+        (typeof targetId !== 'undefined' && targetId !== null
+          ? this.graphics.getObject(targetId)
+          : null) || (canvas ? canvas.getActiveObject() : null);
+      if (target) {
+        return target.angle || 0;
+      }
+
+      return this._artboardAngle || 0;
+    }
+
     const target = this.getTargetImageObject(targetId);
     if (target) {
       return target.angle || 0;
     }
 
-    const canvasImage = this.getCanvasImage();
-
-    return canvasImage ? canvasImage.angle : 0;
+    return legacyCanvasImage.angle || 0;
   }
 
   /**
-   * Set angle of the image
-   *
-   *  Do not call "this.setImageProperties" for setting angle directly.
-   *  Before setting angle, The originX,Y of image should be set to center.
-   *      See "http://fabricjs.com/docs/fabric.Object.html#setAngle"
+   * Set angle of the image or active layer / whole artboard
    *
    * @param {number} angle - Angle value
    * @param {number} [targetId] - target object id
    * @returns {Promise}
    */
+  // eslint-disable-next-line complexity
   setAngle(angle, targetId) {
-    const target = this.getTargetImageObject(targetId);
+    const legacyCanvasImage = this.graphics ? this.graphics.canvasImage : null;
+    const canvas = this.getCanvas();
+    const target = !legacyCanvasImage
+      ? (typeof targetId !== 'undefined' && targetId !== null
+          ? this.graphics.getObject(targetId)
+          : null) || (canvas ? canvas.getActiveObject() : null)
+      : this.getTargetImageObject(targetId);
+
     if (target) {
       angle %= 360;
       target.set({ angle }).setCoords();
-      this.getCanvas().renderAll();
+      canvas.renderAll();
 
       return Promise.resolve(angle);
     }
 
-    const oldAngle = this.getCurrentAngle() % 360; // The angle is lower than 2*PI(===360 degrees)
-
+    const oldAngle = this.getCurrentAngle() % 360;
     angle %= 360;
 
-    const canvasImage = this.getCanvasImage();
+    if (!legacyCanvasImage) {
+      const size = this.graphics.getCanvasSize
+        ? this.graphics.getCanvasSize()
+        : { width: canvas.width, height: canvas.height };
+      const center = new fabric.Point((size.width || 0) / 2, (size.height || 0) / 2);
+      this._artboardAngle = angle;
+      this._rotateForEachObject(center, center, angle - oldAngle);
+
+      return Promise.resolve(angle);
+    }
+
+    const canvasImage = legacyCanvasImage;
     const oldImageCenter = canvasImage.getCenterPoint();
     canvasImage.set({ angle }).setCoords();
     this.adjustCanvasDimension();

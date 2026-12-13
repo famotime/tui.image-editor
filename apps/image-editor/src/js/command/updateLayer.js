@@ -85,6 +85,18 @@ function executeRename(graphics, objectId, { name }, undoData) {
   return Promise.resolve();
 }
 
+function executeBlendMode(graphics, objectId, { blendMode }, undoData) {
+  const target = findLayerTarget(graphics, objectId);
+  if (!target) {
+    return Promise.reject(rejectMessages.noObject);
+  }
+  undoData.prevBlendMode = target.globalCompositeOperation || 'source-over';
+  target.set('globalCompositeOperation', blendMode || 'source-over');
+  graphics.getCanvas().renderAll();
+
+  return Promise.resolve();
+}
+
 function executeUnlockBackground(graphics, payload, undoData) {
   const canvas = graphics.getCanvas();
   const bgObj = canvas.backgroundImage || graphics.getCanvasImage();
@@ -189,6 +201,8 @@ const command = {
         return executeLock(graphics, objectId, payload, this.undoData);
       case 'rename':
         return executeRename(graphics, objectId, payload, this.undoData);
+      case 'blendMode':
+        return executeBlendMode(graphics, objectId, payload, this.undoData);
       case 'unlockBackground':
         return executeUnlockBackground(graphics, payload, this.undoData);
       case 'removeBackground':
@@ -226,6 +240,12 @@ const command = {
       const target = findLayerTarget(graphics, objectId);
       if (target) {
         target.layerName = this.undoData.prevName;
+      }
+    } else if (action === 'blendMode') {
+      const target = findLayerTarget(graphics, objectId);
+      if (target) {
+        target.set('globalCompositeOperation', this.undoData.prevBlendMode);
+        canvas.renderAll();
       }
     } else if (action === 'unlockBackground' && this.undoData.bgObj) {
       const { bgObj, prevImageName, prevState } = this.undoData;

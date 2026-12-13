@@ -1235,6 +1235,30 @@ export default {
             canvas.renderAll();
           }
         },
+        selectLayers: (ids) => {
+          if (!this._graphics || !Array.isArray(ids)) {
+            return;
+          }
+          const canvas = this._graphics.getCanvas();
+          const objs = ids
+            .map((id) => this._graphics.getObject(id))
+            .filter((obj) => obj && obj.selectable !== false);
+          if (objs.length === 0) {
+            canvas.discardActiveObject();
+          } else if (objs.length === 1) {
+            canvas.setActiveObject(objs[0]);
+          } else if (fabric && fabric.ActiveSelection) {
+            const sel = new fabric.ActiveSelection(objs, { canvas });
+            canvas.setActiveObject(sel);
+          }
+          canvas.renderAll();
+        },
+        updateArtboardDimension: (dim) =>
+          this.updateArtboard('dimension', dim).then(() => {
+            if (this.ui && this.ui.resizeEditor) {
+              this.ui.resizeEditor();
+            }
+          }),
         getCanvas: () => (this._graphics ? this._graphics.getCanvas() : null),
         getCanvasImage: () => (this._graphics ? this._graphics.getCanvasImage() : null),
         getLegacyCanvasImage: () => (this._graphics ? this._graphics.canvasImage : null),
@@ -1244,6 +1268,13 @@ export default {
         getArtboard: () => (this._graphics ? this._graphics.getArtboard() : null),
         stitchLayers: (options) => this.stitchLayers(options),
         alignLayers: (alignType, targetIds) => this.alignLayers(alignType, targetIds),
+        setLayerBlendMode: (id, blendMode) =>
+          this.setLayerBlendMode(id, blendMode).then(refreshLayerPanel),
+        groupLayers: (targetIds) => this.groupLayers(targetIds).then(refreshLayerPanel),
+        ungroupLayer: (targetId) => this.ungroupLayer(targetId).then(refreshLayerPanel),
+        mergeDownLayer: (targetId) => this.mergeDownLayer(targetId).then(refreshLayerPanel),
+        mergeVisibleLayers: () => this.mergeVisibleLayers().then(refreshLayerPanel),
+        enterImageCropEdit: (id) => this.enterImageCropEdit(id),
         getArtboard: () => (this._graphics ? this._graphics.getArtboard() : null),
         fitCanvasToLayers: () =>
           this.fitCanvasToLayers().then((res) => {

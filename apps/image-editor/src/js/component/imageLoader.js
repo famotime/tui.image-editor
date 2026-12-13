@@ -52,6 +52,19 @@ class ImageLoader extends Component {
       canvas.backgroundImage = null;
       this.setCanvasImage(imageName, null);
 
+      const flipComp = this.graphics.getComponent
+        ? this.graphics.getComponent(componentNames.FLIP)
+        : null;
+      if (flipComp && flipComp.resetState) {
+        flipComp.resetState();
+      }
+      const rotComp = this.graphics.getComponent
+        ? this.graphics.getComponent(componentNames.ROTATION)
+        : null;
+      if (rotComp && rotComp.resetState) {
+        rotComp.resetState();
+      }
+
       oImage.set(this.graphics.getScaledSelectionStyle());
       oImage.set({
         originX: 'center',

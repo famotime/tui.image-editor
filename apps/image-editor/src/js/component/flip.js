@@ -13,9 +13,41 @@ import { componentNames, rejectMessages } from '@/consts';
 class Flip extends Component {
   constructor(graphics) {
     super(componentNames.FLIP, graphics);
+    this._artboardFlipX = false;
+    this._artboardFlipY = false;
+  }
+
+  /**
+   * Reset artboard flip tracking state (called when loading a new base image)
+   */
+  resetState() {
+    this._artboardFlipX = false;
+    this._artboardFlipY = false;
   }
 
   getCurrentSetting(targetId) {
+    const legacyCanvasImage = this.graphics ? this.graphics.canvasImage : null;
+    if (!legacyCanvasImage) {
+      const canvas = this.getCanvas();
+      const target =
+        (typeof targetId !== 'undefined' && targetId !== null
+          ? this.graphics.getObject(targetId)
+          : null) || (canvas ? canvas.getActiveObject() : null);
+
+      if (target) {
+        return {
+          flipX: !!target.flipX,
+          flipY: !!target.flipY,
+          targetId: target.id,
+        };
+      }
+
+      return {
+        flipX: Boolean(this._artboardFlipX),
+        flipY: Boolean(this._artboardFlipY),
+      };
+    }
+
     const target = this.getTargetImageObject(targetId);
     if (target) {
       return {
@@ -25,11 +57,9 @@ class Flip extends Component {
       };
     }
 
-    const canvasImage = this.getCanvasImage();
-
     return {
-      flipX: canvasImage ? !!canvasImage.flipX : false,
-      flipY: canvasImage ? !!canvasImage.flipY : false,
+      flipX: !!legacyCanvasImage.flipX,
+      flipY: !!legacyCanvasImage.flipY,
     };
   }
 
@@ -38,8 +68,17 @@ class Flip extends Component {
    * @param {{flipX: Boolean, flipY: Boolean, targetId?: number|null}} newSetting - Flip setting
    * @returns {Promise}
    */
+  // eslint-disable-next-line complexity
   set(newSetting) {
-    const target = this.getTargetImageObject(newSetting.targetId);
+    const legacyCanvasImage = this.graphics ? this.graphics.canvasImage : null;
+    const canvas = this.getCanvas();
+    const activeTarget = !legacyCanvasImage
+      ? (typeof newSetting.targetId !== 'undefined' && newSetting.targetId !== null
+          ? this.graphics.getObject(newSetting.targetId)
+          : null) || (canvas ? canvas.getActiveObject() : null)
+      : this.getTargetImageObject(newSetting.targetId);
+
+    const target = activeTarget;
     if (target) {
       const isChangingFlipX = !!target.flipX !== !!newSetting.flipX;
       const isChangingFlipY = !!target.flipY !== !!newSetting.flipY;
@@ -59,7 +98,7 @@ class Flip extends Component {
         angle: nextAngle,
       });
       target.setCoords();
-      this.getCanvas().renderAll();
+      canvas.renderAll();
 
       return Promise.resolve({
         flipX: target.flipX,
@@ -68,9 +107,31 @@ class Flip extends Component {
       });
     }
 
-    const canvasImage = this.getCanvasImage();
-    if (!canvasImage) {
-      return Promise.reject(rejectMessages.loadImage);
+    if (!legacyCanvasImage) {
+      const artboard = this.graphics.getCanvasSize
+        ? this.graphics.getCanvasSize()
+        : { width: 0, height: 0 };
+      if (!artboard.width && !canvas.getObjects().length) {
+        return Promise.reject(rejectMessages.loadImage);
+      }
+      const nextFlipX = Boolean(newSetting.flipX);
+      const nextFlipY = Boolean(newSetting.flipY);
+      const isChangingFlipX = Boolean(this._artboardFlipX) !== nextFlipX;
+      const isChangingFlipY = Boolean(this._artboardFlipY) !== nextFlipY;
+
+      if (!isChangingFlipX && !isChangingFlipY) {
+        return Promise.reject(rejectMessages.flip);
+      }
+
+      this._artboardFlipX = nextFlipX;
+      this._artboardFlipY = nextFlipY;
+      this._flipObjects(isChangingFlipX, isChangingFlipY);
+
+      return Promise.resolve({
+        flipX: nextFlipX,
+        flipY: nextFlipY,
+        angle: 0,
+      });
     }
 
     const setting = this.getCurrentSetting();

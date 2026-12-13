@@ -1,4 +1,4 @@
-/* LAYER MANAGEMENT PALETTE */
+/* LAYER MANAGEMENT PALETTE (V2: 256px Pro Panel + Artboard Bar + Stitch Popover + Context Menu) */
 prefix = 'tui-image-editor'
 
 .{prefix}-controls.-right-palette,
@@ -9,9 +9,9 @@ prefix = 'tui-image-editor'
     right: 16px;
     left: auto !important;
     bottom: auto !important;
-    width: 230px !important;
-    min-width: 230px !important;
-    max-width: 260px !important;
+    width: 256px !important;
+    min-width: 256px !important;
+    max-width: 280px !important;
     height: auto !important;
     max-height: calc(100% - 32px) !important;
     background-color: #222222 !important;
@@ -41,6 +41,13 @@ prefix = 'tui-image-editor'
     .{prefix}-layer-body
         display: none !important;
 
+/* ARTBOARD TRANSPARENT CHECKERBOARD */
+.tie-artboard-transparent
+    background-image: linear-gradient(45deg, #2d2d2d 25%, transparent 25%), linear-gradient(-45deg, #2d2d2d 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #2d2d2d 75%), linear-gradient(-45deg, transparent 75%, #2d2d2d 75%) !important;
+    background-size: 16px 16px !important;
+    background-position: 0 0, 0 8px, 8px -8px, -8px 0 !important;
+    background-color: #1f1f1f !important;
+
 /* LAYER BODY & PANEL */
 .{prefix}-layer-body
     width: 100% !important;
@@ -50,6 +57,7 @@ prefix = 'tui-image-editor'
     overflow: hidden !important;
     padding: 0 !important;
     box-sizing: border-box !important;
+    position: relative;
 
 .tui-image-editor-layer-panel
     display: flex;
@@ -59,6 +67,7 @@ prefix = 'tui-image-editor'
     overflow: hidden;
     color: #e0e0e0;
     font-size: 12px;
+    position: relative;
 
 /* TOOLBAR */
 .tie-layer-toolbar
@@ -68,7 +77,7 @@ prefix = 'tui-image-editor'
     padding: 6px 8px;
     border-bottom: 1px solid #2d2d2d;
     background-color: #1e1e1e;
-    gap: 4px;
+    gap: 6px;
 
 .tie-layer-add-btn
     display: inline-flex;
@@ -77,7 +86,7 @@ prefix = 'tui-image-editor'
     cursor: pointer;
     background-color: #007acc;
     color: #fff;
-    padding: 3px 8px;
+    padding: 4px 8px;
     border-radius: 4px;
     font-size: 11px;
     font-weight: 500;
@@ -101,19 +110,20 @@ prefix = 'tui-image-editor'
 .tie-layer-tools
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: 4px;
 
 .tie-layer-tool-btn
-    width: 22px;
-    height: 22px;
-    padding: 0;
+    height: 24px;
+    padding: 0 6px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: transparent;
-    border: none;
-    border-radius: 3px;
-    color: #9aa0a6;
+    gap: 4px;
+    background: #2c2c2c;
+    border: 1px solid #3c3c3c;
+    border-radius: 4px;
+    color: #cfd4da;
+    font-size: 11px;
     cursor: pointer;
     transition: all 0.15s ease;
     svg
@@ -126,8 +136,80 @@ prefix = 'tui-image-editor'
         color: #fff;
         background-color: #383838;
 
-/* OPACITY CONTROL */
-.tie-layer-opacity-wrap
+/* STITCH & ALIGN POPOVER */
+.tie-layer-stitch-popover
+    padding: 8px;
+    background-color: #1b1b1b;
+    border-bottom: 1px solid #2f2f2f;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+.tie-stitch-actions
+    display: flex;
+    gap: 6px;
+    margin-bottom: 6px;
+
+.tie-stitch-action-btn
+    flex: 1;
+    padding: 4px 6px;
+    background-color: #294158;
+    border: 1px solid #356894;
+    border-radius: 4px;
+    color: #e6f2ff;
+    font-size: 11px;
+    cursor: pointer;
+    &:hover
+        background-color: #325475;
+
+.tie-stitch-options
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    color: #bbb;
+    margin-bottom: 6px;
+
+.tie-stitch-opt-check
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+
+.tie-stitch-opt-gap
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+
+.tie-stitch-gap-input
+    width: 38px;
+    background: #282828;
+    border: 1px solid #444;
+    border-radius: 3px;
+    color: #fff;
+    padding: 1px 4px;
+    font-size: 11px;
+    text-align: center;
+
+.tie-align-row
+    display: flex;
+    gap: 3px;
+
+.tie-align-btn
+    flex: 1;
+    height: 22px;
+    background: #2a2a2a;
+    border: 1px solid #3a3a3a;
+    border-radius: 3px;
+    color: #ccc;
+    font-size: 10px;
+    cursor: pointer;
+    &:hover
+        background: #3a3a3a;
+        color: #fff;
+
+/* BLEND & OPACITY BAR */
+.tie-layer-props-wrap
     display: flex;
     align-items: center;
     padding: 5px 8px;
@@ -137,18 +219,33 @@ prefix = 'tui-image-editor'
     font-size: 11px;
     color: #aaa;
 
-.tie-layer-opacity-label
+.tie-layer-blend-select
+    width: 78px;
+    height: 22px;
+    background: #1c1c1c;
+    border: 1px solid #3c3c3c;
+    border-radius: 3px;
+    color: #ddd;
+    font-size: 11px;
+    padding: 0 4px;
+    outline: none;
     flex-shrink: 0;
-    font-size: 10px;
+
+.tie-layer-opacity-wrap
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 5px;
 
 .tie-layer-opacity-range
     flex: 1;
+    min-width: 50px;
     height: 3px;
     accent-color: #007acc;
     cursor: pointer;
 
 .tie-layer-opacity-val
-    min-width: 30px;
+    min-width: 28px;
     text-align: right;
     font-size: 10px;
     color: #bbb;
@@ -181,10 +278,14 @@ prefix = 'tui-image-editor'
     border: 1px solid transparent;
     cursor: pointer;
     user-select: none;
-    gap: 4px;
+    gap: 5px;
     transition: background-color 0.12s ease, border-color 0.12s ease;
     &:hover
         background-color: #333333;
+        .tie-layer-item-vis-btn,
+        .tie-layer-item-lock-btn,
+        .tie-layer-item-more-btn
+            opacity: 1;
     &.active
         background-color: #223c52 !important;
         border-color: #007acc !important;
@@ -192,11 +293,14 @@ prefix = 'tui-image-editor'
             color: #fff !important;
             font-weight: 500;
     &.locked
-        opacity: 0.75;
+        opacity: 0.8;
         .tie-layer-item-lock-btn
+            opacity: 1;
             color: #e5a00d;
     &.hidden
         opacity: 0.45;
+        .tie-layer-item-vis-btn
+            opacity: 1;
     &.dragging
         opacity: 0.3;
     &.drag-over
@@ -217,56 +321,30 @@ prefix = 'tui-image-editor'
         opacity: 0.2;
         cursor: default;
 
-.tie-layer-item-vis-btn,
-.tie-layer-item-lock-btn,
-.tie-layer-item-del-btn
-    background: transparent;
-    border: none;
-    padding: 0;
-    color: #888;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 18px;
-    height: 18px;
+.tie-layer-item-thumb
+    width: 28px;
+    height: 28px;
     border-radius: 3px;
-    flex-shrink: 0;
-    transition: all 0.15s ease;
-    svg
-        width: 13px;
-        height: 13px;
-        stroke: currentColor;
-        stroke-width: 2;
-        pointer-events: none;
-    &:hover
-        color: #fff;
-        background-color: rgba(255, 255, 255, 0.1);
-    &.disabled
-        opacity: 0.25;
-        cursor: default;
-        &:hover
-            background-color: transparent;
-
-.tie-layer-item-del-btn
-    &:hover
-        color: #ff5252 !important;
-
-.tie-layer-item-type-icon
-    width: 14px;
-    height: 14px;
+    background-color: #1c1c1c;
+    border: 1px solid #3a3a3a;
     flex-shrink: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    overflow: hidden;
     color: #8ab4f8;
     svg
-        width: 13px;
-        height: 13px;
+        width: 14px;
+        height: 14px;
         stroke: currentColor;
         stroke-width: 2;
         pointer-events: none;
-    background-size: contain;
+
+.tie-layer-thumb-img
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
 
 .tie-layer-item-name
     flex: 1;
@@ -287,6 +365,160 @@ prefix = 'tui-image-editor'
     border-radius: 2px;
     outline: none;
 
+.tie-layer-item-vis-btn,
+.tie-layer-item-lock-btn,
+.tie-layer-item-more-btn
+    background: transparent;
+    border: none;
+    padding: 0;
+    color: #888;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 3px;
+    flex-shrink: 0;
+    opacity: 0.65;
+    transition: all 0.15s ease;
+    svg
+        width: 13px;
+        height: 13px;
+        stroke: currentColor;
+        stroke-width: 2;
+        pointer-events: none;
+    &:hover
+        color: #fff;
+        background-color: rgba(255, 255, 255, 0.1);
+
+/* BOTTOM PINNED ARTBOARD BAR */
+.tie-layer-artboard-bar
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 8px;
+    border-top: 1px solid #2d2d2d;
+    background-color: #1c1c1c;
+    gap: 6px;
+
+.tie-layer-artboard-size-btn
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: #282828;
+    border: 1px solid #3a3a3a;
+    border-radius: 4px;
+    color: #d0d0d0;
+    padding: 3px 6px;
+    font-size: 11px;
+    cursor: pointer;
+    &:hover
+        border-color: #007acc;
+        color: #fff;
+
+.tie-layer-artboard-label
+    color: #888;
+    font-size: 10px;
+
+.tie-layer-artboard-size-text
+    font-variant-numeric: tabular-nums;
+
+.tie-layer-artboard-bg-group
+    display: flex;
+    align-items: center;
+    gap: 4px;
+
+.tie-artboard-bg-btn
+    width: 16px;
+    height: 16px;
+    border-radius: 3px;
+    border: 1px solid #444;
+    padding: 0;
+    cursor: pointer;
+    &.active
+        border-color: #0098ff;
+        box-shadow: 0 0 0 1px #0098ff;
+
+.tie-artboard-bg-transparent
+    background-image: linear-gradient(45deg, #555 25%, transparent 25%), linear-gradient(-45deg, #555 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #555 75%), linear-gradient(-45deg, transparent 75%, #555 75%);
+    background-size: 8px 8px;
+    background-position: 0 0, 0 4px, 4px -4px, -4px 0;
+    background-color: #222;
+
+.tie-artboard-bg-white
+    background-color: #ffffff;
+
+.tie-artboard-bg-black
+    background-color: #000000;
+
+.tie-artboard-bg-picker
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+
+.tie-layer-artboard-edit
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 8px;
+    background-color: #181818;
+    border-top: 1px solid #2d2d2d;
+    font-size: 11px;
+    input
+        width: 62px;
+        background: #282828;
+        border: 1px solid #444;
+        border-radius: 3px;
+        color: #fff;
+        padding: 2px 4px;
+        font-size: 11px;
+        text-align: center;
+    button
+        flex: 1;
+        padding: 3px 6px;
+        background: #007acc;
+        border: none;
+        border-radius: 3px;
+        color: #fff;
+        font-size: 11px;
+        cursor: pointer;
+
+/* CONTEXT MENU */
+.tie-layer-context-menu
+    position: absolute;
+    z-index: 50;
+    list-style: none;
+    margin: 0;
+    padding: 4px 0;
+    min-width: 132px;
+    background-color: #252526;
+    border: 1px solid #454545;
+    border-radius: 4px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+
+.tie-ctx-item
+    padding: 5px 10px;
+    font-size: 11px;
+    color: #e0e0e0;
+    cursor: pointer;
+    &:hover
+        background-color: #094771;
+        color: #fff;
+    &.tie-ctx-danger
+        color: #ff7875;
+        &:hover
+            background-color: #702020;
+            color: #fff;
+
+.tie-ctx-divider
+    height: 1px;
+    background-color: #383838;
+    margin: 3px 0;
+
 /* TOP BAR ADD-IMAGE BUTTON */
 .tie-btn-addImage
     position: relative;
@@ -298,20 +530,5 @@ prefix = 'tui-image-editor'
         height: 100%;
         opacity: 0;
         cursor: pointer;
-
-/* ARTBOARD TRANSPARENT CHECKERBOARD & GHOST OVERFLOW */
-.tie-artboard-transparent
-    background-image: linear-gradient(45deg, #2a2a2a 25%, transparent 25%), linear-gradient(-45deg, #2a2a2a 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #2a2a2a 75%), linear-gradient(-45deg, transparent 75%, #2a2a2a 75%);
-    background-size: 16px 16px;
-    background-position: 0 0, 0 8px, 8px -8px, -8px 0;
-    background-color: #1f1f1f;
-
-.tie-ghost-overflow-canvas
-    pointer-events: none;
-
-/* TRANSPARENT ARTBOARD CHECKERBOARD */
-.tui-image-editor-canvas-container.tie-artboard-transparent
-    background-color: #2b2b2b;
-    background-image: linear-gradient(45deg, #363636 25%, transparent 25%), linear-gradient(-45deg, #363636 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #363636 75%), linear-gradient(-45deg, transparent 75%, #363636 75%);
-    background-size: 16px 16px;
-    background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+        z-index: 2;
+        font-size: 0;

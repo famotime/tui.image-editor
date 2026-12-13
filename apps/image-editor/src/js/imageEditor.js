@@ -2001,6 +2001,52 @@ class ImageEditor {
   }
 
   /**
+   * Set layer blend mode (globalCompositeOperation)
+   * @param {number|string} id - Layer id
+   * @param {string} blendMode - Composite operation ('source-over', 'multiply', etc.)
+   * @returns {Promise}
+   */
+  setLayerBlendMode(id, blendMode) {
+    return this.execute(commands.UPDATE_LAYER, 'blendMode', id, { blendMode });
+  }
+
+  /**
+   * Group selected or specified layers
+   * @param {Array.<string|number>} [targetIds] - Layer ids to group
+   * @param {string} [layerName] - Optional group name
+   * @returns {Promise}
+   */
+  groupLayers(targetIds, layerName) {
+    return this.execute(commands.GROUP_LAYERS, 'group', { targetIds, layerName });
+  }
+
+  /**
+   * Ungroup a group layer
+   * @param {string|number} [targetId] - Group layer id
+   * @returns {Promise}
+   */
+  ungroupLayer(targetId) {
+    return this.execute(commands.GROUP_LAYERS, 'ungroup', { targetId });
+  }
+
+  /**
+   * Merge target layer with the layer immediately below it
+   * @param {string|number} targetId - Target layer id
+   * @returns {Promise}
+   */
+  mergeDownLayer(targetId) {
+    return this.execute(commands.MERGE_LAYERS, 'mergeDown', { targetId });
+  }
+
+  /**
+   * Merge all visible manageable layers into one image layer
+   * @returns {Promise}
+   */
+  mergeVisibleLayers() {
+    return this.execute(commands.MERGE_LAYERS, 'mergeVisible');
+  }
+
+  /**
    * Get object position by originX, originY
    * @param {number} id - object id
    * @param {string} originX - can be 'left', 'center', 'right'
