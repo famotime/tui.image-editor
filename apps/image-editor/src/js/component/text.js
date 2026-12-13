@@ -15,7 +15,7 @@ const resetStyles = {
   fill: '#000000',
   fontStyle: 'normal',
   fontWeight: 'normal',
-  textAlign: 'tie-text-align-left',
+  textAlign: 'left',
   underline: false,
 };
 const DBCLICK_TIME = 500;
@@ -148,7 +148,6 @@ class Text extends Component {
       'selection:created': this._listeners.select,
       'selection:updated': this._listeners.select,
       'before:selection:cleared': this._listeners.selectClear,
-      'object:selected': this._listeners.select,
       'object:scaling': this._listeners.scaling,
       'text:changed': this._listeners.textChanged,
     });
@@ -197,12 +196,14 @@ class Text extends Component {
       const canvas = this.getCanvas();
       let newText = null;
       let selectionStyle = fObjectOptions.SELECTION_STYLE;
-      let styles = this._defaultStyles;
-
-      this._setInitPos(options.position);
+      const initPos = this._getInitPos(options.position);
+      const styles = extend({}, this._defaultStyles, {
+        left: initPos.x,
+        top: initPos.y,
+      });
 
       if (options.styles) {
-        styles = extend(styles, options.styles);
+        extend(styles, options.styles);
       }
 
       if (!isExisty(options.autofocus)) {
@@ -266,21 +267,23 @@ class Text extends Component {
    */
   setStyle(activeObj, styleObj) {
     return new Promise((resolve) => {
+      const nextStyleObj = extend({}, styleObj);
+
       forEach(
-        styleObj,
+        nextStyleObj,
         (val, key) => {
           if (activeObj[key] === val && key !== 'fontSize') {
-            styleObj[key] = resetStyles[key] || '';
+            nextStyleObj[key] = resetStyles[key] || '';
           }
         },
         this
       );
 
-      if ('textDecoration' in styleObj) {
-        extend(styleObj, this._getTextDecorationAdaptObject(styleObj.textDecoration));
+      if ('textDecoration' in nextStyleObj) {
+        extend(nextStyleObj, this._getTextDecorationAdaptObject(nextStyleObj.textDecoration));
       }
 
-      activeObj.set(styleObj);
+      activeObj.set(nextStyleObj);
 
       this.getCanvas().renderAll();
       resolve();
@@ -359,11 +362,17 @@ class Text extends Component {
    * @param {{x: number, y: number}} [position] - Selected position
    * @private
    */
-  _setInitPos(position) {
-    position = position || this.getCanvasImage().getCenterPoint();
+  _getInitPos(position) {
+    if (position) {
+      return position;
+    }
+    const canvasImage = this.getCanvasImage();
+    if (canvasImage) {
+      return canvasImage.getCenterPoint();
+    }
+    const center = this.getCanvas().getCenter();
 
-    this._defaultStyles.left = position.x;
-    this._defaultStyles.top = position.y;
+    return { x: center.left, y: center.top };
   }
 
   /**
@@ -461,6 +470,9 @@ class Text extends Component {
    */
   _onFabricScaling(fEvent) {
     const obj = fEvent.target;
+    if (!obj || (obj.type !== 'i-text' && obj.type !== 'text')) {
+      return;
+    }
 
     obj.fontSize = obj.fontSize * obj.scaleY;
     obj.scaleX = 1;
@@ -559,6 +571,9 @@ class Text extends Component {
    */
   _onFabricMouseUp(fEvent) {
     const { target } = fEvent;
+    if (!target) {
+      return;
+    }
     const newClickTime = new Date().getTime();
 
     if (this._isDoubleClick(newClickTime) && !target.isEditing) {

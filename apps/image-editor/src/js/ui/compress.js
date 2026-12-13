@@ -112,6 +112,41 @@ class Compress extends Submenu {
    */
   addEvent(actions) {
     this.actions = actions;
+    this._domCleanups = [];
+
+    const onFormatClick = (event) => {
+      const targetBtn = event.target.closest('.tui-image-editor-button.format');
+      if (!targetBtn) {
+        return;
+      }
+
+      const buttons = this._els.formatButtons.querySelectorAll('.tui-image-editor-button.format');
+      buttons.forEach((btn) => btn.classList.remove('active'));
+      targetBtn.classList.add('active');
+
+      this._format = targetBtn.getAttribute('data-format') || 'auto';
+      this.actions
+        .update({
+          quality: this._quality,
+          format: this._format,
+        })
+        .then((stats) => {
+          if (stats) {
+            this.updateStats(stats);
+          }
+        });
+    };
+
+    const onApplyClick = () => {
+      this.actions.apply({
+        quality: this._quality,
+        format: this._format,
+      });
+    };
+
+    const onCancelClick = () => {
+      this.actions.cancel();
+    };
 
     // Quality range change listener
     this._els.qualityRange.on('change', (value) => {
@@ -135,45 +170,36 @@ class Compress extends Submenu {
 
     // Format selection buttons
     if (this._els.formatButtons) {
-      this._els.formatButtons.addEventListener('click', (event) => {
-        const targetBtn = event.target.closest('.tui-image-editor-button.format');
-        if (!targetBtn) {
-          return;
-        }
-
-        const buttons = this._els.formatButtons.querySelectorAll('.tui-image-editor-button.format');
-        buttons.forEach((btn) => btn.classList.remove('active'));
-        targetBtn.classList.add('active');
-
-        this._format = targetBtn.getAttribute('data-format') || 'auto';
-        this.actions
-          .update({
-            quality: this._quality,
-            format: this._format,
-          })
-          .then((stats) => {
-            if (stats) {
-              this.updateStats(stats);
-            }
-          });
-      });
+      this._els.formatButtons.addEventListener('click', onFormatClick);
+      this._domCleanups.push(() =>
+        this._els.formatButtons.removeEventListener('click', onFormatClick)
+      );
     }
 
     // Apply button
     if (this._els.apply) {
-      this._els.apply.addEventListener('click', () => {
-        this.actions.apply({
-          quality: this._quality,
-          format: this._format,
-        });
-      });
+      this._els.apply.addEventListener('click', onApplyClick);
+      this._domCleanups.push(() => this._els.apply.removeEventListener('click', onApplyClick));
     }
 
     // Cancel button
     if (this._els.cancel) {
-      this._els.cancel.addEventListener('click', () => {
-        this.actions.cancel();
-      });
+      this._els.cancel.addEventListener('click', onCancelClick);
+      this._domCleanups.push(() => this._els.cancel.removeEventListener('click', onCancelClick));
+    }
+  }
+
+  /**
+   * Remove event listeners
+   * @private
+   */
+  _removeEvent() {
+    if (this._domCleanups) {
+      this._domCleanups.forEach((cleanup) => cleanup());
+      this._domCleanups = [];
+    }
+    if (this._els && this._els.qualityRange) {
+      this._els.qualityRange.off();
     }
   }
 
@@ -184,6 +210,10 @@ class Compress extends Submenu {
     if (this._updateTimer) {
       clearTimeout(this._updateTimer);
       this._updateTimer = null;
+    }
+    this._removeEvent();
+    if (this._els && this._els.qualityRange) {
+      this._els.qualityRange.destroy();
     }
     assignmentForDestroy(this);
   }

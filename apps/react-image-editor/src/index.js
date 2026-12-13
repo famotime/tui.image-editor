@@ -1,11 +1,23 @@
 import React, { useEffect, useRef, useImperativeHandle, forwardRef } from 'react';
 import TuiImageEditor from 'tui-image-editor';
 
-const isEventHandlerKeys = (key) => /on[A-Z][a-zA-Z]+/.test(key);
+const isEventHandlerKeys = (key) => /^on[A-Z][a-zA-Z]+/.test(key);
 
 const getEventName = (key) => key[2].toLowerCase() + key.slice(3);
 
 const getEventHandlerKeys = (props) => Object.keys(props).filter(isEventHandlerKeys);
+
+const getEditorOptions = (props) => {
+  const options = {};
+
+  Object.keys(props).forEach((key) => {
+    if (!isEventHandlerKeys(key)) {
+      options[key] = props[key];
+    }
+  });
+
+  return options;
+};
 
 const syncEventHandlers = (imageEditor, currentProps, previousProps = {}) => {
   const eventHandlerKeys = Array.from(
@@ -18,7 +30,7 @@ const syncEventHandlers = (imageEditor, currentProps, previousProps = {}) => {
     const previousHandler = previousProps[key];
 
     if (previousHandler && previousHandler !== currentHandler) {
-      imageEditor.off(eventName);
+      imageEditor.off(eventName, previousHandler);
     }
     if (currentHandler && previousHandler !== currentHandler) {
       imageEditor.on(eventName, currentHandler);
@@ -33,9 +45,7 @@ const ImageEditorComponent = forwardRef((props, ref) => {
 
   useEffect(() => {
     if (!imageEditorInst.current && rootEl.current) {
-      imageEditorInst.current = new TuiImageEditor(rootEl.current, {
-        ...props,
-      });
+      imageEditorInst.current = new TuiImageEditor(rootEl.current, getEditorOptions(props));
 
       syncEventHandlers(imageEditorInst.current, props);
 
@@ -44,8 +54,9 @@ const ImageEditorComponent = forwardRef((props, ref) => {
 
     return () => {
       if (imageEditorInst.current) {
-        getEventHandlerKeys(props).forEach((key) => {
-          imageEditorInst.current.off(getEventName(key));
+        const latestProps = prevProps.current;
+        getEventHandlerKeys(latestProps).forEach((key) => {
+          imageEditorInst.current.off(getEventName(key), latestProps[key]);
         });
         imageEditorInst.current.destroy();
         imageEditorInst.current = null;

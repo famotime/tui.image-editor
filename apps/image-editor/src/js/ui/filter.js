@@ -120,13 +120,13 @@ class Filter extends Submenu {
     });
 
     this._els.blendType.removeEventListener('change', this.eventHandler.changeBlendFilter);
-    this._els.blendType.removeEventListener('click', this.eventHandler.changeBlendFilter);
+    this._els.blendType.removeEventListener('click', this.eventHandler.blandTypeClick);
 
     forEachArray(
       this.colorPickerInputBoxes,
       (inputBox) => {
-        inputBox.removeEventListener(eventNames.FOCUS, this._onStartEditingInputBox.bind(this));
-        inputBox.removeEventListener(eventNames.BLUR, this._onStopEditingInputBox.bind(this));
+        inputBox.removeEventListener(eventNames.FOCUS, this.eventHandler.startEditingInputBox);
+        inputBox.removeEventListener(eventNames.BLUR, this.eventHandler.stopEditingInputBox);
       },
       this
     );
@@ -152,6 +152,8 @@ class Filter extends Submenu {
     this.eventHandler = {
       changeBlendFilter: changeFilterState('blend'),
       blandTypeClick: (event) => event.stopPropagation(),
+      startEditingInputBox: this._onStartEditingInputBox.bind(this),
+      stopEditingInputBox: this._onStopEditingInputBox.bind(this),
     };
 
     forEach(FILTER_OPTIONS, (filter) => {
@@ -183,8 +185,8 @@ class Filter extends Submenu {
     forEachArray(
       this.colorPickerInputBoxes,
       (inputBox) => {
-        inputBox.addEventListener(eventNames.FOCUS, this._onStartEditingInputBox.bind(this));
-        inputBox.addEventListener(eventNames.BLUR, this._onStopEditingInputBox.bind(this));
+        inputBox.addEventListener(eventNames.FOCUS, this.eventHandler.startEditingInputBox);
+        inputBox.addEventListener(eventNames.BLUR, this.eventHandler.stopEditingInputBox);
       },
       this
     );
@@ -513,9 +515,15 @@ class Filter extends Submenu {
   _pickerWithSelectboxForAddEvent(selectlist, optionlist) {
     optionlist.addEventListener('click', (event) => {
       const optionValue = event.target.getAttribute('data-item');
+      const targetOption = optionValue
+        ? selectlist.querySelector(`[value="${optionValue}"]`)
+        : null;
+      if (!targetOption) {
+        return;
+      }
       const fireEvent = document.createEvent('HTMLEvents');
 
-      selectlist.querySelector(`[value="${optionValue}"]`).selected = true;
+      targetOption.selected = true;
       fireEvent.initEvent('change', true, true);
 
       selectlist.dispatchEvent(fireEvent);
@@ -529,7 +537,11 @@ class Filter extends Submenu {
       this.selectBoxShow = !this.selectBoxShow;
       optionlist.style.display = this.selectBoxShow ? 'block' : 'none';
       optionlist.setAttribute('data-selectitem', selectlist.value);
-      optionlist.querySelector(`[data-item='${selectlist.value}']`).classList.add('active');
+      optionlist.querySelectorAll('li.active').forEach((item) => item.classList.remove('active'));
+      const activeItem = optionlist.querySelector(`[data-item='${selectlist.value}']`);
+      if (activeItem) {
+        activeItem.classList.add('active');
+      }
     });
   }
 

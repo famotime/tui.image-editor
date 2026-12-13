@@ -10,8 +10,11 @@ export const editorDefaultOptions = {
 };
 
 export function buildEditorOptions(includeUi, options = editorDefaultOptions) {
-  if (!includeUi) {
-    return options;
+  if (!includeUi || options.includeUI === false) {
+    const rest = { ...options };
+    delete rest.includeUI;
+
+    return rest;
   }
 
   return {

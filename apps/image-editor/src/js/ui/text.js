@@ -67,10 +67,14 @@ class Text extends Submenu {
   addEvent(actions) {
     const setTextEffect = this._setTextEffectHandler.bind(this);
     const setTextAlign = this._setTextAlignHandler.bind(this);
+    const startEditingInputBox = this._onStartEditingInputBox.bind(this);
+    const stopEditingInputBox = this._onStopEditingInputBox.bind(this);
 
     this.eventHandler = {
       setTextEffect,
       setTextAlign,
+      startEditingInputBox,
+      stopEditingInputBox,
     };
 
     this.actions = actions;
@@ -79,14 +83,8 @@ class Text extends Submenu {
     this._els.textRange.on('change', this._changeTextRnageHandler.bind(this));
     this._els.textColorpicker.on('change', this._changeColorHandler.bind(this));
 
-    this.colorPickerInputBox.addEventListener(
-      eventNames.FOCUS,
-      this._onStartEditingInputBox.bind(this)
-    );
-    this.colorPickerInputBox.addEventListener(
-      eventNames.BLUR,
-      this._onStopEditingInputBox.bind(this)
-    );
+    this.colorPickerInputBox.addEventListener(eventNames.FOCUS, startEditingInputBox);
+    this.colorPickerInputBox.addEventListener(eventNames.BLUR, stopEditingInputBox);
   }
 
   /**
@@ -94,21 +92,16 @@ class Text extends Submenu {
    * @private
    */
   _removeEvent() {
-    const { setTextEffect, setTextAlign } = this.eventHandler;
+    const { setTextEffect, setTextAlign, startEditingInputBox, stopEditingInputBox } =
+      this.eventHandler;
 
     this._els.textEffectButton.removeEventListener('click', setTextEffect);
     this._els.textAlignButton.removeEventListener('click', setTextAlign);
     this._els.textRange.off();
     this._els.textColorpicker.off();
 
-    this.colorPickerInputBox.removeEventListener(
-      eventNames.FOCUS,
-      this._onStartEditingInputBox.bind(this)
-    );
-    this.colorPickerInputBox.removeEventListener(
-      eventNames.BLUR,
-      this._onStopEditingInputBox.bind(this)
-    );
+    this.colorPickerInputBox.removeEventListener(eventNames.FOCUS, startEditingInputBox);
+    this.colorPickerInputBox.removeEventListener(eventNames.BLUR, stopEditingInputBox);
   }
 
   /**

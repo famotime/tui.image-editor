@@ -23,14 +23,15 @@ export default {
   },
   external: ['vue', 'tui-image-editor', /@babel\/runtime/],
   plugins: [
+    vue(),
     babel({
       babelHelpers: 'runtime',
       exclude: 'node_modules/**',
+      extensions: ['.js', '.jsx', '.vue'],
       presets: ['@babel/preset-env'],
       plugins: ['@babel/plugin-transform-runtime'],
     }),
     nodeResolve(),
     commonjs(),
-    vue(),
   ],
 };

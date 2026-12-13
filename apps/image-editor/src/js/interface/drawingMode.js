@@ -40,7 +40,7 @@ class DrawingMode {
    * @abstract
    */
   end() {
-    throw new Error(createMessage(errorTypes.UN_IMPLEMENTATION, 'stop'));
+    throw new Error(createMessage(errorTypes.UN_IMPLEMENTATION, 'end'));
   }
 }
 

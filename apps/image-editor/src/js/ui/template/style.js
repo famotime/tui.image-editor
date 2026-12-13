@@ -29,7 +29,6 @@ export default ({
     .tie-icon-add-button.icon-arrow-3 .tui-image-editor-button[data-icontype="icon-arrow-3"] label,
     .tie-icon-add-button.icon-arrow-2 .tui-image-editor-button[data-icontype="icon-arrow-2"] label,
     .tie-icon-add-button.icon-arrow .tui-image-editor-button[data-icontype="icon-arrow"] label,
-    .tie-icon-add-button.icon-bubble .tui-image-editor-button[data-icontype="icon-bubble"] label,
     .tie-draw-line-select-button.line .tui-image-editor-button.line label,
     .tie-draw-line-select-button.free .tui-image-editor-button.free label,
     .tie-flip-button.flipX .tui-image-editor-button.flipX label,

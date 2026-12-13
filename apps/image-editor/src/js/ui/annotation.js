@@ -51,6 +51,23 @@ class Annotation extends Submenu {
     };
 
     this._globalClickBind = this._onGlobalClick.bind(this);
+    this._domCleanups = [];
+    this._stepChangedHandler = null;
+  }
+
+  /**
+   * 绑定 DOM 事件并记录清理回调
+   * @param {HTMLElement} el - 目标元素
+   * @param {string} eventName - 事件名
+   * @param {Function} handler - 事件处理函数
+   * @private
+   */
+  _listen(el, eventName, handler) {
+    if (!el) {
+      return;
+    }
+    el.addEventListener(eventName, handler);
+    this._domCleanups.push(() => el.removeEventListener(eventName, handler));
   }
 
   /**
@@ -69,57 +86,57 @@ class Annotation extends Submenu {
     this.actions = actions;
 
     // 1. 形状按钮事件
-    this._els.shapeCircle.addEventListener('click', () => this._changeShape('circle'));
-    this._els.shapeRect.addEventListener('click', () => this._changeShape('rect'));
-    this._els.shapeTriangle.addEventListener('click', () => this._changeShape('triangle'));
+    this._listen(this._els.shapeCircle, 'click', () => this._changeShape('circle'));
+    this._listen(this._els.shapeRect, 'click', () => this._changeShape('rect'));
+    this._listen(this._els.shapeTriangle, 'click', () => this._changeShape('triangle'));
 
     // 2. 颜色预览区点击事件（显示/隐藏预设色卡）
-    this._els.textColorPreview.addEventListener('click', (e) => this._togglePicker('text', e));
-    this._els.bgColorPreview.addEventListener('click', (e) => this._togglePicker('bg', e));
+    this._listen(this._els.textColorPreview, 'click', (e) => this._togglePicker('text', e));
+    this._listen(this._els.bgColorPreview, 'click', (e) => this._togglePicker('bg', e));
 
     // 3. 预设色盘中色块点击事件
     this._bindPresetColors(this._els.textColorPopup, 'text');
     this._bindPresetColors(this._els.bgColorPopup, 'bg');
 
     // 4. 自定义色盘 🎨 点击事件
-    this._els.textColorCustom.addEventListener('click', () => this._els.textColorInput.click());
-    this._els.bgColorCustom.addEventListener('click', () => this._els.bgColorInput.click());
+    this._listen(this._els.textColorCustom, 'click', () => this._els.textColorInput.click());
+    this._listen(this._els.bgColorCustom, 'click', () => this._els.bgColorInput.click());
 
     // 5. 颜色输入框 change 事件
-    this._els.textColorInput.addEventListener('change', (e) =>
+    this._listen(this._els.textColorInput, 'change', (e) =>
       this._onCustomColorChange('text', e.target.value)
     );
-    this._els.bgColorInput.addEventListener('change', (e) =>
+    this._listen(this._els.bgColorInput, 'change', (e) =>
       this._onCustomColorChange('bg', e.target.value)
     );
 
     // 6. 序号微调与重置
-    this._els.stepInput.addEventListener('change', (e) => {
+    this._listen(this._els.stepInput, 'change', (e) => {
       const step = Math.max(1, parseInt(e.target.value, 10) || 1);
       this.step = step;
       this._els.stepInput.value = step;
       this.actions.setStep(step);
     });
-    this._els.stepInput.addEventListener('keydown', (e) => {
+    this._listen(this._els.stepInput, 'keydown', (e) => {
       if (e.keyCode === 13) {
         e.target.blur();
       }
     });
-    this._els.resetBtn.addEventListener('click', () => {
+    this._listen(this._els.resetBtn, 'click', () => {
       this.step = 1;
       this._els.stepInput.value = 1;
       this.actions.setStep(1);
     });
 
     // 7. 字号大小滑块与输入联动
-    this._els.fontSizeRange.addEventListener('input', (e) => {
+    this._listen(this._els.fontSizeRange, 'input', (e) => {
       const val = parseInt(e.target.value, 10) || 20;
       this.fontSize = val;
       this._els.fontSizeInput.value = val;
       this.actions.setFontSize(val);
       this._fireConfigChanged();
     });
-    this._els.fontSizeInput.addEventListener('change', (e) => {
+    this._listen(this._els.fontSizeInput, 'change', (e) => {
       let val = parseInt(e.target.value, 10) || 20;
       val = Math.max(12, Math.min(60, val));
       this.fontSize = val;
@@ -128,17 +145,18 @@ class Annotation extends Submenu {
       this.actions.setFontSize(val);
       this._fireConfigChanged();
     });
-    this._els.fontSizeInput.addEventListener('keydown', (e) => {
+    this._listen(this._els.fontSizeInput, 'keydown', (e) => {
       if (e.keyCode === 13) {
         e.target.blur();
       }
     });
 
     // 8. 监听组件中因画笔添加而触发的自增序号同步事件
-    this.actions.onStepChanged((newStep) => {
+    this._stepChangedHandler = (newStep) => {
       this.step = newStep;
       this._els.stepInput.value = newStep;
-    });
+    };
+    this.actions.onStepChanged(this._stepChangedHandler);
 
     // 9. 全局点击用于收起色盘
     window.addEventListener('click', this._globalClickBind);
@@ -150,6 +168,14 @@ class Annotation extends Submenu {
    */
   _removeEvent() {
     window.removeEventListener('click', this._globalClickBind);
+    if (this._domCleanups) {
+      this._domCleanups.forEach((cleanup) => cleanup());
+      this._domCleanups = [];
+    }
+    if (this.actions && this.actions.offStepChanged && this._stepChangedHandler) {
+      this.actions.offStepChanged(this._stepChangedHandler);
+      this._stepChangedHandler = null;
+    }
   }
 
   /**
@@ -217,7 +243,7 @@ class Annotation extends Submenu {
   _bindPresetColors(popup, type) {
     const dots = popup.querySelectorAll('.preset-color-dot');
     dots.forEach((dot) => {
-      dot.addEventListener('click', (e) => {
+      this._listen(dot, 'click', (e) => {
         e.stopPropagation();
         const color = dot.getAttribute('title');
         if (type === 'text') {

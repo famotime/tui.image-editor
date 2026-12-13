@@ -19,8 +19,8 @@ export default {
   types: extend({}, types),
 
   create(type, ...args) {
-    type = type.toLowerCase();
-    const func = map[type];
+    const normalizedType = String(type).toUpperCase();
+    const func = map[type] || map[normalizedType];
 
     return func(...args);
   },

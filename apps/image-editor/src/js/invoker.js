@@ -170,6 +170,10 @@ class Invoker {
       command = commandFactory.create(...args);
     }
 
+    if (!command) {
+      return Promise.reject(rejectMessages.invalidParameters);
+    }
+
     return this._invokeExecution(command).then((value) => {
       this.clearRedoStack();
 

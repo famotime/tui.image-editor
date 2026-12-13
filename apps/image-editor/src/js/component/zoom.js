@@ -911,6 +911,7 @@ class Zoom extends Component {
       // 向下滚动，缩小
       nextZoomLevel = Math.max(this.zoomLevel - step, MIN_ZOOM_LEVEL);
     }
+    nextZoomLevel = Math.round(nextZoomLevel * 100) / 100;
 
     if (nextZoomLevel !== this.zoomLevel) {
       if (this._isDefaultZoomLevel(nextZoomLevel)) {
@@ -950,8 +951,10 @@ class Zoom extends Component {
     }
 
     this.scrollBarTid = setTimeout(() => {
-      canvas.remove(this._horizontalScroll);
-      canvas.remove(this._verticalScroll);
+      if (canvas && canvas.remove) {
+        canvas.remove(this._horizontalScroll);
+        canvas.remove(this._verticalScroll);
+      }
     }, 3000);
   }
 

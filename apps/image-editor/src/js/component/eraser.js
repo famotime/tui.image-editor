@@ -41,6 +41,10 @@ class Eraser extends Component {
 
     canvas.freeDrawingBrush.width = this.width;
 
+    canvas.off('before:path:created', this._listeners.beforePathCreated);
+    canvas.off('erasing:start', this._listeners.erasingStart);
+    canvas.off('erasing:end', this._listeners.erasingEnd);
+
     canvas.on('before:path:created', this._listeners.beforePathCreated);
     canvas.on('erasing:start', this._listeners.erasingStart);
     canvas.on('erasing:end', this._listeners.erasingEnd);
@@ -97,6 +101,7 @@ class Eraser extends Component {
    * @private
    */
   _onErasingEnd(fEvent = {}) {
+    const undoDataMap = this._eraserUndoData || {};
     const eraseData = (fEvent.targets || [])
       .map((obj) => {
         const id = this.graphics.getObjectId(obj);
@@ -107,7 +112,7 @@ class Eraser extends Component {
 
         return {
           id,
-          oldEraser: this._eraserUndoData[id],
+          oldEraser: undoDataMap[id] || null,
           newEraser: obj.eraser ? fabric.util.object.clone(obj.eraser) : null,
         };
       })

@@ -21,7 +21,9 @@ const command = {
     const objects = graphics.removeAll(true).filter((objectItem) => objectItem.type !== 'cropzone');
 
     objects.forEach((objectItem) => {
-      objectItem.evented = true;
+      if (!objectItem.__isLayerLocked) {
+        objectItem.evented = true;
+      }
     });
 
     this.undoData = {
@@ -30,12 +32,22 @@ const command = {
       objects,
     };
 
-    return loader.load(imageName, imgUrl).then((newImage) => ({
-      oldWidth: prevImageWidth,
-      oldHeight: prevImageHeight,
-      newWidth: newImage.width,
-      newHeight: newImage.height,
-    }));
+    return loader
+      .load(imageName, imgUrl)
+      .then((newImage) => ({
+        oldWidth: prevImageWidth,
+        oldHeight: prevImageHeight,
+        newWidth: newImage.width,
+        newHeight: newImage.height,
+      }))
+      ['catch']((err) => {
+        graphics.add(objects);
+        if (prevImage) {
+          return loader.load(this.undoData.name, prevImage).then(() => Promise.reject(err));
+        }
+
+        return Promise.reject(err);
+      });
   },
 
   /**

@@ -174,8 +174,8 @@ function setShapeToolbar(obj) {
       shapeColorpicker.setColor(strokeColor);
     }
   } else if (colorType === 'fill') {
-    fillColor = obj.fill;
-    isTransparent = fillColor === 'transparent';
+    fillColor = typeof obj.fill === 'object' && obj.fill ? obj.fill.color : obj.fill;
+    isTransparent = !fillColor || fillColor === 'transparent';
 
     if (!isTransparent) {
       shapeColorpicker.setColor(fillColor);
@@ -183,7 +183,7 @@ function setShapeToolbar(obj) {
   }
 
   $inputCheckTransparent.prop('checked', isTransparent);
-  $inputStrokeWidthRange.val(obj.strokeWith);
+  $inputStrokeWidthRange.val(obj.strokeWidth);
 }
 
 function showSubMenu(type) {
@@ -293,7 +293,7 @@ $inputImage.on('change', function (event) {
         alert("Loaded image's resolution is too large!\nRecommended resolution is 3264 * 2448!");
       }
 
-      URL.revokeObjectURL(file);
+      URL.revokeObjectURL(img.src);
     };
 
     img.src = URL.createObjectURL(file);
@@ -428,7 +428,7 @@ $btnChangeTextStyle.on('click', function () {
       styleObjKey = '';
   }
 
-  styleObj[styleObjKey] = styleType;
+  styleObj[styleObjKey] = styleObjKey === 'underline' ? true : styleType;
 
   imageEditor.changeTextStyle(activeObjectId, styleObj);
 });

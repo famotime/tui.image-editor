@@ -75,11 +75,11 @@ describe('ImageEditor Component', () => {
     );
 
     // objectMoved should be unbound and bound again
-    expect(mockInstance.off).toHaveBeenCalledWith('objectMoved');
+    expect(mockInstance.off).toHaveBeenCalledWith('objectMoved', onObjectMoved);
     expect(mockInstance.on).toHaveBeenCalledWith('objectMoved', newOnObjectMoved);
     
     // mousedown should not be unbound/rebound as it did not change
-    expect(mockInstance.off).not.toHaveBeenCalledWith('mousedown');
+    expect(mockInstance.off).not.toHaveBeenCalledWith('mousedown', onMousedown);
   });
 
   it('unbinds an event when its handler prop is removed', () => {
@@ -96,8 +96,18 @@ describe('ImageEditor Component', () => {
 
     rerender(<ImageEditor onMousedown={onMousedown} />);
 
-    expect(mockInstance.off).toHaveBeenCalledWith('objectMoved');
+    expect(mockInstance.off).toHaveBeenCalledWith('objectMoved', onObjectMoved);
     expect(mockInstance.on).not.toHaveBeenCalledWith('objectMoved', onObjectMoved);
-    expect(mockInstance.off).not.toHaveBeenCalledWith('mousedown');
+    expect(mockInstance.off).not.toHaveBeenCalledWith('mousedown', onMousedown);
+  });
+
+  it('does not treat selectionStyle as an event handler prop', () => {
+    const selectionStyle = { cornerSize: 20 };
+
+    render(<ImageEditor selectionStyle={selectionStyle} />);
+
+    const mockInstance = TuiImageEditor.mock.results[0].value;
+    expect(mockInstance.on).not.toHaveBeenCalledWith('lectionStyle', selectionStyle);
+    expect(TuiImageEditor).toHaveBeenCalledWith(expect.any(HTMLElement), { selectionStyle });
   });
 });

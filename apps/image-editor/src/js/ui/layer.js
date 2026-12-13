@@ -129,6 +129,7 @@ class Layer {
     this.locale = locale;
     this.theme = theme;
     this.actions = actions;
+    this._domCleanups = [];
 
     this.container = paletteElement.querySelector('.tui-image-editor-layer-body');
     if (this.container) {
@@ -183,6 +184,14 @@ class Layer {
     return activeItem ? activeItem.getAttribute('data-id') : null;
   }
 
+  _listenDom(el, eventName, handler) {
+    if (!el) {
+      return;
+    }
+    el.addEventListener(eventName, handler);
+    this._domCleanups.push(() => el.removeEventListener(eventName, handler));
+  }
+
   /**
    * Bind toolbar action buttons via click map
    * @private
@@ -198,9 +207,7 @@ class Layer {
     ];
 
     bindings.forEach(([btn, handler]) => {
-      if (btn) {
-        btn.addEventListener('click', handler);
-      }
+      this._listenDom(btn, 'click', handler);
     });
   }
 
@@ -235,13 +242,13 @@ class Layer {
       return;
     }
 
-    this._opacityRange.addEventListener('input', () => {
+    this._listenDom(this._opacityRange, 'input', () => {
       const val = parseInt(this._opacityRange.value, 10);
       this._opacityVal.textContent = `${val}%`;
       this._previewLayerOpacity(val / 100);
     });
 
-    this._opacityRange.addEventListener('change', () => {
+    this._listenDom(this._opacityRange, 'change', () => {
       const val = parseInt(this._opacityRange.value, 10);
       const activeId = this._getActiveLayerId();
       if (activeId) {
@@ -273,22 +280,20 @@ class Layer {
    * @private
    */
   _attachDomEvents() {
-    if (this._addInput) {
-      this._addInput.addEventListener('change', (e) => {
-        const [file] = e.target.files;
-        if (file) {
-          this.actions.addImage(file);
-          e.target.value = '';
-        }
-      });
-    }
+    this._listenDom(this._addInput, 'change', (e) => {
+      const [file] = e.target.files;
+      if (file) {
+        this.actions.addImage(file);
+        e.target.value = '';
+      }
+    });
 
     this._bindToolbarButtons();
     this._bindOpacityEvents();
 
     if (this._list) {
-      this._list.addEventListener('click', (e) => this._onListClick(e));
-      this._list.addEventListener('dblclick', (e) => this._onListDblClick(e));
+      this._listenDom(this._list, 'click', (e) => this._onListClick(e));
+      this._listenDom(this._list, 'dblclick', (e) => this._onListDblClick(e));
       this._attachDragEvents();
     }
   }
@@ -440,7 +445,7 @@ class Layer {
   _attachDragEvents() {
     let draggedId = null;
 
-    this._list.addEventListener('dragstart', (e) => {
+    this._listenDom(this._list, 'dragstart', (e) => {
       const item = e.target.closest('.tie-layer-item');
       if (!item || item.getAttribute('data-id') === 'background') {
         e.preventDefault();
@@ -453,7 +458,7 @@ class Layer {
       item.classList.add('dragging');
     });
 
-    this._list.addEventListener('dragend', (e) => {
+    this._listenDom(this._list, 'dragend', (e) => {
       const item = e.target.closest('.tie-layer-item');
       if (item) {
         item.classList.remove('dragging');
@@ -464,7 +469,7 @@ class Layer {
       draggedId = null;
     });
 
-    this._list.addEventListener('dragover', (e) => {
+    this._listenDom(this._list, 'dragover', (e) => {
       e.preventDefault();
       e.dataTransfer.dropEffect = 'move';
       const item = e.target.closest('.tie-layer-item');
@@ -473,14 +478,14 @@ class Layer {
       }
     });
 
-    this._list.addEventListener('dragleave', (e) => {
+    this._listenDom(this._list, 'dragleave', (e) => {
       const item = e.target.closest('.tie-layer-item');
       if (item) {
         item.classList.remove('drag-over');
       }
     });
 
-    this._list.addEventListener('drop', (e) => {
+    this._listenDom(this._list, 'drop', (e) => {
       e.preventDefault();
       const targetItem = e.target.closest('.tie-layer-item');
       if (!targetItem || !draggedId) {
@@ -654,7 +659,7 @@ class Layer {
     this._list.innerHTML = html;
 
     if (active) {
-      this._updateOpacityFromTarget(active.id);
+      this._updateOpacityFromTarget(activeId);
     }
   }
 
@@ -662,6 +667,10 @@ class Layer {
    * Destroy layer instance
    */
   destroy() {
+    if (this._domCleanups) {
+      this._domCleanups.forEach((cleanup) => cleanup());
+      this._domCleanups = [];
+    }
     if (this._canvasEventsAttached && this.actions.getCanvas) {
       const canvas = this.actions.getCanvas();
       if (canvas && canvas.off && this._canvasListeners) {

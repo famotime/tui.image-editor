@@ -25,7 +25,7 @@ export const IncludeUI = () => {
     components: {
       ImageEditor,
     },
-    template: '<ImageEditor :includeUi="props.includeUI" :options="{...props}">test</ImageEditor>',
+    template: '<ImageEditor :includeUi="true" :options="{...props}">test</ImageEditor>',
     created() {
       this.props = { ...options };
     },

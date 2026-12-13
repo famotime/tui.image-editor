@@ -137,6 +137,9 @@ class Compress extends Component {
     }
 
     return this._resolveOriginalInfo(canvasImage).then((info) => {
+      if (!this._isStarted) {
+        return null;
+      }
       this._originalUrl = info.url;
       this._originalSize = info.size;
       this._originalMimeType = info.mimeType;
@@ -175,6 +178,9 @@ class Compress extends Component {
     }
 
     return this._generateCompressedData(this._quality, this._format).then((result) => {
+      if (!this._isStarted) {
+        return null;
+      }
       this._compressedUrl = result.dataUrl;
       this._compressedSize = result.size;
 

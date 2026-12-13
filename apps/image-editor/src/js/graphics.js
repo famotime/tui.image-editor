@@ -25,6 +25,7 @@ import {
   eventNames as events,
   drawingModes,
   fObjectOptions,
+  rejectMessages,
 } from '@/consts';
 
 const DEFAULT_CSS_MAX_WIDTH = 1000;
@@ -344,16 +345,11 @@ class Graphics {
    * @returns {number} object id if it exists or null
    */
   getObjectId(object) {
-    let key = null;
-    for (key in this._objects) {
-      if (this._objects.hasOwnProperty(key)) {
-        if (object === this._objects[key]) {
-          return key;
-        }
-      }
+    if (object && object.__fe_id && this._objects[object.__fe_id] === object) {
+      return String(object.__fe_id);
     }
 
-    return null;
+    return Object.keys(this._objects).find((key) => object === this._objects[key]) || null;
   }
 
   /**
@@ -370,6 +366,10 @@ class Graphics {
    */
   getActiveObjectIdForRemove() {
     const activeObject = this.getActiveObject();
+    if (!activeObject) {
+      return null;
+    }
+
     const { type, left, top } = activeObject;
     const isSelection = type === 'activeSelection';
 
@@ -890,10 +890,15 @@ class Graphics {
   addImageObject(imgUrl) {
     const callback = this._callbackAfterLoadingImageObject.bind(this);
 
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       fabric.Image.fromURL(
         imgUrl,
         (image) => {
+          if (!image) {
+            reject(rejectMessages.loadingImageFailed);
+
+            return;
+          }
           callback(image);
           resolve(this.createObjectProperties(image));
         },
@@ -1193,6 +1198,8 @@ class Graphics {
     if (selectedElement.nodeName.toUpperCase() !== 'CANVAS') {
       canvasElement = document.createElement('canvas');
       selectedElement.appendChild(canvasElement);
+    } else {
+      canvasElement = selectedElement;
     }
 
     this._canvas = new fabric.Canvas(canvasElement, {

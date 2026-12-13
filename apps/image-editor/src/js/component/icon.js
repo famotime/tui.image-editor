@@ -91,7 +91,10 @@ class Icon extends Component {
     canvas.selection = true;
     canvas.off({
       'mouse:down': this._handlers.mousedown,
+      'mouse:move': this._handlers.mousemove,
+      'mouse:up': this._handlers.mouseup,
     });
+    this._icon = null;
   }
 
   /**
@@ -113,6 +116,8 @@ class Icon extends Component {
 
       if (!icon) {
         reject(rejectMessages.invalidParameters);
+
+        return;
       }
 
       icon.set(
@@ -167,7 +172,7 @@ class Icon extends Component {
    * @returns {string} color
    */
   getColor(obj) {
-    return obj.fill;
+    return obj ? obj.fill : null;
   }
 
   /**
@@ -214,8 +219,8 @@ class Icon extends Component {
     }
     const moveOriginPointer = canvas.getPointer(fEvent.e);
 
-    const scaleX = (moveOriginPointer.x - this._startPoint.x) / this._icon.width;
-    const scaleY = (moveOriginPointer.y - this._startPoint.y) / this._icon.height;
+    const scaleX = (moveOriginPointer.x - this._startPoint.x) / (this._icon.width || 1);
+    const scaleY = (moveOriginPointer.y - this._startPoint.y) / (this._icon.height || 1);
 
     this._icon.set({
       scaleX: Math.abs(scaleX * 2),

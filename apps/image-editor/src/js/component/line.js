@@ -45,7 +45,7 @@ class Line extends Component {
    * Start drawing line mode
    * @param {{width: ?number, color: ?string}} [setting] - Brush width & color
    */
-  setHeadOption(setting) {
+  setHeadOption(setting = {}) {
     const {
       arrowType = {
         head: null,

@@ -262,6 +262,8 @@ export default class Shape extends Component {
     return new Promise((resolve, reject) => {
       if (!isShape(shapeObj)) {
         reject(rejectMessages.unsupportedType);
+
+        return;
       }
       const hasFillOption = getFillTypeFromOption(options.fill) === 'filter';
       const { canvasImage, createStaticCanvas } = this.graphics;
@@ -399,7 +401,10 @@ export default class Shape extends Component {
         canvas.uniformScaling = false;
       },
       modified() {
-        const currentObj = self._shapeObj;
+        const currentObj = self._shapeObj || this;
+        if (!currentObj) {
+          return;
+        }
 
         resizeHelper.adjustOriginToCenter(currentObj);
         resizeHelper.setOrigins(currentObj);
@@ -415,7 +420,10 @@ export default class Shape extends Component {
       },
       scaling(fEvent) {
         const pointer = canvas.getPointer(fEvent.e);
-        const currentObj = self._shapeObj;
+        const currentObj = self._shapeObj || this;
+        if (!currentObj) {
+          return;
+        }
 
         canvas.setCursor('crosshair');
         resizeHelper.resize(currentObj, pointer, true);
@@ -551,7 +559,7 @@ export default class Shape extends Component {
     const fillImage = getFillImageFromShape(shapeObj);
     const { originalAngle } = getCustomProperty(fillImage, 'originalAngle');
 
-    if (this.graphics.canvasImage.angle !== originalAngle) {
+    if (this.graphics.canvasImage && this.graphics.canvasImage.angle !== originalAngle) {
       reMakePatternImageSource(shapeObj, this.graphics.canvasImage);
     }
     const { originX, originY } = shapeObj;

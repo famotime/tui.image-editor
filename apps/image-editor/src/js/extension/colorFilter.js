@@ -42,13 +42,14 @@ const ColorFilter = fabric.util.createClass(
     applyTo(canvas) {
       const { canvasEl } = canvas;
       const context = canvasEl.getContext('2d');
-      const imageData = context.getImageData(0, 0, canvasEl.width, canvasEl.height);
+      const imageData =
+        canvas.imageData || context.getImageData(0, 0, canvasEl.width, canvasEl.height);
       const { data } = imageData;
       const { threshold } = this;
-      let filterColor = fabric.Color.sourceFromHex(this.color);
+      let filterColor = new fabric.Color(this.color).getSource();
       let i, len;
 
-      if (this.x && this.y) {
+      if (this.x !== null && this.y !== null) {
         filterColor = this._getColor(imageData, this.x, this.y);
       }
 
@@ -62,7 +63,10 @@ const ColorFilter = fabric.util.createClass(
         }
         data[i] = data[i + 1] = data[i + 2] = data[i + 3] = 0;
       }
-      context.putImageData(imageData, 0, 0);
+
+      if (!canvas.imageData) {
+        context.putImageData(imageData, 0, 0);
+      }
     },
 
     /**
@@ -87,9 +91,11 @@ const ColorFilter = fabric.util.createClass(
      */
     _getColor(imageData, x, y) {
       const color = [0, 0, 0, 0];
-      const { data, width } = imageData;
+      const { data, width, height } = imageData;
+      const safeX = Math.max(0, Math.min(width - 1, Math.floor(x)));
+      const safeY = Math.max(0, Math.min(height - 1, Math.floor(y)));
       const bytes = 4;
-      const position = (width * y + x) * bytes;
+      const position = (width * safeY + safeX) * bytes;
 
       color[0] = data[position];
       color[1] = data[position + 1];

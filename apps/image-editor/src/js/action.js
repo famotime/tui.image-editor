@@ -14,6 +14,7 @@ import {
 import {
   eventNames,
   historyNames,
+  commandNames,
   drawingModes,
   drawingMenuNames,
   zoomModes,
@@ -152,10 +153,13 @@ export default {
         load: (file) => {
           if (!isSupportFileApi()) {
             alert('This browser does not support file-api');
+
+            return Promise.reject(new Error('File API not supported'));
           }
 
           this.ui.initializeImgUrl = URL.createObjectURL(file);
-          this.loadImageFromFile(file)
+
+          return this.loadImageFromFile(file)
             .then((sizeValue) => {
               exitCropOnAction();
               initFilterState();
@@ -278,7 +282,11 @@ export default {
           imagetracer.imageToSVG(
             imgUrl,
             (svgstr) => {
-              const [, svgPath] = svgstr.match(/path[^>]*d="([^"]*)"/);
+              const match = svgstr.match(/path[^>]*d="([^"]*)"/);
+              if (!match) {
+                return;
+              }
+              const [, svgPath] = match;
               const iconObj = {};
               iconObj[file.name] = svgPath;
               this.registerIcons(iconObj);
@@ -334,14 +342,13 @@ export default {
   _maskAction() {
     return extend(
       {
-        loadImageFromURL: (imgUrl, file) => {
-          return this.loadImageFromURL(this.toDataURL(), 'FilterImage').then(() => {
+        loadImageFromURL: (imgUrl, file) =>
+          this.loadImageFromURL(this.toDataURL(), 'FilterImage').then(() =>
             this.addImageObject(imgUrl).then(() => {
-              URL.revokeObjectURL(file);
-            });
-            this._invoker.fire(eventNames.EXECUTE_COMMAND, historyNames.LOAD_MASK_IMAGE);
-          });
-        },
+              URL.revokeObjectURL(imgUrl || file);
+              this._invoker.fire(eventNames.EXECUTE_COMMAND, historyNames.LOAD_MASK_IMAGE);
+            })
+          ),
         applyFilter: () => {
           this.applyFilter('mask', {
             maskObjId: this.activeObjectId,
@@ -687,7 +694,9 @@ export default {
         this.ui.changeHelpButtonEnabled('deleteAll', true);
 
         if (obj.type === 'cropzone') {
-          this.ui.crop.changeApplyButtonStatus(true);
+          if (this.ui.crop) {
+            this.ui.crop.changeApplyButtonStatus(true);
+          }
         } else if (['rect', 'circle', 'triangle'].indexOf(obj.type) > -1) {
           // obj 是序列化的 props，需要获取真实 fabric 对象才能检查运行时标记
           const fabricObj = this._graphics.getActiveObject();
@@ -705,13 +714,15 @@ export default {
             if (this.ui.submenu !== 'shape') {
               this.ui.changeMenu('shape', false, false);
             }
-            this.ui.shape.setShapeStatus({
-              strokeColor: obj.stroke,
-              strokeWidth: obj.strokeWidth,
-              fillColor: obj.fill,
-            });
+            if (this.ui.shape) {
+              this.ui.shape.setShapeStatus({
+                strokeColor: obj.stroke,
+                strokeWidth: obj.strokeWidth,
+                fillColor: obj.fill,
+              });
 
-            this.ui.shape.setMaxStrokeValue(Math.min(obj.width, obj.height));
+              this.ui.shape.setMaxStrokeValue(Math.min(obj.width, obj.height));
+            }
           }
         } else if (obj.type === 'path' || obj.type === 'line') {
           // 检查是否为马赛克画笔路径
@@ -728,14 +739,18 @@ export default {
             this.ui.submenu !== 'lasso'
           ) {
             this.ui.changeMenu('draw', false, false);
-            this.ui.draw.changeStandbyMode();
+            if (this.ui.draw) {
+              this.ui.draw.changeStandbyMode();
+            }
           }
         } else if (['i-text', 'text'].indexOf(obj.type) > -1) {
           if (this.ui.submenu !== 'text' && this.ui.submenu !== 'lasso') {
             this.ui.changeMenu('text', false, false);
           }
 
-          this.ui.text.setTextStyleStateOnAction(obj);
+          if (this.ui.text) {
+            this.ui.text.setTextStyleStateOnAction(obj);
+          }
         } else if (obj.type === 'icon') {
           if (this.ui.submenu !== 'lasso') {
             if (this.getDrawingMode() !== 'ICON') {
@@ -744,7 +759,9 @@ export default {
             if (this.ui.submenu !== 'icon') {
               this.ui.changeMenu('icon', false, false);
             }
-            this.ui.icon.setIconPickerColor(obj.fill);
+            if (this.ui.icon) {
+              this.ui.icon.setIconPickerColor(obj.fill);
+            }
           }
         } else if (obj.type === 'image') {
           this.ui.changeHelpButtonEnabled('delete', true);
@@ -752,7 +769,13 @@ export default {
       },
       /* eslint-enable complexity */
       addText: (pos) => {
-        const { textColor: fill, fontSize, fontStyle, fontWeight, underline } = this.ui.text;
+        const {
+          textColor: fill = '#000000',
+          fontSize = 50,
+          fontStyle = 'normal',
+          fontWeight = 'normal',
+          underline = false,
+        } = this.ui.text || {};
         const fontFamily = 'Noto Sans';
 
         this.addText('Double Click', {
@@ -764,7 +787,7 @@ export default {
       },
       addObjectAfter: (obj) => {
         if (obj.type === 'icon') {
-          if (this.getDrawingMode() !== 'ICON') {
+          if (this.ui.icon && this.getDrawingMode() !== 'ICON') {
             this.ui.icon.changeStandbyMode();
           }
         } else if (obj.type === 'path') {
@@ -778,8 +801,10 @@ export default {
       },
       objectScaled: (obj) => {
         if (['i-text', 'text'].indexOf(obj.type) > -1) {
-          this.ui.text.fontSize = toInteger(obj.fontSize);
-        } else if (['rect', 'circle', 'triangle'].indexOf(obj.type) >= 0) {
+          if (this.ui.text) {
+            this.ui.text.fontSize = toInteger(obj.fontSize);
+          }
+        } else if (['rect', 'circle', 'triangle'].indexOf(obj.type) >= 0 && this.ui.shape) {
           const { width, height } = obj;
           const strokeValue = this.ui.shape.getStrokeValue();
 
@@ -847,7 +872,7 @@ export default {
       if (fabricObj) {
         fabricObj._isMosaicShape = true;
       }
-    } else {
+    } else if (this.ui.shape) {
       this.ui.shape.setMaxStrokeValue(Math.min(obj.width, obj.height));
       if (this.getDrawingMode() !== 'SHAPE') {
         this.ui.shape.changeStandbyMode();
@@ -985,6 +1010,11 @@ export default {
         },
         onStepChanged: (callback) => {
           this._graphics.on('annotationStepChanged', callback);
+        },
+        offStepChanged: (callback) => {
+          if (this._graphics) {
+            this._graphics.off('annotationStepChanged', callback);
+          }
         },
       },
       this._commonAction()
@@ -1129,11 +1159,11 @@ export default {
 
     return extend(
       {
-        addImage: (file) => this._actions.main.addImage(file),
+        addImage: (file) => this._mainAction().addImage(file),
         reorderLayer: (id, targetIndex) =>
-          this.execute(commands.CHANGE_LAYER_ORDER, id, targetIndex),
+          this.execute(commandNames.CHANGE_LAYER_ORDER, id, targetIndex),
         setLayerOpacity: (id, opacity) =>
-          this.execute(commands.CHANGE_LAYER_OPACITY, id, opacity),
+          this.execute(commandNames.CHANGE_LAYER_OPACITY, id, opacity),
         setLayerVisibility: (id, visible) => {
           const target = resolveLayerTarget(id);
           if (!target) {

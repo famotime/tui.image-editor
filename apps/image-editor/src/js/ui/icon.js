@@ -59,10 +59,14 @@ class Icon extends Submenu {
   addEvent(actions) {
     const registerIcon = this._registerIconHandler.bind(this);
     const addIcon = this._addIconHandler.bind(this);
+    const startEditingInputBox = this._onStartEditingInputBox.bind(this);
+    const stopEditingInputBox = this._onStopEditingInputBox.bind(this);
 
     this.eventHandler = {
       registerIcon,
       addIcon,
+      startEditingInputBox,
+      stopEditingInputBox,
     };
 
     this.actions = actions;
@@ -70,14 +74,8 @@ class Icon extends Submenu {
     this._els.registerIconButton.addEventListener('change', registerIcon);
     this._els.addIconButton.addEventListener('click', addIcon);
 
-    this.colorPickerInputBox.addEventListener(
-      eventNames.FOCUS,
-      this._onStartEditingInputBox.bind(this)
-    );
-    this.colorPickerInputBox.addEventListener(
-      eventNames.BLUR,
-      this._onStopEditingInputBox.bind(this)
-    );
+    this.colorPickerInputBox.addEventListener(eventNames.FOCUS, startEditingInputBox);
+    this.colorPickerInputBox.addEventListener(eventNames.BLUR, stopEditingInputBox);
   }
 
   /**
@@ -91,11 +89,11 @@ class Icon extends Submenu {
 
     this.colorPickerInputBox.removeEventListener(
       eventNames.FOCUS,
-      this._onStartEditingInputBox.bind(this)
+      this.eventHandler.startEditingInputBox
     );
     this.colorPickerInputBox.removeEventListener(
       eventNames.BLUR,
-      this._onStopEditingInputBox.bind(this)
+      this.eventHandler.stopEditingInputBox
     );
   }
 

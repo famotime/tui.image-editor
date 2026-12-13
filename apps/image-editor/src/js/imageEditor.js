@@ -245,7 +245,6 @@ class ImageEditor {
       objectRotated: this._onObjectRotated.bind(this),
       objectAdded: this._onObjectAdded.bind(this),
       objectModified: this._onObjectModified.bind(this),
-      createdPath: this._onCreatedPath,
       addText: this._onAddText.bind(this),
       addObject: this._onAddObject.bind(this),
       textEditing: this._onTextEditing.bind(this),
@@ -903,20 +902,26 @@ class ImageEditor {
     const imgUrl = URL.createObjectURL(imgFile);
     imageName = imageName || imgFile.name;
 
-    return this.loadImageFromURL(imgUrl, imageName).then((value) => {
-      const canvasImage = this._graphics ? this._graphics.getCanvasImage() : null;
-      if (canvasImage) {
-        canvasImage.__originalFileSize = imgFile.size;
-        canvasImage.__originalMimeType = imgFile.type;
-      }
-      if (this._graphics) {
-        this._graphics.__originalFileSize = imgFile.size;
-        this._graphics.__originalMimeType = imgFile.type;
-      }
-      URL.revokeObjectURL(imgUrl);
+    return this.loadImageFromURL(imgUrl, imageName)
+      .then((value) => {
+        const canvasImage = this._graphics ? this._graphics.getCanvasImage() : null;
+        if (canvasImage) {
+          canvasImage.__originalFileSize = imgFile.size;
+          canvasImage.__originalMimeType = imgFile.type;
+        }
+        if (this._graphics) {
+          this._graphics.__originalFileSize = imgFile.size;
+          this._graphics.__originalMimeType = imgFile.type;
+        }
+        URL.revokeObjectURL(imgUrl);
 
-      return value;
-    });
+        return value;
+      })
+      ['catch']((message) => {
+        URL.revokeObjectURL(imgUrl);
+
+        return Promise.reject(message);
+      });
   }
 
   /**

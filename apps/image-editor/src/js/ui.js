@@ -168,6 +168,10 @@ class Ui {
    * Destroys the instance.
    */
   destroy() {
+    if (this._zoomRatioTimer) {
+      clearTimeout(this._zoomRatioTimer);
+      this._zoomRatioTimer = null;
+    }
     this._removeUiEvent();
     this._destroyAllMenu();
     this._selectedElement.innerHTML = '';
@@ -551,7 +555,9 @@ class Ui {
       clearTimeout(this._zoomRatioTimer);
     }
     this._zoomRatioTimer = setTimeout(() => {
-      this._zoomRatioElement.style.opacity = '0';
+      if (this._zoomRatioElement) {
+        this._zoomRatioElement.style.opacity = '0';
+      }
     }, 1000);
   }
 
@@ -1433,7 +1439,7 @@ class Ui {
       this.submenu = null;
       this._updateActiveToolBadge(null);
       this._persistenceManager.saveActiveMenu(null);
-    } else {
+    } else if (this._buttonElements[menuName] && this[menuName]) {
       this._buttonElements[menuName].classList.add('active');
       this._mainElement.classList.add(`tui-image-editor-menu-${menuName}`);
       if (this._selectedElement) {

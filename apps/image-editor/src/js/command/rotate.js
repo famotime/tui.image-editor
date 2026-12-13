@@ -36,14 +36,14 @@ const command = {
    */
   execute(graphics, type, angle, isSilent) {
     const rotationComp = graphics.getComponent(ROTATION);
+    let targetId = this.undoData ? this.undoData.targetId : null;
 
     if (!this.isRedo) {
       const undoData = makeUndoData(rotationComp);
+      targetId = undoData.targetId;
 
       cachedUndoDataForSilent = this.setUndoData(undoData, cachedUndoDataForSilent, isSilent);
     }
-
-    const targetId = this.undoData ? this.undoData.targetId : null;
 
     return rotationComp[type](angle, targetId);
   },

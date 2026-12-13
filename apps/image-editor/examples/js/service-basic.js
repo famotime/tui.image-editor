@@ -261,11 +261,13 @@ function showSubMenu(type) {
       $submenu = $textSubMenu;
       break;
     default:
-      $submenu = 0;
+      $submenu = null;
   }
 
   $displayingSubMenu.hide();
-  $displayingSubMenu = $submenu.show();
+  if ($submenu) {
+    $displayingSubMenu = $submenu.show();
+  }
 }
 
 function applyOrRemoveFilter(applying, type, options) {
@@ -714,7 +716,7 @@ $btnImageFilter.on('click', function () {
     sepia: $inputCheckSepia,
     sepia2: $inputCheckSepia2,
     blur: $inputCheckBlur,
-    shapren: $inputCheckSharpen,
+    sharpen: $inputCheckSharpen,
     emboss: $inputCheckEmboss,
     removeWhite: $inputCheckRemoveWhite,
     brightness: $inputCheckBrightness,
@@ -734,12 +736,14 @@ $btnImageFilter.on('click', function () {
   $displayingSubMenu = $imageFilterSubMenu.show();
 });
 
-$btnLoadMaskImage.on('change', function () {
+$btnLoadMaskImage.on('change', function (event) {
   var file;
   var imgUrl;
 
   if (!supportingFileAPI) {
     alert('This browser does not support file-api');
+
+    return;
   }
 
   file = event.target.files[0];
@@ -749,7 +753,7 @@ $btnLoadMaskImage.on('change', function () {
 
     imageEditor.loadImageFromURL(imageEditor.toDataURL(), 'FilterImage').then(function () {
       imageEditor.addImageObject(imgUrl).then(function (objectProps) {
-        URL.revokeObjectURL(file);
+        URL.revokeObjectURL(imgUrl);
         console.log(objectProps);
       });
     });

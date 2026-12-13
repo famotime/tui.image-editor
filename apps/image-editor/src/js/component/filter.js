@@ -43,8 +43,10 @@ class Filter extends Component {
         imgFilter = this._createFilter(sourceImg, type, options);
       }
 
-      if (!imgFilter) {
+      if (!sourceImg || !imgFilter) {
         reject(rejectMessages.invalidParameters);
+
+        return;
       }
 
       this._changeFilterValues(imgFilter, options);
@@ -71,8 +73,10 @@ class Filter extends Component {
       const canvas = this.getCanvas();
       const options = this.getOptions(type);
 
-      if (!sourceImg.filters.length) {
+      if (!sourceImg || !sourceImg.filters.length) {
         reject(rejectMessages.unsupportedOperation);
+
+        return;
       }
 
       this._removeFilter(sourceImg, type);
@@ -119,6 +123,9 @@ class Filter extends Component {
    * @private
    */
   _changeFilterValues(imgFilter, options) {
+    if (!options) {
+      return;
+    }
     forEach(options, (value, key) => {
       if (!isUndefined(imgFilter[key])) {
         imgFilter[key] = value;
@@ -138,7 +145,6 @@ class Filter extends Component {
    * @private
    */
   _apply(sourceImg, callback) {
-    sourceImg.filters.push();
     const result = sourceImg.applyFilters();
     if (result && typeof result.then === 'function') {
       result.then(callback)['catch'](callback);

@@ -84,6 +84,8 @@ class Draw extends Submenu {
     this.eventHandler.changeDrawType = this._changeDrawType.bind(this);
     // 箭头类型切换事件处理器
     this.eventHandler.changeArrowType = this._changeArrowType.bind(this);
+    this.eventHandler.startEditingInputBox = this._onStartEditingInputBox.bind(this);
+    this.eventHandler.stopEditingInputBox = this._onStopEditingInputBox.bind(this);
 
     this.actions = actions;
     this._els.lineSelectButton.addEventListener('click', this.eventHandler.changeDrawType);
@@ -97,11 +99,11 @@ class Draw extends Submenu {
 
     this.colorPickerInputBox.addEventListener(
       eventNames.FOCUS,
-      this._onStartEditingInputBox.bind(this)
+      this.eventHandler.startEditingInputBox
     );
     this.colorPickerInputBox.addEventListener(
       eventNames.BLUR,
-      this._onStopEditingInputBox.bind(this)
+      this.eventHandler.stopEditingInputBox
     );
   }
 
@@ -120,11 +122,11 @@ class Draw extends Submenu {
 
     this.colorPickerInputBox.removeEventListener(
       eventNames.FOCUS,
-      this._onStartEditingInputBox.bind(this)
+      this.eventHandler.startEditingInputBox
     );
     this.colorPickerInputBox.removeEventListener(
       eventNames.BLUR,
-      this._onStopEditingInputBox.bind(this)
+      this.eventHandler.stopEditingInputBox
     );
   }
 

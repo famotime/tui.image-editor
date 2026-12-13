@@ -24,7 +24,7 @@ const Mask = fabric.util.createClass(
       const maskCanvasEl = this._createCanvasOfMask(width, height);
       const ctx = canvas.getContext('2d');
       const maskCtx = maskCanvasEl.getContext('2d');
-      const imageData = ctx.getImageData(0, 0, width, height);
+      const imageData = pipelineState.imageData || ctx.getImageData(0, 0, width, height);
 
       this._drawMask(maskCtx, canvas, ctx);
       this._mapData(maskCtx, imageData, width, height);

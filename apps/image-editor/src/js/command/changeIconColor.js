@@ -20,6 +20,8 @@ const command = {
 
       if (!targetObj) {
         reject(rejectMessages.noObject);
+
+        return;
       }
 
       this.undoData.object = targetObj;

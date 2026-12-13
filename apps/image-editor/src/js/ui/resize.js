@@ -167,6 +167,8 @@ class Resize extends Submenu {
    */
   destroy() {
     this._removeEvent();
+    this._els.widthRange.destroy();
+    this._els.heightRange.destroy();
 
     assignmentForDestroy(this);
   }
@@ -183,17 +185,19 @@ class Resize extends Submenu {
    *   @param {Function} actions.reset - reset action
    */
   addEvent(actions) {
-    this._els.widthRange.on('change', this._changeWidthRangeHandler.bind(this));
-    this._els.heightRange.on('change', this._changeHeightRangeHandler.bind(this));
-    this._els.lockAspectRatio.addEventListener('change', this._changeLockAspectRatio.bind(this));
-
+    const lockAspectRatio = this._changeLockAspectRatio.bind(this);
     const apply = this._applyEventHandler.bind(this);
     const cancel = this._cancelEventHandler.bind(this);
 
     this.eventHandler = {
+      lockAspectRatio,
       apply,
       cancel,
     };
+
+    this._els.widthRange.on('change', this._changeWidthRangeHandler.bind(this));
+    this._els.heightRange.on('change', this._changeHeightRangeHandler.bind(this));
+    this._els.lockAspectRatio.addEventListener('change', lockAspectRatio);
 
     this.actions = actions;
     this._els.apply.addEventListener('click', apply);
@@ -233,6 +237,9 @@ class Resize extends Submenu {
    * @private
    */
   _removeEvent() {
+    this._els.widthRange.off();
+    this._els.heightRange.off();
+    this._els.lockAspectRatio.removeEventListener('change', this.eventHandler.lockAspectRatio);
     this._els.apply.removeEventListener('click', this.eventHandler.apply);
     this._els.cancel.removeEventListener('click', this.eventHandler.cancel);
   }
