@@ -122,6 +122,48 @@ class Component {
   adjustCanvasDimensionBase() {
     this.graphics.adjustCanvasDimensionBase();
   }
+
+  /**
+   * Resolve target layer image object (returns null when operating on background image)
+   * @param {number} [targetId] - Explicit target object id
+   * @returns {fabric.Image|null}
+   */
+  getTargetImageObject(targetId) {
+    if (typeof targetId !== 'undefined' && targetId !== null) {
+      return this.graphics ? this.graphics.getObject(targetId) : null;
+    }
+    const canvas = this.getCanvas();
+    const activeObject = canvas ? canvas.getActiveObject() : null;
+    const canvasImage = this.getCanvasImage();
+    if (activeObject && activeObject.type === 'image' && activeObject !== canvasImage) {
+      return activeObject;
+    }
+
+    return null;
+  }
+
+  /**
+   * Sync CSS width/height/maxWidth/maxHeight across Fabric DOM wrapper and canvas layers
+   * @param {number} cssWidth - Display width in px
+   * @param {number} cssHeight - Display height in px
+   */
+  syncCanvasDomDimension(cssWidth, cssHeight) {
+    const canvas = this.getCanvas();
+    if (!canvas) {
+      return;
+    }
+    const widthPx = `${cssWidth}px`;
+    const heightPx = `${cssHeight}px`;
+
+    [canvas.wrapperEl, canvas.lowerCanvasEl, canvas.upperCanvasEl].forEach((el) => {
+      if (el) {
+        el.style.width = widthPx;
+        el.style.height = heightPx;
+        el.style.maxWidth = widthPx;
+        el.style.maxHeight = heightPx;
+      }
+    });
+  }
 }
 
 export default Component;

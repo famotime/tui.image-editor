@@ -59,15 +59,16 @@ cd apps/image-editor && npm run serve
 2. **`invoker.js`** — Command 执行器，维护 undo/redo 双栈，所有有副作用的操作都通过它执行。内部通过 `commandFactory.create(name, ...args)` 按名称查找并创建 Command。
 3. **`command/`** — 每个可撤销的操作都是一个独立文件（如 `addShape.js`、`rotate.js`），导出 `{name, execute, undo}` 结构并通过 `commandFactory.register` 注册。
 4. **`interface/command.js`** — 命令抽象基类 `Command`，提供 `setUndoData`、`setExecuteCallback` 等公共能力。
-5. **`graphics.js`** — 封装 fabric.js 底层操作，是所有 Component 操作 Canvas 的统一通道。
+5. **`graphics.js` & `editorStateMachine.js`** — 封装 fabric.js 底层操作，并通过显式状态机管理绘图模式切换、挂起与恢复。
 6. **`graphicsRegistry.js`** — Graphics 的 Component 与 DrawingMode 实例注册表，集中维护构造顺序。
-7. **`component/`** — 功能模块（`cropper`、`filter`、`flip`、`shape`、`text` 等），继承 `Component` 基类，持有 `graphics` 引用。
+7. **`component/` & `interface/component.js`** — 功能模块（`cropper`、`filter`、`flip`、`resize`、`zoom`、`shape`、`text` 等），继承 `Component` 基类（含多图层目标解析与 Canvas DOM 尺寸同步公共能力）。
 8. **`drawingMode/`** — 每种绘画/编辑模式的类（`cropper`、`shape`、`text`、`freeDrawing` 等），控制 canvas 的交互行为。
-9. **`eventBinder.js`** — 将事件名到 handler 名的映射绑定到 `CustomEvents` 目标，避免在协调层重复手写 `.on()` 映射。
-10. **`basicUtil.js` / `util.js`** — 低层纯函数拆到 `basicUtil.js`，`util.js` 保持兼容 re-export 并保留业务相关工具。
-11. **`extension/`** — fabric.js 的插件扩展（`blur`、`mask`、`arrowLine`、`cropzone` 等）。
-12. **`action.js`** — UI 层的动作映射，通过 mixin 挂到 ImageEditor 上，将 UI 事件翻译为 Command 调用。
-13. **`ui/`** — UI 渲染层，使用 Stylus 编写样式（`css/`），模板生成 HTML 字符串（`ui/template/`）。`ui/helpMenu.js` 负责帮助菜单分组与分隔符顺序。
+9. **`helper/`** — 专项纯函数与交互辅助（如 `arrowDrawHelper.js`、`dragCloneHelper.js`、`selectionModifyHelper.js` 等）。
+10. **`eventBinder.js`** — 将事件名到 handler 名的映射绑定到 `CustomEvents` 目标，避免在协调层重复手写 `.on()` 映射。
+11. **`basicUtil.js` / `util.js`** — 低层纯函数拆到 `basicUtil.js`，`util.js` 保持兼容 re-export 并保留业务相关工具。
+12. **`extension/`** — fabric.js 的插件扩展（`blur`、`mask`、`arrowLine`、`cropzone`、`resizezone`、`compresszone` 等）。
+13. **`action.js`** — UI 层的动作映射，通过 mixin 挂到 ImageEditor 上，将 UI 事件翻译为 Command 调用。
+14. **`ui/` & `featureFlags/`** — UI 渲染与编排层（`ui.js`、`paletteManager.js`、`overflowMenu.js`、`persistenceManager.js`、`layer.js`、`helpMenu.js`、`ui/template/`），配合 `featureFlags.js` 进行构建期 UI 入口裁剪。
 
 ### Key Design Patterns
 
@@ -85,9 +86,8 @@ cd apps/image-editor && npm run serve
 
 - 重构计划与执行证据见 `docs/refactor-plan.md`。
 - 最新模块职责清单见 `docs/project-structure.md`。
-- 核心包新增测试覆盖：`eventBinder.spec.js`、`graphicsRegistry.spec.js`、`helpMenu.spec.js`、`basicUtil.spec.js`。
-- Wrapper 新增覆盖：React handler prop 删除解绑；Vue option merge 不污染默认 include UI 配置。
-- `getRgb('#abc')` 已按 CSS 规范修正 3 位 hex shorthand 展开为 `#aabbcc` (rgba(170, 187, 204, a))。
+- 核心包近期新增测试覆盖：`paletteManager.spec.js`、`overflowMenu.spec.js`、`arrowDrawHelper.spec.js`、`eventBinder.spec.js`、`graphicsRegistry.spec.js`、`helpMenu.spec.js`、`basicUtil.spec.js`。
+- `featureFlags.js` 当前保留了下游定制开关（部分 UI 默认禁用），相关测试已在测试生命周期内做了开关隔离。
 
 ## Coding Conventions
 

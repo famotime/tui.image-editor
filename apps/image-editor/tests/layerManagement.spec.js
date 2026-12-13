@@ -261,6 +261,55 @@ describe('Layer Management & Multi-Image Addition', () => {
 
       expect(offSpy).toHaveBeenCalled();
     });
+
+    it('formats layer labels by object type and excludes non-manageable helper objects', () => {
+      const circle = new fabric.Circle({ radius: 20 });
+      const triangle = new fabric.Triangle({ width: 20, height: 20 });
+      const text = new fabric.IText('HelloWorld123456', {});
+      const brushPath = new fabric.Path('M 0 0 L 10 10');
+      const cropzone = new fabric.Rect({ width: 10, height: 10 });
+      cropzone.isCropzone = true;
+
+      [circle, triangle, text, brushPath, cropzone].forEach((obj) => {
+        graphics.add(obj);
+        graphics.createObjectProperties(obj);
+      });
+      layer.refresh();
+
+      const names = Array.from(container.querySelectorAll('.tie-layer-item-name')).map((el) =>
+        el.textContent.trim()
+      );
+      expect(names).toContain('"HelloWorld12"');
+      expect(names.some((n) => n.startsWith('Triangle'))).toBe(true);
+      expect(names.some((n) => n.startsWith('Circle'))).toBe(true);
+      // 3 initial + circle + triangle + text + background = 7 (brushPath & cropzone excluded)
+      expect(container.querySelectorAll('.tie-layer-item').length).toBe(7);
+    });
+
+    it('handles top, bottom, clone, opacity slider, and background unlock actions', () => {
+      canvas.setActiveObject(rect2);
+      container.querySelector('.tie-layer-btn-top').click();
+      expect(actions.reorderLayer).toHaveBeenCalledWith(String(rect2.id), 2);
+
+      container.querySelector('.tie-layer-btn-bottom').click();
+      expect(actions.reorderLayer).toHaveBeenCalledWith(String(rect2.id), 0);
+
+      container.querySelector('.tie-layer-btn-clone').click();
+      expect(actions.cloneLayer).toHaveBeenCalledWith(String(rect2.id));
+
+      const opacityRange = container.querySelector('.tie-layer-opacity-range');
+      opacityRange.value = '45';
+      opacityRange.dispatchEvent(new Event('input', { bubbles: true }));
+      expect(rect2.opacity).toBe(0.45);
+      opacityRange.dispatchEvent(new Event('change', { bubbles: true }));
+      expect(actions.setLayerOpacity).toHaveBeenCalledWith(String(rect2.id), 0.45);
+
+      const bgLockBtn = container.querySelector(
+        '.tie-layer-item[data-id="background"] .tie-layer-item-lock-btn'
+      );
+      bgLockBtn.click();
+      expect(actions.setLayerLock).toHaveBeenCalledWith('background', false);
+    });
   });
 
   describe('Multi-Image Drag & Drop Interaction', () => {

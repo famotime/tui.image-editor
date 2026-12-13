@@ -24,6 +24,14 @@ function getObjectId(obj) {
   return String(obj.id);
 }
 
+const LAYER_LABEL_PREFIX_MAP = {
+  image: 'Image',
+  rect: 'Rectangle',
+  circle: 'Circle',
+  triangle: 'Triangle',
+  icon: 'Icon',
+};
+
 /**
  * Filter manageable layers (excluding cropzone, resizezone, freehand brush paths, etc.)
  * @param {fabric.Object} obj - Fabric object
@@ -33,12 +41,77 @@ function isManageableLayer(obj) {
   if (!obj || obj.isCropzone || obj.isResizezone || obj.isCompresszone) {
     return false;
   }
-  // Exclude free drawing brush strokes to prevent cluttering
-  if (obj.type === 'path' && !obj.isIcon) {
-    return false;
-  }
 
-  return true;
+  return obj.type !== 'path' || Boolean(obj.isIcon);
+}
+
+/**
+ * Build HTML string for a single manageable layer item
+ * @param {Object} params - Item render data
+ * @returns {string}
+ */
+function buildLayerItemHtml({ obj, id, label, isActive }) {
+  const isVisible = obj.visible !== false;
+  const isLocked = obj.selectable === false;
+  const stateClasses = [
+    isActive ? 'active' : '',
+    isLocked ? 'locked' : '',
+    !isVisible ? 'hidden' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  return `
+        <li class="tie-layer-item ${stateClasses}" data-id="${id}" draggable="true">
+          <div class="tie-layer-item-drag-handle" title="拖拽排序">${layerIcons.gripVertical}</div>
+          <button type="button" class="tie-layer-item-vis-btn" title="${
+            isVisible ? '隐藏' : '显示'
+          }">
+            ${isVisible ? layerIcons.eye : layerIcons.eyeOff}
+          </button>
+          <div class="tie-layer-item-type-icon">${getLayerTypeIcon(obj.type)}</div>
+          <span class="tie-layer-item-name" title="${label}">${label}</span>
+          <button type="button" class="tie-layer-item-lock-btn" title="${
+            isLocked ? '解锁' : '锁定'
+          }">
+            ${isLocked ? layerIcons.lock : layerIcons.unlock}
+          </button>
+          <button type="button" class="tie-layer-item-del-btn" title="删除">${
+            layerIcons.close
+          }</button>
+        </li>
+      `;
+}
+
+/**
+ * Build HTML string for the canvas background image layer item
+ * @param {fabric.Image} bgImage - Background image object
+ * @param {string} bgLabel - Localized background label
+ * @returns {string}
+ */
+function buildBackgroundItemHtml(bgImage, bgLabel) {
+  const isVisible = bgImage.visible !== false;
+
+  return `
+        <li class="tie-layer-item tie-layer-bg-item ${
+          !isVisible ? 'hidden' : ''
+        }" data-id="background">
+          <div class="tie-layer-item-drag-handle disabled">${layerIcons.gripVertical}</div>
+          <button type="button" class="tie-layer-item-vis-btn" title="${
+            isVisible ? '隐藏' : '显示'
+          }">
+            ${isVisible ? layerIcons.eye : layerIcons.eyeOff}
+          </button>
+          <div class="tie-layer-item-type-icon">${layerIcons.typeBackground}</div>
+          <span class="tie-layer-item-name" title="${bgLabel}">${bgLabel}</span>
+          <button type="button" class="tie-layer-item-lock-btn" title="点击解锁为普通图层">${
+            layerIcons.lock
+          }</button>
+          <button type="button" class="tie-layer-item-del-btn disabled" title="底图不可删除">${
+            layerIcons.close
+          }</button>
+        </li>
+      `;
 }
 
 /**
@@ -111,11 +184,95 @@ class Layer {
   }
 
   /**
+   * Bind toolbar action buttons via click map
+   * @private
+   */
+  _bindToolbarButtons() {
+    const bindings = [
+      [this._btnTop, () => this._moveLayerToExtreme('top')],
+      [this._btnBottom, () => this._moveLayerToExtreme('bottom')],
+      [this._btnUp, () => this._stepLayer('up')],
+      [this._btnDown, () => this._stepLayer('down')],
+      [this._btnClone, () => this._cloneActiveLayer()],
+      [this._btnDelete, () => this._deleteActiveLayer()],
+    ];
+
+    bindings.forEach(([btn, handler]) => {
+      if (btn) {
+        btn.addEventListener('click', handler);
+      }
+    });
+  }
+
+  /**
+   * Clone currently active non-background layer
+   * @private
+   */
+  _cloneActiveLayer() {
+    const activeId = this._getActiveLayerId();
+    if (activeId && activeId !== 'background') {
+      this.actions.cloneLayer(activeId);
+    }
+  }
+
+  /**
+   * Delete currently active layer
+   * @private
+   */
+  _deleteActiveLayer() {
+    const activeId = this._getActiveLayerId();
+    if (activeId) {
+      this.actions.removeLayer(activeId).then(() => this.refresh());
+    }
+  }
+
+  /**
+   * Bind opacity range slider events
+   * @private
+   */
+  _bindOpacityEvents() {
+    if (!this._opacityRange) {
+      return;
+    }
+
+    this._opacityRange.addEventListener('input', () => {
+      const val = parseInt(this._opacityRange.value, 10);
+      this._opacityVal.textContent = `${val}%`;
+      this._previewLayerOpacity(val / 100);
+    });
+
+    this._opacityRange.addEventListener('change', () => {
+      const val = parseInt(this._opacityRange.value, 10);
+      const activeId = this._getActiveLayerId();
+      if (activeId) {
+        this.actions.setLayerOpacity(activeId, val / 100).then(() => this.refresh());
+      }
+    });
+  }
+
+  /**
+   * Preview layer opacity on canvas while dragging range slider
+   * @param {number} opacity - Normalized opacity (0-1)
+   * @private
+   */
+  _previewLayerOpacity(opacity) {
+    const activeId = this._getActiveLayerId();
+    if (!activeId) {
+      return;
+    }
+    const target =
+      activeId === 'background' ? this.actions.getCanvasImage() : this.actions.getObject(activeId);
+    if (target) {
+      target.set('opacity', opacity);
+      this.actions.getCanvas().renderAll();
+    }
+  }
+
+  /**
    * Attach DOM event listeners
    * @private
    */
   _attachDomEvents() {
-    // Add image input
     if (this._addInput) {
       this._addInput.addEventListener('change', (e) => {
         const [file] = e.target.files;
@@ -126,64 +283,9 @@ class Layer {
       });
     }
 
-    // Layer toolbar buttons
-    if (this._btnTop) {
-      this._btnTop.addEventListener('click', () => this._moveLayerToExtreme('top'));
-    }
-    if (this._btnBottom) {
-      this._btnBottom.addEventListener('click', () => this._moveLayerToExtreme('bottom'));
-    }
-    if (this._btnUp) {
-      this._btnUp.addEventListener('click', () => this._stepLayer('up'));
-    }
-    if (this._btnDown) {
-      this._btnDown.addEventListener('click', () => this._stepLayer('down'));
-    }
-    if (this._btnClone) {
-      this._btnClone.addEventListener('click', () => {
-        const activeId = this._getActiveLayerId();
-        if (activeId && activeId !== 'background') {
-          this.actions.cloneLayer(activeId);
-        }
-      });
-    }
-    if (this._btnDelete) {
-      this._btnDelete.addEventListener('click', () => {
-        const activeId = this._getActiveLayerId();
-        if (activeId) {
-          this.actions.removeLayer(activeId).then(() => this.refresh());
-        }
-      });
-    }
+    this._bindToolbarButtons();
+    this._bindOpacityEvents();
 
-    // Opacity slider
-    if (this._opacityRange) {
-      this._opacityRange.addEventListener('input', () => {
-        const val = parseInt(this._opacityRange.value, 10);
-        this._opacityVal.textContent = `${val}%`;
-        const activeId = this._getActiveLayerId();
-        if (activeId) {
-          const target =
-            activeId === 'background'
-              ? this.actions.getCanvasImage()
-              : this.actions.getObject(activeId);
-          if (target) {
-            target.set('opacity', val / 100);
-            this.actions.getCanvas().renderAll();
-          }
-        }
-      });
-
-      this._opacityRange.addEventListener('change', () => {
-        const val = parseInt(this._opacityRange.value, 10);
-        const activeId = this._getActiveLayerId();
-        if (activeId) {
-          this.actions.setLayerOpacity(activeId, val / 100).then(() => this.refresh());
-        }
-      });
-    }
-
-    // Layer item list click & double click events
     if (this._list) {
       this._list.addEventListener('click', (e) => this._onListClick(e));
       this._list.addEventListener('dblclick', (e) => this._onListDblClick(e));
@@ -214,20 +316,49 @@ class Layer {
    */
   _stepLayer(direction) {
     const activeId = this._getActiveLayerId();
-    if (!activeId || activeId === 'background') {
-      return;
-    }
-    const canvas = this.actions.getCanvas();
-    const obj = this.actions.getObject(activeId);
+    const obj = activeId && activeId !== 'background' ? this.actions.getObject(activeId) : null;
     if (!obj) {
       return;
     }
-    const objects = canvas.getObjects();
+    const objects = this.actions.getCanvas().getObjects();
     const currIndex = objects.indexOf(obj);
     const toIndex = direction === 'up' ? currIndex + 1 : currIndex - 1;
 
     if (toIndex >= 0 && toIndex < objects.length) {
       this.actions.reorderLayer(activeId, toIndex).then(() => this.refresh());
+    }
+  }
+
+  /**
+   * Toggle visibility of clicked layer item
+   * @param {string} id - Layer ID
+   * @private
+   */
+  _toggleItemVisibility(id) {
+    const target = id === 'background' ? this.actions.getCanvasImage() : this.actions.getObject(id);
+    if (!target) {
+      return;
+    }
+    this.actions.setLayerVisibility(id, target.visible === false);
+    this.refresh();
+  }
+
+  /**
+   * Toggle lock state of clicked layer item
+   * @param {string} id - Layer ID
+   * @private
+   */
+  _toggleItemLock(id) {
+    if (id === 'background') {
+      this.actions.setLayerLock('background', false);
+      this.refresh();
+
+      return;
+    }
+    const target = this.actions.getObject(id);
+    if (target) {
+      this.actions.setLayerLock(id, target.selectable !== false);
+      this.refresh();
     }
   }
 
@@ -243,48 +374,19 @@ class Layer {
     }
     const id = item.getAttribute('data-id');
 
-    // Visibility toggle
-    if (e.target.closest('.tie-layer-item-vis-btn')) {
+    const actionHandlers = [
+      ['.tie-layer-item-vis-btn', () => this._toggleItemVisibility(id)],
+      ['.tie-layer-item-lock-btn', () => this._toggleItemLock(id)],
+      ['.tie-layer-item-del-btn', () => this.actions.removeLayer(id).then(() => this.refresh())],
+    ];
+    const matched = actionHandlers.find(([selector]) => e.target.closest(selector));
+    if (matched) {
       e.stopPropagation();
-      const target =
-        id === 'background' ? this.actions.getCanvasImage() : this.actions.getObject(id);
-      if (target) {
-        const isVisible = target.visible !== false;
-        this.actions.setLayerVisibility(id, !isVisible);
-        this.refresh();
-      }
+      matched[1]();
 
       return;
     }
 
-    // Lock toggle
-    if (e.target.closest('.tie-layer-item-lock-btn')) {
-      e.stopPropagation();
-      if (id === 'background') {
-        this.actions.setLayerLock('background', false);
-        this.refresh();
-
-        return;
-      }
-      const target = this.actions.getObject(id);
-      if (target) {
-        const isLocked = target.selectable === false;
-        this.actions.setLayerLock(id, !isLocked);
-        this.refresh();
-      }
-
-      return;
-    }
-
-    // Delete item
-    if (e.target.closest('.tie-layer-item-del-btn')) {
-      e.stopPropagation();
-      this.actions.removeLayer(id).then(() => this.refresh());
-
-      return;
-    }
-
-    // Select layer
     this.actions.selectLayer(id);
     this._highlightItem(id);
     this._updateOpacityFromTarget(id);
@@ -496,113 +598,57 @@ class Layer {
       return obj.layerName;
     }
     const { type } = obj;
-    if (type === 'image') {
-      return `Image ${idx}`;
-    }
     if (type === 'i-text' || type === 'text') {
       const text = obj.text ? obj.text.substring(0, 12) : '';
 
       return text ? `"${text}"` : `Text ${idx}`;
     }
-    if (type === 'rect') {
-      return `Rectangle ${idx}`;
-    }
-    if (type === 'circle') {
-      return `Circle ${idx}`;
-    }
-    if (type === 'triangle') {
-      return `Triangle ${idx}`;
-    }
-    if (type === 'icon') {
-      return `Icon ${idx}`;
-    }
 
-    return `Layer ${idx}`;
+    return `${LAYER_LABEL_PREFIX_MAP[type] || 'Layer'} ${idx}`;
+  }
+
+  /**
+   * Build HTML list for all manageable canvas objects (top-to-bottom order)
+   * @param {Array.<fabric.Object>} objects - Canvas objects
+   * @param {string|null} activeId - Active object id
+   * @returns {string}
+   * @private
+   */
+  _renderLayerItemsHtml(objects, activeId) {
+    const manageable = objects.filter(isManageableLayer).reverse();
+
+    return manageable
+      .map((obj, idx) => {
+        const id = getObjectId(obj);
+        const label = this._getLayerLabel(obj, idx + 1);
+
+        return buildLayerItemHtml({
+          obj,
+          id,
+          label,
+          isActive: activeId === id,
+        });
+      })
+      .join('');
   }
 
   /**
    * Refresh layer list from canvas
    */
   refresh() {
-    if (!this._list) {
-      return;
-    }
-
-    const canvas = this.actions.getCanvas();
+    const canvas = this._list && this.actions.getCanvas ? this.actions.getCanvas() : null;
     if (!canvas) {
       return;
     }
 
-    const objects = canvas.getObjects();
     const active = canvas.getActiveObject();
     const activeId = active ? getObjectId(active) : null;
+    let html = this._renderLayerItemsHtml(canvas.getObjects(), activeId);
 
-    let html = '';
-    let counter = 1;
-
-    // Render canvas objects from top (last) to bottom (first)
-    for (let i = objects.length - 1; i >= 0; i -= 1) {
-      const obj = objects[i];
-      if (!isManageableLayer(obj)) {
-        continue;
-      }
-      const id = getObjectId(obj);
-      const isVisible = obj.visible !== false;
-      const isLocked = obj.selectable === false;
-      const isActive = activeId === id;
-      const label = this._getLayerLabel(obj, counter);
-      counter += 1;
-
-      html += `
-        <li class="tie-layer-item ${isActive ? 'active' : ''} ${isLocked ? 'locked' : ''} ${
-        !isVisible ? 'hidden' : ''
-      }" data-id="${id}" draggable="true">
-          <div class="tie-layer-item-drag-handle" title="拖拽排序">${layerIcons.gripVertical}</div>
-          <button type="button" class="tie-layer-item-vis-btn" title="${
-            isVisible ? '隐藏' : '显示'
-          }">
-            ${isVisible ? layerIcons.eye : layerIcons.eyeOff}
-          </button>
-          <div class="tie-layer-item-type-icon">${getLayerTypeIcon(obj.type)}</div>
-          <span class="tie-layer-item-name" title="${label}">${label}</span>
-          <button type="button" class="tie-layer-item-lock-btn" title="${
-            isLocked ? '解锁' : '锁定'
-          }">
-            ${isLocked ? layerIcons.lock : layerIcons.unlock}
-          </button>
-          <button type="button" class="tie-layer-item-del-btn" title="删除">${
-            layerIcons.close
-          }</button>
-        </li>
-      `;
-    }
-
-    // Render background image layer if present
     const bgImage = canvas.backgroundImage || this.actions.getCanvasImage();
     if (bgImage) {
-      const isVisible = bgImage.visible !== false;
       const bgLabel = (this.locale && this.locale.localize('Background')) || '画布底图';
-
-      html += `
-        <li class="tie-layer-item tie-layer-bg-item ${
-          !isVisible ? 'hidden' : ''
-        }" data-id="background">
-          <div class="tie-layer-item-drag-handle disabled">${layerIcons.gripVertical}</div>
-          <button type="button" class="tie-layer-item-vis-btn" title="${
-            isVisible ? '隐藏' : '显示'
-          }">
-            ${isVisible ? layerIcons.eye : layerIcons.eyeOff}
-          </button>
-          <div class="tie-layer-item-type-icon">${layerIcons.typeBackground}</div>
-          <span class="tie-layer-item-name" title="${bgLabel}">${bgLabel}</span>
-          <button type="button" class="tie-layer-item-lock-btn" title="点击解锁为普通图层">${
-            layerIcons.lock
-          }</button>
-          <button type="button" class="tie-layer-item-del-btn disabled" title="底图不可删除">${
-            layerIcons.close
-          }</button>
-        </li>
-      `;
+      html += buildBackgroundItemHtml(bgImage, bgLabel);
     }
 
     this._list.innerHTML = html;

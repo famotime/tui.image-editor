@@ -247,74 +247,76 @@ class Resize extends Component {
   }
 
   /**
+   * Update background image dimensions for target resize width and height
+   * @param {number} width - Target width
+   * @param {number} height - Target height
+   * @private
+   */
+  _updateBackgroundDimensions(width, height) {
+    const canvasImage = this.getCanvasImage();
+    if (!canvasImage) {
+      return;
+    }
+    canvasImage
+      .set({
+        originX: 'left',
+        originY: 'top',
+        left: 0,
+        top: 0,
+        scaleX: width / canvasImage.width,
+        scaleY: height / canvasImage.height,
+      })
+      .setCoords();
+
+    this._dimensions = { width, height };
+  }
+
+  /**
+   * Sync canvas backstore and DOM wrapper display dimensions
+   * @param {number} width - Target width
+   * @param {number} height - Target height
+   * @private
+   */
+  _syncCanvasDimensions(width, height) {
+    const canvas = this.getCanvas();
+    if (!canvas) {
+      return;
+    }
+    canvas.setDimensions({ width, height }, { backstoreOnly: true });
+
+    const displayScale = this._displayScale || 1;
+    const cssWidth = Math.round(width * displayScale);
+    const cssHeight = Math.round(height * displayScale);
+
+    this.graphics.setCanvasCssDimension({
+      width: `${cssWidth}px`,
+      height: `${cssHeight}px`,
+      'max-width': `${cssWidth}px`,
+      'max-height': `${cssHeight}px`,
+    });
+    this.syncCanvasDomDimension(cssWidth, cssHeight);
+
+    if (canvas.wrapperEl && canvas.wrapperEl.closest) {
+      const editorArea = canvas.wrapperEl.closest('.tui-image-editor');
+      if (editorArea) {
+        editorArea.style.width = `${cssWidth}px`;
+        editorArea.style.height = `${cssHeight}px`;
+      }
+    }
+
+    canvas.calcOffset();
+    canvas.renderAll();
+  }
+
+  /**
    * Apply updated dimensions to canvas, image, resizezone and sync CSS display dimension
    * @param {number} width - Target width
    * @param {number} height - Target height
    * @private
    */
   _applyDimensions(width, height) {
-    const canvasImage = this.getCanvasImage();
-    const canvas = this.getCanvas();
-
-    if (canvasImage) {
-      canvasImage
-        .set({
-          originX: 'left',
-          originY: 'top',
-          left: 0,
-          top: 0,
-          scaleX: width / canvasImage.width,
-          scaleY: height / canvasImage.height,
-        })
-        .setCoords();
-
-      this._dimensions = { width, height };
-    }
-
-    if (canvas) {
-      canvas.setDimensions({ width, height }, { backstoreOnly: true });
-
-      const displayScale = this._displayScale || 1;
-      const cssWidth = Math.round(width * displayScale);
-      const cssHeight = Math.round(height * displayScale);
-
-      this.graphics.setCanvasCssDimension({
-        width: `${cssWidth}px`,
-        height: `${cssHeight}px`,
-        'max-width': `${cssWidth}px`,
-        'max-height': `${cssHeight}px`,
-      });
-
-      if (canvas.wrapperEl) {
-        canvas.wrapperEl.style.width = `${cssWidth}px`;
-        canvas.wrapperEl.style.height = `${cssHeight}px`;
-        canvas.wrapperEl.style.maxWidth = `${cssWidth}px`;
-        canvas.wrapperEl.style.maxHeight = `${cssHeight}px`;
-      }
-      if (canvas.lowerCanvasEl) {
-        canvas.lowerCanvasEl.style.width = `${cssWidth}px`;
-        canvas.lowerCanvasEl.style.height = `${cssHeight}px`;
-        canvas.lowerCanvasEl.style.maxWidth = `${cssWidth}px`;
-        canvas.lowerCanvasEl.style.maxHeight = `${cssHeight}px`;
-      }
-      if (canvas.upperCanvasEl) {
-        canvas.upperCanvasEl.style.width = `${cssWidth}px`;
-        canvas.upperCanvasEl.style.height = `${cssHeight}px`;
-        canvas.upperCanvasEl.style.maxWidth = `${cssWidth}px`;
-        canvas.upperCanvasEl.style.maxHeight = `${cssHeight}px`;
-      }
-
-      if (canvas.wrapperEl && canvas.wrapperEl.closest) {
-        const editorArea = canvas.wrapperEl.closest('.tui-image-editor');
-        if (editorArea) {
-          editorArea.style.width = `${cssWidth}px`;
-          editorArea.style.height = `${cssHeight}px`;
-        }
-      }
-
-      canvas.calcOffset();
-      canvas.renderAll();
-    }
+    this._updateBackgroundDimensions(width, height);
+    this._syncCanvasDimensions(width, height);
 
     if (this._resizezone) {
       this._resizezone.updateDimensions({ width, height, left: 0, top: 0 });

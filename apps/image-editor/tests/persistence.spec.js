@@ -2,6 +2,7 @@ jest.mock('@css/index.styl', () => ({}));
 require('../src');
 import ImageEditor from '@/imageEditor';
 import PersistenceManager, { DEFAULT_STORAGE_KEY } from '@/ui/persistenceManager';
+import { FEATURE_FLAGS } from '@/featureFlags/featureFlags';
 
 describe('UI and Tool Configuration Persistence', () => {
   const TEST_STORAGE_KEY = 'test_tui_image_editor_persistence';
@@ -88,9 +89,22 @@ describe('UI and Tool Configuration Persistence', () => {
   });
 
   describe('ImageEditor UI Persistence Integration', () => {
-    let container, imageEditor;
+    let container, imageEditor, originalMenus, originalHelpMenus, originalPanels;
 
     beforeEach(() => {
+      originalMenus = { ...FEATURE_FLAGS.menus };
+      originalHelpMenus = { ...FEATURE_FLAGS.helpMenus };
+      originalPanels = { ...FEATURE_FLAGS.panels };
+      Object.keys(FEATURE_FLAGS.menus).forEach((key) => {
+        FEATURE_FLAGS.menus[key] = true;
+      });
+      Object.keys(FEATURE_FLAGS.helpMenus).forEach((key) => {
+        FEATURE_FLAGS.helpMenus[key] = true;
+      });
+      Object.keys(FEATURE_FLAGS.panels).forEach((key) => {
+        FEATURE_FLAGS.panels[key] = true;
+      });
+
       container = document.createElement('div');
       container.id = 'tui-image-editor-container';
       document.body.appendChild(container);
@@ -103,6 +117,9 @@ describe('UI and Tool Configuration Persistence', () => {
       if (container && container.parentNode) {
         container.parentNode.removeChild(container);
       }
+      Object.assign(FEATURE_FLAGS.menus, originalMenus);
+      Object.assign(FEATURE_FLAGS.helpMenus, originalHelpMenus);
+      Object.assign(FEATURE_FLAGS.panels, originalPanels);
     });
 
     it('restores toolbar and layer positions and collapsed states from localStorage', () => {

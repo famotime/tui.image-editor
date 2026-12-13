@@ -696,6 +696,90 @@ class Zoom extends Component {
   }
 
   /**
+   * Sync zoomed canvas backstore and CSS wrapper dimensions
+   * @param {number} zoomLevel - Zoom level
+   * @param {Object} fallbackViewport - Fallback viewport boundaries
+   * @returns {Object} updated viewport boundaries
+   * @private
+   */
+  _syncZoomedDisplay(zoomLevel, fallbackViewport) {
+    const canvas = this.getCanvas();
+    const canvasImage = this.getCanvasImage();
+    if (!canvasImage) {
+      return fallbackViewport;
+    }
+
+    const { width: newCssWidth, height: newCssHeight } = this._getZoomedDisplayDimension(zoomLevel);
+    const { width, height } = canvasImage.getBoundingRect();
+    const baseDimension = this.graphics._calcMaxDimension(width, height);
+
+    this.graphics.setCanvasBackstoreDimension({
+      width: zoomLevel < DEFAULT_ZOOM_LEVEL ? baseDimension.width : newCssWidth,
+      height: zoomLevel < DEFAULT_ZOOM_LEVEL ? baseDimension.height : newCssHeight,
+    });
+    this.syncCanvasDomDimension(newCssWidth, newCssHeight);
+    this.graphics.setCanvasCssDimension({
+      width: '100%',
+      height: '100%',
+      'max-width': `${newCssWidth}px`,
+      'max-height': `${newCssHeight}px`,
+    });
+    canvas.calcOffset();
+
+    return canvas.calcViewportBoundaries();
+  }
+
+  /**
+   * Update horizontal and vertical zoom scrollbars
+   * @param {Object} viewport - Canvas viewport boundaries
+   * @private
+   */
+  _updateScrollBars(viewport) {
+    const canvas = this.getCanvas();
+    const canvasWidth = canvas.width;
+    const canvasHeight = canvas.height;
+    const { tl, tr, bl } = viewport;
+    const viewportWidth = tr.x - tl.x;
+    const viewportHeight = bl.y - tl.y;
+
+    const horizontalScrollWidth = (viewportWidth * viewportWidth) / canvasWidth;
+    const horizontalScrollHeight = viewportHeight * DEFAULT_HORIZONTAL_SCROLL_RATIO.SIZE;
+    const horizontalScrollLeft = clamp(
+      tl.x + (tl.x / canvasWidth) * viewportWidth,
+      tl.x,
+      tr.x - horizontalScrollWidth
+    );
+
+    this._horizontalScroll.set({
+      left: horizontalScrollLeft,
+      top: bl.y - horizontalScrollHeight - viewportHeight * DEFAULT_HORIZONTAL_SCROLL_RATIO.MARGIN,
+      width: horizontalScrollWidth,
+      height: horizontalScrollHeight,
+      rx: viewportHeight * DEFAULT_HORIZONTAL_SCROLL_RATIO.BORDER_RADIUS,
+      ry: viewportHeight * DEFAULT_HORIZONTAL_SCROLL_RATIO.BORDER_RADIUS,
+    });
+
+    const verticalScrollWidth = viewportWidth * DEFAULT_VERTICAL_SCROLL_RATIO.SIZE;
+    const verticalScrollHeight = (viewportHeight * viewportHeight) / canvasHeight;
+    const verticalScrollTop = clamp(
+      tl.y + (tl.y / canvasHeight) * viewportHeight,
+      tr.y,
+      bl.y - verticalScrollHeight
+    );
+
+    this._verticalScroll.set({
+      left: tr.x - verticalScrollWidth - viewportWidth * DEFAULT_VERTICAL_SCROLL_RATIO.MARGIN,
+      top: verticalScrollTop,
+      width: verticalScrollWidth,
+      height: verticalScrollHeight,
+      rx: viewportWidth * DEFAULT_VERTICAL_SCROLL_RATIO.BORDER_RADIUS,
+      ry: viewportWidth * DEFAULT_VERTICAL_SCROLL_RATIO.BORDER_RADIUS,
+    });
+
+    this._addScrollBar();
+  }
+
+  /**
    * onChangeZoom handler in fabric canvas
    * @private
    */
@@ -725,95 +809,8 @@ class Zoom extends Component {
       return;
     }
 
-    const canvasImage = this.getCanvasImage();
-    if (canvasImage) {
-      const { width: newCssWidth, height: newCssHeight } =
-        this._getZoomedDisplayDimension(zoomLevel);
-
-      const { width, height } = canvasImage.getBoundingRect();
-      const baseDimension = this.graphics._calcMaxDimension(width, height);
-
-      this.graphics.setCanvasBackstoreDimension({
-        width: zoomLevel < DEFAULT_ZOOM_LEVEL ? baseDimension.width : newCssWidth,
-        height: zoomLevel < DEFAULT_ZOOM_LEVEL ? baseDimension.height : newCssHeight,
-      });
-
-      if (canvas.wrapperEl) {
-        canvas.wrapperEl.style.width = `${newCssWidth}px`;
-        canvas.wrapperEl.style.height = `${newCssHeight}px`;
-        canvas.wrapperEl.style.maxWidth = `${newCssWidth}px`;
-        canvas.wrapperEl.style.maxHeight = `${newCssHeight}px`;
-      }
-      if (canvas.lowerCanvasEl) {
-        canvas.lowerCanvasEl.style.width = `${newCssWidth}px`;
-        canvas.lowerCanvasEl.style.height = `${newCssHeight}px`;
-        canvas.lowerCanvasEl.style.maxWidth = `${newCssWidth}px`;
-        canvas.lowerCanvasEl.style.maxHeight = `${newCssHeight}px`;
-      }
-      if (canvas.upperCanvasEl) {
-        canvas.upperCanvasEl.style.width = `${newCssWidth}px`;
-        canvas.upperCanvasEl.style.height = `${newCssHeight}px`;
-        canvas.upperCanvasEl.style.maxWidth = `${newCssWidth}px`;
-        canvas.upperCanvasEl.style.maxHeight = `${newCssHeight}px`;
-      }
-
-      this.graphics.setCanvasCssDimension({
-        width: '100%',
-        height: '100%',
-        'max-width': `${newCssWidth}px`,
-        'max-height': `${newCssHeight}px`,
-      });
-      canvas.calcOffset();
-      viewport = canvas.calcViewportBoundaries();
-    }
-
-    const canvasWidth = canvas.width;
-    const canvasHeight = canvas.height;
-
-    const { tl, tr, bl } = viewport;
-    const viewportWidth = tr.x - tl.x;
-    const viewportHeight = bl.y - tl.y;
-
-    const horizontalScrollWidth = (viewportWidth * viewportWidth) / canvasWidth;
-    const horizontalScrollHeight = viewportHeight * DEFAULT_HORIZONTAL_SCROLL_RATIO.SIZE;
-    const horizontalScrollLeft = clamp(
-      tl.x + (tl.x / canvasWidth) * viewportWidth,
-      tl.x,
-      tr.x - horizontalScrollWidth
-    );
-    const horizontalScrollMargin = viewportHeight * DEFAULT_HORIZONTAL_SCROLL_RATIO.MARGIN;
-    const horizontalScrollBorderRadius =
-      viewportHeight * DEFAULT_HORIZONTAL_SCROLL_RATIO.BORDER_RADIUS;
-
-    this._horizontalScroll.set({
-      left: horizontalScrollLeft,
-      top: bl.y - horizontalScrollHeight - horizontalScrollMargin,
-      width: horizontalScrollWidth,
-      height: horizontalScrollHeight,
-      rx: horizontalScrollBorderRadius,
-      ry: horizontalScrollBorderRadius,
-    });
-
-    const verticalScrollWidth = viewportWidth * DEFAULT_VERTICAL_SCROLL_RATIO.SIZE;
-    const verticalScrollHeight = (viewportHeight * viewportHeight) / canvasHeight;
-    const verticalScrollTop = clamp(
-      tl.y + (tl.y / canvasHeight) * viewportHeight,
-      tr.y,
-      bl.y - verticalScrollHeight
-    );
-    const verticalScrollMargin = viewportWidth * DEFAULT_VERTICAL_SCROLL_RATIO.MARGIN;
-    const verticalScrollBorderRadius = viewportWidth * DEFAULT_VERTICAL_SCROLL_RATIO.BORDER_RADIUS;
-
-    this._verticalScroll.set({
-      left: tr.x - verticalScrollWidth - verticalScrollMargin,
-      top: verticalScrollTop,
-      width: verticalScrollWidth,
-      height: verticalScrollHeight,
-      rx: verticalScrollBorderRadius,
-      ry: verticalScrollBorderRadius,
-    });
-
-    this._addScrollBar();
+    const updatedViewport = this._syncZoomedDisplay(zoomLevel, viewport);
+    this._updateScrollBars(updatedViewport);
   }
 
   /**

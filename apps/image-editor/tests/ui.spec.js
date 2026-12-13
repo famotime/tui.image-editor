@@ -1,11 +1,25 @@
 import UI from '@/ui';
 import Lasso from '@/ui/lasso';
 import { HELP_MENUS } from '@/consts';
+import { FEATURE_FLAGS } from '@/featureFlags/featureFlags';
 
 describe('UI', () => {
-  let ui, options;
+  let ui, options, originalMenus, originalHelpMenus, originalPanels;
 
   beforeEach(() => {
+    originalMenus = { ...FEATURE_FLAGS.menus };
+    originalHelpMenus = { ...FEATURE_FLAGS.helpMenus };
+    originalPanels = { ...FEATURE_FLAGS.panels };
+    Object.keys(FEATURE_FLAGS.menus).forEach((key) => {
+      FEATURE_FLAGS.menus[key] = true;
+    });
+    Object.keys(FEATURE_FLAGS.helpMenus).forEach((key) => {
+      FEATURE_FLAGS.helpMenus[key] = true;
+    });
+    Object.keys(FEATURE_FLAGS.panels).forEach((key) => {
+      FEATURE_FLAGS.panels[key] = true;
+    });
+
     options = {
       loadImage: { path: 'mockImagePath', name: '' },
       menu: ['resize', 'crop', 'flip', 'rotate', 'draw', 'shape', 'icon', 'text', 'mask', 'filter'],
@@ -13,6 +27,12 @@ describe('UI', () => {
       menuBarPosition: 'bottom',
     };
     ui = new UI(document.createElement('div'), options, {});
+  });
+
+  afterEach(() => {
+    Object.assign(FEATURE_FLAGS.menus, originalMenus);
+    Object.assign(FEATURE_FLAGS.helpMenus, originalHelpMenus);
+    Object.assign(FEATURE_FLAGS.panels, originalPanels);
   });
 
   describe('Destroy()', () => {
@@ -352,6 +372,88 @@ describe('UI', () => {
 
       expect(ui._submenuMoreElement.classList.contains('opened')).toBe(false);
       expect(ui._submenuMoreElement.style.display).toBe('none');
+    });
+  });
+
+  describe('Floating Palettes Management', () => {
+    it('should toggle left and right palette collapsed state and persist it', () => {
+      const saveToolbarCollapsedSpy = jest.spyOn(ui._persistenceManager, 'saveToolbarCollapsed');
+      const saveLayerCollapsedSpy = jest.spyOn(ui._persistenceManager, 'saveLayerCollapsed');
+      ui.resizeEditor = jest.fn();
+
+      const leftToggleBtn = ui._selectedElement.querySelector(
+        '.tui-image-editor-left-palette .tui-image-editor-palette-toggle-btn'
+      );
+      leftToggleBtn.click();
+
+      expect(ui._selectedElement.classList.contains('palette-collapsed')).toBe(true);
+      expect(saveToolbarCollapsedSpy).toHaveBeenCalledWith(true);
+
+      const rightPalette = ui._selectedElement.querySelector('.tui-image-editor-right-palette');
+      const rightToggleBtn = rightPalette.querySelector('.tui-image-editor-palette-toggle-btn');
+      rightToggleBtn.click();
+      expect(rightPalette.classList.contains('palette-collapsed')).toBe(true);
+      expect(saveLayerCollapsedSpy).toHaveBeenCalledWith(true);
+    });
+
+    it('should drag left palette within workspace bounds and persist position', () => {
+      const saveToolbarPositionSpy = jest.spyOn(ui._persistenceManager, 'saveToolbarPosition');
+      const leftPalette = ui._selectedElement.querySelector('.tui-image-editor-left-palette');
+      const header = leftPalette.querySelector('.tui-image-editor-palette-header');
+
+      Object.defineProperty(ui._selectedElement, 'clientWidth', { value: 800, configurable: true });
+      Object.defineProperty(ui._selectedElement, 'clientHeight', {
+        value: 600,
+        configurable: true,
+      });
+      Object.defineProperty(leftPalette, 'offsetWidth', { value: 100, configurable: true });
+      Object.defineProperty(leftPalette, 'offsetHeight', { value: 200, configurable: true });
+
+      header.dispatchEvent(
+        new MouseEvent('mousedown', { clientX: 10, clientY: 10, bubbles: true })
+      );
+      document.dispatchEvent(
+        new MouseEvent('mousemove', { clientX: 60, clientY: 50, bubbles: true })
+      );
+      document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+
+      expect(leftPalette.style.left).toBe('50px');
+      expect(leftPalette.style.top).toBe('40px');
+      expect(saveToolbarPositionSpy).toHaveBeenCalled();
+    });
+
+    it('should clamp left and right palettes within workspace bounds', () => {
+      const workspace =
+        ui._selectedElement.querySelector('.tui-image-editor-workspace') || ui._selectedElement;
+      const leftPalette = ui._selectedElement.querySelector('.tui-image-editor-left-palette');
+
+      Object.defineProperty(workspace, 'clientWidth', { value: 500, configurable: true });
+      Object.defineProperty(workspace, 'clientHeight', { value: 400, configurable: true });
+      Object.defineProperty(leftPalette, 'offsetWidth', { value: 100, configurable: true });
+      Object.defineProperty(leftPalette, 'offsetHeight', { value: 120, configurable: true });
+
+      leftPalette.style.left = '480px';
+      leftPalette.style.top = '350px';
+
+      ui._clampPalettes();
+
+      expect(leftPalette.style.left).toBe('400px');
+      expect(leftPalette.style.top).toBe('280px');
+    });
+
+    it('should clean up palette and overflow listeners on destroy', () => {
+      const target = ui._selectedElement;
+      const paletteDestroySpy = jest.spyOn(ui._paletteManager, 'destroy');
+      const overflowDestroySpy = jest.spyOn(ui._overflowMenu, 'destroy');
+
+      ui.destroy();
+
+      expect(target.innerHTML).toBe('');
+      expect(paletteDestroySpy).toHaveBeenCalled();
+      expect(overflowDestroySpy).toHaveBeenCalled();
+      expect(ui._paletteManager).toBeNull();
+      expect(ui._overflowMenu).toBeNull();
+      expect(ui._moreMenuElement).toBeNull();
     });
   });
 });

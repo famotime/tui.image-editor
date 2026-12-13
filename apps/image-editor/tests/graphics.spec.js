@@ -360,6 +360,55 @@ describe('Graphics', () => {
       expect(rect.left).toBe(100);
       expect(rect.top).toBe(100);
     });
+
+    it('should synchronize relatedObj movement during drag', () => {
+      const label = new fabric.Text('tag', { left: 120, top: 130 });
+      canvas.add(label);
+      rect.relatedObj = label;
+
+      graphics._onMouseDown({
+        target: rect,
+        e: { ctrlKey: false, shiftKey: false, altKey: false, metaKey: false },
+      });
+
+      rect.set({ left: 140, top: 150 });
+      graphics._onObjectMoved({
+        target: rect,
+        e: { shiftKey: false },
+      });
+
+      expect(label.left).toBe(160);
+      expect(label.top).toBe(180);
+    });
+
+    it('should relink relatedObj pairs when pasting objects', async () => {
+      const label = new fabric.Text('tag', { left: 120, top: 130 });
+      canvas.add(label);
+      rect.relatedObj = label;
+      label.relatedObj = rect;
+
+      canvas.setActiveObject(rect);
+      graphics.resetTargetObjectForCopyPaste();
+      await graphics.pasteObject();
+
+      const pastedRect = canvas.getActiveObject();
+      expect(pastedRect).not.toBe(rect);
+      expect(pastedRect.relatedObj).toBeDefined();
+      expect(pastedRect.relatedObj).not.toBe(label);
+    });
+
+    it('should scale oversized image objects and center them in _callbackAfterLoadingImageObject', () => {
+      canvas.setWidth(500);
+      canvas.setHeight(400);
+      const largeImg = new fabric.Image(null, { width: 1000, height: 800 });
+
+      graphics._callbackAfterLoadingImageObject(largeImg);
+
+      expect(largeImg.scaleX).toBeCloseTo(0.4, 5);
+      expect(largeImg.scaleY).toBeCloseTo(0.4, 5);
+      expect(largeImg.layerName).toBe('Image');
+      expect(canvas.getActiveObject()).toBe(largeImg);
+    });
   });
 
   describe('Visibility Control', () => {

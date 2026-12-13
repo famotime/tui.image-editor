@@ -8,7 +8,9 @@ import { makeHelpMenuWithPartitions } from '@/ui/helpMenu';
 
 describe('helpMenu', () => {
   it('groups help menus with partition placeholders', () => {
-    expect(makeHelpMenuWithPartitions()).toEqual([
+    const allEnabledFlags = { helpMenus: {} };
+
+    expect(makeHelpMenuWithPartitions(allEnabledFlags)).toEqual([
       ...ZOOM_HELP_MENUS,
       '',
       ...COMMAND_HELP_MENUS,

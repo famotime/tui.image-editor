@@ -1,14 +1,40 @@
 import { layerIcons } from '@/ui/icons/layerIcons';
 
+const LABEL_ENTRIES = [
+  ['addImageText', 'Add Image', '添加图片'],
+  ['bringToFrontText', 'Bring To Front', '置顶'],
+  ['bringForwardText', 'Bring Forward', '上移一层'],
+  ['sendBackwardText', 'Send Backward', '下移一层'],
+  ['sendToBackText', 'Send To Back', '置底'],
+  ['duplicateText', 'Duplicate', '复制图层'],
+  ['deleteText', 'Delete', '删除图层'],
+  ['opacityText', 'Opacity', '不透明度'],
+];
+
+/**
+ * Resolve localized layer panel labels with Chinese fallbacks
+ * @param {Object} [locale] - Locale helper instance
+ * @returns {Object}
+ */
+function resolveLayerLabels(locale) {
+  return LABEL_ENTRIES.reduce((acc, [prop, key, fallback]) => {
+    acc[prop] = (locale && locale.localize(key)) || fallback;
+
+    return acc;
+  }, {});
+}
+
 export default ({ locale }) => {
-  const addImageText = (locale && locale.localize('Add Image')) || '添加图片';
-  const bringToFrontText = (locale && locale.localize('Bring To Front')) || '置顶';
-  const bringForwardText = (locale && locale.localize('Bring Forward')) || '上移一层';
-  const sendBackwardText = (locale && locale.localize('Send Backward')) || '下移一层';
-  const sendToBackText = (locale && locale.localize('Send To Back')) || '置底';
-  const duplicateText = (locale && locale.localize('Duplicate')) || '复制图层';
-  const deleteText = (locale && locale.localize('Delete')) || '删除图层';
-  const opacityText = (locale && locale.localize('Opacity')) || '不透明度';
+  const {
+    addImageText,
+    bringToFrontText,
+    bringForwardText,
+    sendBackwardText,
+    sendToBackText,
+    duplicateText,
+    deleteText,
+    opacityText,
+  } = resolveLayerLabels(locale);
 
   return `
     <div class="tui-image-editor-layer-panel">

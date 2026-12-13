@@ -75,31 +75,28 @@ class Cropper extends Component {
   }
 
   /**
-   * Start cropping
+   * Suspend canvas interaction while cropper is active
+   * @param {fabric.Canvas} canvas - Fabric canvas
+   * @private
    */
-  start() {
-    if (this._cropzone) {
-      return;
-    }
-    const canvas = this.getCanvas();
-
-    const activeObject = canvas.getActiveObject();
-    const canvasImage = this.getCanvasImage();
-    if (activeObject && activeObject.type === 'image' && activeObject !== canvasImage) {
-      this._targetObject = activeObject;
-    } else {
-      this._targetObject = null;
-    }
-
+  _suspendCanvasInteraction(canvas) {
     if (this.graphics && this.graphics.suspendObjectsInteraction) {
       this.graphics.suspendObjectsInteraction();
-    } else {
-      canvas.forEachObject((obj) => {
-        // {@link http://fabricjs.com/docs/fabric.Object.html#evented}
-        obj.evented = false;
-      });
-    }
 
+      return;
+    }
+    canvas.forEachObject((obj) => {
+      // {@link http://fabricjs.com/docs/fabric.Object.html#evented}
+      obj.evented = false;
+    });
+  }
+
+  /**
+   * Build initial cropzone rectangle bounds
+   * @returns {Object} cropzone rect options
+   * @private
+   */
+  _createInitialCropzoneRect() {
     const cropzoneRect = {
       left: 0,
       top: 0,
@@ -119,6 +116,21 @@ class Cropper extends Component {
       cropzoneRect.height = Math.max(1, bound.height);
     }
 
+    return cropzoneRect;
+  }
+
+  /**
+   * Start cropping
+   */
+  start() {
+    if (this._cropzone) {
+      return;
+    }
+    const canvas = this.getCanvas();
+    this._targetObject = this.getTargetImageObject();
+    this._suspendCanvasInteraction(canvas);
+
+    const cropzoneRect = this._createInitialCropzoneRect();
     this._cropzone = new Cropzone(
       canvas,
       extend(cropzoneRect, CROPZONE_DEFAULT_OPTIONS, this.graphics.cropSelectionStyle)
@@ -382,13 +394,13 @@ class Cropper extends Component {
   }
 
   /**
-   * Crop specific image object to data URL
-   * @param {fabric.Image} targetObj
-   * @param {Object} rect
-   * @returns {string}
+   * Render target object onto offscreen canvas for cropping
+   * @param {fabric.Image} targetObj - Target object
+   * @param {Object} rect - Crop rect
+   * @returns {HTMLCanvasElement}
    * @private
    */
-  _cropObjectToDataURL(targetObj, rect) {
+  _renderObjectToTempCanvas(targetObj, rect) {
     if (targetObj && targetObj.setCoords && !targetObj.aCoords) {
       targetObj.setCoords();
     }
@@ -396,30 +408,56 @@ class Cropper extends Component {
     canvasEl.width = Math.max(1, Math.round(rect.width));
     canvasEl.height = Math.max(1, Math.round(rect.height));
     const ctx = canvasEl.getContext ? canvasEl.getContext('2d') : null;
-    if (ctx) {
-      ctx.save();
-      ctx.translate(-rect.left, -rect.top);
-      try {
-        if (targetObj.render) {
-          targetObj.render(ctx);
-        }
-      } catch (e) {
-        // Fallback on mocked object in test environment
-      }
-      ctx.restore();
+    if (!ctx) {
+      return canvasEl;
     }
 
-    if (canvasEl.toDataURL) {
-      try {
-        const url = canvasEl.toDataURL('image/png');
-        if (url && url !== 'data:,' && !url.includes('data:,')) {
-          return url;
-        }
-      } catch (e) {
-        // Fallback if canvas is tainted
+    ctx.save();
+    ctx.translate(-rect.left, -rect.top);
+    try {
+      if (targetObj && targetObj.render) {
+        targetObj.render(ctx);
       }
+    } catch (e) {
+      // Fallback on mocked object in test environment
     }
+    ctx.restore();
 
+    return canvasEl;
+  }
+
+  /**
+   * Read PNG data URL from canvas element if valid
+   * @param {HTMLCanvasElement} canvasEl - Offscreen canvas
+   * @returns {string|null}
+   * @private
+   */
+  _readCanvasDataUrl(canvasEl) {
+    if (!canvasEl.toDataURL) {
+      return null;
+    }
+    try {
+      const url = canvasEl.toDataURL('image/png');
+
+      return url && url !== 'data:,' && !url.includes('data:,') ? url : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /**
+   * Crop specific image object to data URL
+   * @param {fabric.Image} targetObj
+   * @param {Object} rect
+   * @returns {string}
+   * @private
+   */
+  _cropObjectToDataURL(targetObj, rect) {
+    const canvasEl = this._renderObjectToTempCanvas(targetObj, rect);
+    const dataUrl = this._readCanvasDataUrl(canvasEl);
+    if (dataUrl) {
+      return dataUrl;
+    }
     const canvas = this.getCanvas();
 
     return canvas && canvas.toDataURL ? canvas.toDataURL(rect) : '';

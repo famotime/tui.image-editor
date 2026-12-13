@@ -14,33 +14,8 @@ class Flip extends Component {
     super(componentNames.FLIP, graphics);
   }
 
-  /**
-   * Get target image object (layer object if active, otherwise null for background)
-   * @param {number} [targetId] - target object id
-   * @returns {fabric.Image|null}
-   * @private
-   */
-  _getTarget(targetId) {
-    if (typeof targetId !== 'undefined' && targetId !== null) {
-      return this.graphics ? this.graphics.getObject(targetId) : null;
-    }
-    const canvas = this.getCanvas();
-    const activeObject = canvas ? canvas.getActiveObject() : null;
-    const canvasImage = this.getCanvasImage();
-    if (activeObject && activeObject.type === 'image' && activeObject !== canvasImage) {
-      return activeObject;
-    }
-
-    return null;
-  }
-
-  /**
-   * Get current flip settings
-   * @param {number} [targetId] - target object id
-   * @returns {{flipX: Boolean, flipY: Boolean, targetId?: number|null}}
-   */
   getCurrentSetting(targetId) {
-    const target = this._getTarget(targetId);
+    const target = this.getTargetImageObject(targetId);
     if (target) {
       return {
         flipX: !!target.flipX,
@@ -63,7 +38,7 @@ class Flip extends Component {
    * @returns {Promise}
    */
   set(newSetting) {
-    const target = this._getTarget(newSetting.targetId);
+    const target = this.getTargetImageObject(newSetting.targetId);
     if (target) {
       const isChangingFlipX = !!target.flipX !== !!newSetting.flipX;
       const isChangingFlipY = !!target.flipY !== !!newSetting.flipY;

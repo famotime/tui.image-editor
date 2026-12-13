@@ -297,5 +297,19 @@ describe('ImageEditor', () => {
         imageEditor._onKeyDown({ keyCode: keyCodes.DEL });
       }).not.toThrow();
     });
+
+    it('should trigger undo and redo on Ctrl+Z and Ctrl+Y and ignore when editing colorpicker input', () => {
+      const undoSpy = jest.spyOn(imageEditor, 'undo').mockResolvedValue();
+      const redoSpy = jest.spyOn(imageEditor, 'redo').mockResolvedValue();
+
+      imageEditor._onKeyDown({ ctrlKey: true, keyCode: keyCodes.Z });
+      imageEditor._onKeyDown({ metaKey: true, keyCode: keyCodes.Y });
+      expect(undoSpy).toHaveBeenCalledTimes(1);
+      expect(redoSpy).toHaveBeenCalledTimes(1);
+
+      imageEditor.isColorPickerInputBoxEditing = true;
+      imageEditor._onKeyDown({ ctrlKey: true, keyCode: keyCodes.Z });
+      expect(undoSpy).toHaveBeenCalledTimes(1);
+    });
   });
 });

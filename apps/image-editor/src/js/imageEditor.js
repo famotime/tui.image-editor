@@ -10,7 +10,7 @@ import commandFactory from '@/factory/command';
 import Graphics from '@/graphics';
 import { bindEvents } from '@/eventBinder';
 import { makeSelectionUndoData, makeSelectionUndoDatum } from '@/helper/selectionModifyHelper';
-import { sendHostName, getObjectType } from '@/util';
+import { sendHostName, getObjectType, includes } from '@/util';
 import {
   eventNames as events,
   commandNames as commands,
@@ -393,18 +393,12 @@ class ImageEditor {
   }
 
   /**
-   * Keydown event handler
-   * @param {KeyboardEvent} e - Event object
+   * Check whether keyboard event occurs inside an input or active text editing
+   * @param {HTMLElement} [target] - Event target element
+   * @returns {boolean}
    * @private
    */
-  /* eslint-disable complexity */
-  _onKeyDown(e) {
-    if (!this._graphics) {
-      return;
-    }
-
-    const { ctrlKey, keyCode, metaKey, target } = e;
-    const isModifierKey = ctrlKey || metaKey;
+  _isEditingInputOrText(target) {
     const targetNodeName = target && target.nodeName ? target.nodeName.toUpperCase() : '';
     const isInputTarget =
       targetNodeName === 'INPUT' ||
@@ -413,49 +407,81 @@ class ImageEditor {
     const activeObject = this._graphics.getActiveObject();
     const isTextEditing = Boolean(activeObject && activeObject.isEditing);
 
-    if (this.isColorPickerInputBoxEditing || isInputTarget || isTextEditing) {
-      return;
-    }
+    return this.isColorPickerInputBoxEditing || isInputTarget || isTextEditing;
+  }
 
-    if (isModifierKey) {
-      if (keyCode === keyCodes.C) {
-        this._graphics.resetTargetObjectForCopyPaste();
-      } else if (keyCode === keyCodes.V && this._graphics.hasTargetObjectForCopyPaste()) {
+  /**
+   * Dispatch Ctrl/Cmd modifier shortcuts
+   * @param {number} keyCode - Key code
+   * @param {KeyboardEvent} e - Event object
+   * @private
+   */
+  _handleModifierShortcut(keyCode, e) {
+    const shortcutMap = {
+      [keyCodes.C]: () => this._graphics.resetTargetObjectForCopyPaste(),
+      [keyCodes.V]: () => {
+        if (!this._graphics.hasTargetObjectForCopyPaste()) {
+          return;
+        }
         if (e.preventDefault) {
           e.preventDefault();
         }
         this._graphics.pasteObject();
         this.clearRedoStack();
-      } else if (keyCode === keyCodes.Z) {
-        // There is no error message on shortcut when it's empty
-        this.undo()['catch'](() => {});
-      } else if (keyCode === keyCodes.Y) {
-        // There is no error message on shortcut when it's empty
-        this.redo()['catch'](() => {});
-      }
-    }
+      },
+      [keyCodes.Z]: () => this.undo()['catch'](() => {}),
+      [keyCodes.Y]: () => this.redo()['catch'](() => {}),
+    };
 
+    if (shortcutMap[keyCode]) {
+      shortcutMap[keyCode]();
+    }
+  }
+
+  /**
+   * Handle delete and arrow-key nudge on active object
+   * @param {number} keyCode - Key code
+   * @param {KeyboardEvent} e - Event object
+   * @private
+   */
+  _handleActiveObjectKey(keyCode, e) {
+    if (!this._graphics.isReadyRemoveObject()) {
+      return;
+    }
     const isDeleteKey = keyCode === keyCodes.BACKSPACE || keyCode === keyCodes.DEL;
-    const isArrowKey =
-      keyCode === keyCodes.ARROW_LEFT ||
-      keyCode === keyCodes.ARROW_UP ||
-      keyCode === keyCodes.ARROW_RIGHT ||
-      keyCode === keyCodes.ARROW_DOWN;
-    const isRemoveReady = this._graphics.isReadyRemoveObject();
-
-    if (isRemoveReady) {
-      if (isDeleteKey) {
-        if (e.preventDefault) {
-          e.preventDefault();
-        }
-        this.removeActiveObject();
-      } else if (isArrowKey) {
-        if (e.preventDefault) {
-          e.preventDefault();
-        }
-        this._moveActiveObject(keyCode);
-      }
+    const isArrowKey = includes(
+      [keyCodes.ARROW_LEFT, keyCodes.ARROW_UP, keyCodes.ARROW_RIGHT, keyCodes.ARROW_DOWN],
+      keyCode
+    );
+    if (!isDeleteKey && !isArrowKey) {
+      return;
     }
+    if (e.preventDefault) {
+      e.preventDefault();
+    }
+    if (isDeleteKey) {
+      this.removeActiveObject();
+    } else {
+      this._moveActiveObject(keyCode);
+    }
+  }
+
+  /**
+   * Keydown event handler
+   * @param {KeyboardEvent} e - Event object
+   * @private
+   */
+  _onKeyDown(e) {
+    if (!this._graphics || this._isEditingInputOrText(e.target)) {
+      return;
+    }
+
+    const { ctrlKey, keyCode, metaKey } = e;
+    if (ctrlKey || metaKey) {
+      this._handleModifierShortcut(keyCode, e);
+    }
+
+    this._handleActiveObjectKey(keyCode, e);
   }
 
   /**

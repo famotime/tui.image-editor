@@ -12,22 +12,29 @@ import {
 import Ui from '@/ui';
 
 describe('featureFlags', () => {
-  it('enables all default menus, helpMenus and panels by default', () => {
+  it('treats missing or non-false flags as enabled by default and reflects configured FEATURE_FLAGS', () => {
+    const emptyFlags = { menus: {}, helpMenus: {}, panels: {} };
+
     DEFAULT_MENUS.forEach((menuName) => {
-      expect(FEATURE_FLAGS.menus[menuName]).toBe(true);
-      expect(isMenuEnabled(menuName)).toBe(true);
-      expect(isMenuDisabled(menuName)).toBe(false);
+      expect(typeof FEATURE_FLAGS.menus[menuName]).toBe('boolean');
+      expect(isMenuEnabled(menuName, emptyFlags)).toBe(true);
+      expect(isMenuDisabled(menuName, emptyFlags)).toBe(false);
+      expect(isMenuEnabled(menuName)).toBe(FEATURE_FLAGS.menus[menuName] !== false);
     });
 
     Object.keys(FEATURE_FLAGS.helpMenus).forEach((helpMenuName) => {
-      expect(FEATURE_FLAGS.helpMenus[helpMenuName]).toBe(true);
-      expect(isHelpMenuEnabled(helpMenuName)).toBe(true);
-      expect(isHelpMenuDisabled(helpMenuName)).toBe(false);
+      expect(typeof FEATURE_FLAGS.helpMenus[helpMenuName]).toBe('boolean');
+      expect(isHelpMenuEnabled(helpMenuName, emptyFlags)).toBe(true);
+      expect(isHelpMenuDisabled(helpMenuName, emptyFlags)).toBe(false);
+      expect(isHelpMenuEnabled(helpMenuName)).toBe(
+        FEATURE_FLAGS.helpMenus[helpMenuName] !== false
+      );
     });
 
-    expect(isPanelEnabled('layer')).toBe(true);
-    expect(isPanelDisabled('layer')).toBe(false);
-    expect(getEnabledMenus()).toEqual(DEFAULT_MENUS);
+    expect(isPanelEnabled('layer', emptyFlags)).toBe(true);
+    expect(isPanelDisabled('layer', emptyFlags)).toBe(false);
+    expect(isPanelEnabled('layer')).toBe(FEATURE_FLAGS.panels.layer !== false);
+    expect(getEnabledMenus(DEFAULT_MENUS, emptyFlags)).toEqual(DEFAULT_MENUS);
   });
 
   it('treats only explicit false as disabled', () => {

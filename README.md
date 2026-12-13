@@ -130,19 +130,13 @@
 
 ## 🎨 Features
 
-- Load image to canvas
-- Undo/Redo (With shortcut)
-- Crop
-- Flip
-- Rotation
-- Resize
-- Free drawing
-- Line drawing
-- Shape
-- Icon
-- Text
-- Mask Filter
-- Image Filter
+- Load image & overlay image layers (including drag-and-drop and clipboard paste)
+- Undo/Redo & History panel (with keyboard shortcuts)
+- Crop, Resize, Compress, Flip, Rotation
+- Free drawing, Line drawing (single/double arrow), Eraser, Lasso, Mosaic, Annotation
+- Shape, Icon, Text, Mask Filter, Image Filter
+- Zoom, Pan (Hand mode), Layer Management & UI state persistence
+- Build-time UI Feature Flags ([docs/功能开关配置指南.md](./docs/功能开关配置指南.md))
 
 ## 🔧 Pull Request Steps
 
@@ -172,10 +166,11 @@ $ npm run build
 $ npm run build:image-editor
 $ npm run build:react
 $ npm run build:vue
-$ cd apps/image-editor && npm test
-$ cd apps/image-editor && npm run test:types
-$ cd apps/react-image-editor && npm test
-$ cd apps/vue-image-editor && npm test
+$ npm run lint
+$ npm run test:types
+$ npm --prefix apps/image-editor test -- --runInBand
+$ npm --prefix apps/react-image-editor test -- --runInBand
+$ npm --prefix apps/vue-image-editor test -- --runInBand
 ```
 
 The build configurations have been optimized (core package output.hashFunction configured to 'xxhash64', wrapper packages migrated to Rollup) so builds run seamlessly on newer Node/OpenSSL versions without requiring `NODE_OPTIONS=--openssl-legacy-provider`.
@@ -203,9 +198,9 @@ For more information on PR's steps, please see links in the Contributing section
 
 ## 🔩 Dependency
 
-- [fabric.js](https://github.com/fabricjs/fabric.js/releases) = 4.2.0
-- [tui.code-snippet](https://github.com/nhn/tui.code-snippet/releases/tag/v1.5.0) >= 1.5.0
-- [tui.color-picker](https://github.com/nhn/tui.color-picker/releases/tag/v2.2.6) >= 2.2.6
+- [fabric.js](https://github.com/fabricjs/fabric.js/releases) ^5.3.0
+- [tui.code-snippet](https://github.com/nhn/tui.code-snippet/releases/tag/v1.5.0) ^2.3.3
+- [tui.color-picker](https://github.com/nhn/tui.color-picker/releases/tag/v2.2.6) ^2.2.6
 
 ## 🍞 TOAST UI Family
 

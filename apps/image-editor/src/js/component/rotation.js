@@ -14,33 +14,8 @@ class Rotation extends Component {
     super(componentNames.ROTATION, graphics);
   }
 
-  /**
-   * Get target image object (layer object if active, otherwise null for background)
-   * @param {number} [targetId] - target object id
-   * @returns {fabric.Image|null}
-   * @private
-   */
-  _getTarget(targetId) {
-    if (typeof targetId !== 'undefined' && targetId !== null) {
-      return this.graphics ? this.graphics.getObject(targetId) : null;
-    }
-    const canvas = this.getCanvas();
-    const activeObject = canvas ? canvas.getActiveObject() : null;
-    const canvasImage = this.getCanvasImage();
-    if (activeObject && activeObject.type === 'image' && activeObject !== canvasImage) {
-      return activeObject;
-    }
-
-    return null;
-  }
-
-  /**
-   * Get current angle
-   * @param {number} [targetId] - target object id
-   * @returns {Number}
-   */
   getCurrentAngle(targetId) {
-    const target = this._getTarget(targetId);
+    const target = this.getTargetImageObject(targetId);
     if (target) {
       return target.angle || 0;
     }
@@ -62,7 +37,7 @@ class Rotation extends Component {
    * @returns {Promise}
    */
   setAngle(angle, targetId) {
-    const target = this._getTarget(targetId);
+    const target = this.getTargetImageObject(targetId);
     if (target) {
       angle %= 360;
       target.set({ angle }).setCoords();

@@ -643,4 +643,116 @@ describe('UI', () => {
       });
     });
   });
+
+  describe('drawAction arrow rendering', () => {
+    it('appends start and end arrow segments for double-arrow free drawing paths', () => {
+      const canvas = imageEditorMock._graphics.getCanvas();
+      imageEditorMock.ui.draw.arrowType = 'double';
+
+      actions.draw.setDrawMode('free', { width: 10, color: '#ff0000' });
+      const pathObj = new fabric.Path('M 0 0 L 100 0', { strokeWidth: 10 });
+      canvas.fire('path:created', { path: pathObj });
+
+      // 原始 2 段 + 头部箭头 3 段 + 尾部箭头 3 段 = 8 段
+      expect(pathObj.path.length).toBe(8);
+    });
+
+    it('attaches arrow listeners only once across repeated setDrawMode calls', () => {
+      const canvas = imageEditorMock._graphics.getCanvas();
+      const onSpy = jest.spyOn(canvas, 'on');
+
+      actions.draw.setDrawMode('free', { width: 5, color: '#000' });
+      actions.draw.setDrawMode('line', { width: 5, color: '#000' });
+
+      const pathCreatedCalls = onSpy.mock.calls.filter(([evt]) => evt === 'path:created');
+      const objectAddedCalls = onSpy.mock.calls.filter(([evt]) => evt === 'object:added');
+
+      expect(pathCreatedCalls).toHaveLength(1);
+      expect(objectAddedCalls).toHaveLength(1);
+    });
+
+    it('decorates fabric.Line _render with arrow head when arrowType is single', () => {
+      const canvas = imageEditorMock._graphics.getCanvas();
+      imageEditorMock.ui.draw.arrowType = 'single';
+      actions.draw.setDrawMode('line', { width: 4, color: '#112233' });
+
+      const line = new fabric.Line([0, 0, 100, 0], { strokeWidth: 4, stroke: '#112233' });
+      canvas.fire('object:added', { target: line });
+
+      expect(line._arrowProcessed).toBe(true);
+
+      const ctx = {
+        save: jest.fn(),
+        restore: jest.fn(),
+        beginPath: jest.fn(),
+        moveTo: jest.fn(),
+        lineTo: jest.fn(),
+        stroke: jest.fn(),
+      };
+      line._render(ctx);
+
+      expect(ctx.moveTo).toHaveBeenCalled();
+      expect(ctx.lineTo).toHaveBeenCalled();
+      expect(ctx.stroke).toHaveBeenCalled();
+    });
+  });
+
+  describe('layerAction', () => {
+    it('toggles layer visibility and discards active selection when hiding', () => {
+      imageEditorMock.ui.activeMenuEvent();
+      const canvas = imageEditorMock._graphics.getCanvas();
+      const rect = new fabric.Rect({ width: 40, height: 40 });
+      imageEditorMock._graphics.add(rect);
+      imageEditorMock._graphics.createObjectProperties(rect);
+      canvas.setActiveObject(rect);
+
+      actions.layer.setLayerVisibility(rect.id, false);
+
+      expect(rect.visible).toBe(false);
+      expect(canvas.getActiveObject()).toBeNull();
+    });
+
+    it('locks and unlocks regular object layers', () => {
+      imageEditorMock.ui.activeMenuEvent();
+      const canvas = imageEditorMock._graphics.getCanvas();
+      const rect = new fabric.Rect({ width: 40, height: 40 });
+      imageEditorMock._graphics.add(rect);
+      imageEditorMock._graphics.createObjectProperties(rect);
+      canvas.setActiveObject(rect);
+
+      actions.layer.setLayerLock(rect.id, true);
+      expect(rect.selectable).toBe(false);
+      expect(rect.__isLayerLocked).toBe(true);
+      expect(canvas.getActiveObject()).toBeNull();
+
+      actions.layer.setLayerLock(rect.id, false);
+      expect(rect.selectable).toBe(true);
+      expect(rect.__isLayerLocked).toBe(false);
+    });
+
+    it('unlocks background image into a regular selectable layer', () => {
+      const canvas = imageEditorMock._graphics.getCanvas();
+      const bgImg = new fabric.Image(null, { width: 200, height: 150 });
+      canvas.backgroundImage = bgImg;
+      imageEditorMock._graphics.setCanvasImage('bg', bgImg);
+
+      actions.layer.setLayerLock('background', false);
+
+      expect(canvas.backgroundImage).toBeNull();
+      expect(canvas.getObjects()).toContain(bgImg);
+      expect(bgImg.selectable).toBe(true);
+    });
+
+    it('renames background and object layers', () => {
+      const rect = new fabric.Rect({ width: 30, height: 30 });
+      imageEditorMock._graphics.add(rect);
+      imageEditorMock._graphics.createObjectProperties(rect);
+
+      actions.layer.renameLayer(rect.id, 'My Rect');
+      actions.layer.renameLayer('background', 'Base');
+
+      expect(rect.layerName).toBe('My Rect');
+      expect(mockImage.layerName).toBe('Base');
+    });
+  });
 });

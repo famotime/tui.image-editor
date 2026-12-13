@@ -1,6 +1,7 @@
 import { fabric } from 'fabric';
 import extend from 'tui-code-snippet/object/extend';
 import Imagetracer from '@/helper/imagetracer';
+import { attachArrowListeners } from '@/helper/arrowDrawHelper';
 import {
   isSupportFileApi,
   base64ToBlob,
@@ -300,337 +301,20 @@ export default {
    * @private
    */
   _drawAction() {
-    // 初始化 canvas 箭头事件监听（在首次 setDrawMode 时调用一次）
-    this._arrowListenersInitialized = false;
-
-    /**
-     * 获取路径段终点坐标
-     * @param {Array} segment - SVG 路径段数组
-     * @returns {{x: number, y: number}|null}
-     */
-    const getSegmentEndPoint = (segment) => {
-      if (!segment || segment.length < 3) {
-        return null;
+    const ensureArrowListeners = () => {
+      if (!this._graphics) {
+        return;
       }
-      const [type] = segment;
-      const typeMap = {
-        M: { x: segment[1], y: segment[2] },
-        L: { x: segment[1], y: segment[2] },
-        Q: { x: segment[3], y: segment[4] },
-        C: { x: segment[5], y: segment[6] },
-      };
-
-      return typeMap[type] || null;
-    };
-
-    /**
-     * 计算贝塞尔曲线末端切线方向向量
-     */
-    const getBezierEndDirection = (lastSeg, type) => {
-      if (type === 'Q' && lastSeg.length >= 5) {
-        return { dx: lastSeg[3] - lastSeg[1], dy: lastSeg[4] - lastSeg[2] };
-      }
-      if (type === 'C' && lastSeg.length >= 7) {
-        return { dx: lastSeg[5] - lastSeg[3], dy: lastSeg[6] - lastSeg[4] };
-      }
-
-      return null;
-    };
-
-    /**
-     * 获取画笔或路径的描边宽度，默认为 1
-     */
-    const getStrokeWidth = (pathObj) => pathObj.strokeWidth || 1;
-
-    /**
-     * 更新 Polyline 路径维度属性
-     */
-    const updatePositionDimensions = (pathObj) => {
-      if (fabric.Polyline && fabric.Polyline.prototype._setPositionDimensions) {
-        fabric.Polyline.prototype._setPositionDimensions.call(pathObj, {});
-      }
-    };
-
-    /**
-     * 判断对象是否为尚未处理箭头的直线对象
-     */
-    const isLineWithoutArrow = (obj) => obj && obj.type === 'line' && !obj._arrowProcessed;
-
-    /**
-     * 判断箭头类型是否有效
-     */
-    const isValidArrowType = (type) => type === 'single' || type === 'double';
-
-    /**
-     * 判断路径数据是否有效
-     */
-    const isValidPathData = (pathData) => pathData && pathData.length >= 2;
-
-    /**
-     * 回退计算路径末尾割线方向向量
-     */
-    const getFallbackEndDirection = (pathData, endPt) => {
-      for (let i = pathData.length - 2; i >= 0; i -= 1) {
-        const prevPt = getSegmentEndPoint(pathData[i]);
-        if (prevPt) {
-          const dx = endPt.x - prevPt.x;
-          const dy = endPt.y - prevPt.y;
-          if (dx !== 0 || dy !== 0) {
-            return { dx, dy };
-          }
-        }
-      }
-
-      return null;
-    };
-
-    /**
-     * 计算路径末尾切线方向向量（尾部箭头朝向外侧，即沿切线正方向）
-     */
-    const getEndDirection = (pathData) => {
-      if (pathData.length < 2) {
-        return null;
-      }
-      const lastSeg = pathData[pathData.length - 1];
-      const [type] = lastSeg;
-
-      const bezierDir = getBezierEndDirection(lastSeg, type);
-      if (bezierDir && (bezierDir.dx !== 0 || bezierDir.dy !== 0)) {
-        return bezierDir;
-      }
-
-      const endPt = getSegmentEndPoint(lastSeg);
-      if (!endPt) {
-        return null;
-      }
-
-      return getFallbackEndDirection(pathData, endPt);
-    };
-
-    /**
-     * 计算贝塞尔曲线起点反向切线方向向量
-     */
-    const getBezierStartDirection = (nextSeg, type, startPt) => {
-      if (type === 'Q' && nextSeg.length >= 5) {
-        return { dx: startPt.x - nextSeg[1], dy: startPt.y - nextSeg[2] };
-      }
-      if (type === 'C' && nextSeg.length >= 7) {
-        return { dx: startPt.x - nextSeg[1], dy: startPt.y - nextSeg[2] };
-      }
-
-      return null;
-    };
-
-    /**
-     * 回退计算路径起始首段割线反向向量
-     */
-    const getFallbackStartDirection = (pathData, startPt) => {
-      for (let i = 1; i < pathData.length; i += 1) {
-        const nextPt = getSegmentEndPoint(pathData[i]);
-        if (nextPt) {
-          const dx = startPt.x - nextPt.x;
-          const dy = startPt.y - nextPt.y;
-          if (dx !== 0 || dy !== 0) {
-            return { dx, dy };
-          }
-        }
-      }
-
-      return null;
-    };
-
-    /**
-     * 计算路径起始切线方向向量（头部箭头朝向外侧，即沿切线反方向）
-     */
-    const getStartDirection = (pathData) => {
-      if (pathData.length < 2) {
-        return null;
-      }
-      const startPt = { x: pathData[0][1], y: pathData[0][2] };
-      const [, nextSeg] = pathData;
-      const [type] = nextSeg;
-
-      const bezierDir = getBezierStartDirection(nextSeg, type, startPt);
-      if (bezierDir && (bezierDir.dx !== 0 || bezierDir.dy !== 0)) {
-        return bezierDir;
-      }
-
-      return getFallbackStartDirection(pathData, startPt);
-    };
-
-    /**
-     * 添加尾部箭头数据到路径
-     */
-    const addEndArrow = (newPathData, pathData, len, arrowAngle) => {
-      const endPt = getSegmentEndPoint(pathData[pathData.length - 1]);
-      const endDir = getEndDirection(pathData);
-      if (endPt && endDir) {
-        const angle = Math.atan2(endDir.dy, endDir.dx);
-        newPathData.push([
-          'M',
-          endPt.x + len * Math.cos(angle + arrowAngle),
-          endPt.y + len * Math.sin(angle + arrowAngle),
-        ]);
-        newPathData.push(['L', endPt.x, endPt.y]);
-        newPathData.push([
-          'L',
-          endPt.x + len * Math.cos(angle - arrowAngle),
-          endPt.y + len * Math.sin(angle - arrowAngle),
-        ]);
-      }
-    };
-
-    /**
-     * 添加头部箭头数据到路径
-     */
-    const addStartArrow = (newPathData, pathData, len, arrowAngle) => {
-      const startPt = { x: pathData[0][1], y: pathData[0][2] };
-      const startDir = getStartDirection(pathData);
-      if (startDir) {
-        const angle = Math.atan2(startDir.dy, startDir.dx);
-        newPathData.push([
-          'M',
-          startPt.x + len * Math.cos(angle + arrowAngle),
-          startPt.y + len * Math.sin(angle + arrowAngle),
-        ]);
-        newPathData.push(['L', startPt.x, startPt.y]);
-        newPathData.push([
-          'L',
-          startPt.x + len * Math.cos(angle - arrowAngle),
-          startPt.y + len * Math.sin(angle - arrowAngle),
-        ]);
-      }
-    };
-
-    /**
-     * 初始化 canvas 箭头事件监听（只执行一次）
-     */
-    const initArrowListeners = () => {
-      if (this._arrowListenersInitialized) return;
-      this._arrowListenersInitialized = true;
-
-      const canvas = this._graphics.getCanvas();
-
-      // 监听自由画笔路径创建
-      canvas.on('path:created', (options) => {
-        const { arrowType } = this.ui.draw;
-        const originalPath = options ? options.path : null;
-        if (!originalPath || originalPath._isEraserPath || originalPath._isMosaicPath) {
-          return;
-        }
-
-        const pathData = originalPath.path;
-        if (!isValidPathData(pathData)) {
-          return;
-        }
-
-        const strokeWidth = getStrokeWidth(originalPath);
-        const len = Math.max(12, strokeWidth * 3);
-        const arrowAngle = (Math.PI * 5) / 6;
-        const newPathData = [...pathData];
-
-        if (arrowType === 'double') {
-          addStartArrow(newPathData, pathData, len, arrowAngle);
-          addEndArrow(newPathData, pathData, len, arrowAngle);
-        } else if (arrowType === 'single') {
-          addEndArrow(newPathData, pathData, len, arrowAngle);
-        } else {
-          return;
-        }
-
-        originalPath.path = newPathData;
-        updatePositionDimensions(originalPath);
-        originalPath.set({
-          stroke: canvas.freeDrawingBrush.color,
-          dirty: true,
-        });
-        originalPath.setCoords();
-        canvas.renderAll();
-      });
-
-      // 监听直线工具对象添加（fabric.Line）
-      canvas.on('object:added', (options) => {
-        const { arrowType } = this.ui.draw;
-        const obj = options.target;
-        if (!isLineWithoutArrow(obj) || !isValidArrowType(arrowType)) {
-          return;
-        }
-
-        obj._arrowProcessed = true;
-        const capturedArrowType = arrowType; // 捕获当前箭头类型
-        const strokeWidth = getStrokeWidth(obj);
-        const len = Math.max(12, strokeWidth * 3);
-        const arrowAngle = (Math.PI * 5) / 6;
-        const originalRender = obj._render.bind(obj);
-
-        obj._render = function (ctx) {
-          // 先绘制原本的直线
-          originalRender(ctx);
-
-          // 计算相对于直线中心点的局部坐标
-          const cx = (this.x1 + this.x2) / 2;
-          const cy = (this.y1 + this.y2) / 2;
-          const startPt = { x: this.x1 - cx, y: this.y1 - cy };
-          const endPt = { x: this.x2 - cx, y: this.y2 - cy };
-
-          ctx.save();
-          ctx.strokeStyle = this.stroke;
-          ctx.lineWidth = this.strokeWidth;
-          ctx.lineCap = this.strokeLineCap;
-          ctx.lineJoin = this.strokeLineJoin;
-
-          // 尾部箭头
-          if (capturedArrowType === 'single' || capturedArrowType === 'double') {
-            const dx = endPt.x - startPt.x;
-            const dy = endPt.y - startPt.y;
-            const angle = Math.atan2(dy, dx);
-            ctx.beginPath();
-            ctx.moveTo(
-              endPt.x + len * Math.cos(angle + arrowAngle),
-              endPt.y + len * Math.sin(angle + arrowAngle)
-            );
-            ctx.lineTo(endPt.x, endPt.y);
-            ctx.lineTo(
-              endPt.x + len * Math.cos(angle - arrowAngle),
-              endPt.y + len * Math.sin(angle - arrowAngle)
-            );
-            ctx.stroke();
-          }
-
-          // 头部箭头
-          if (capturedArrowType === 'double') {
-            const dx = startPt.x - endPt.x;
-            const dy = startPt.y - endPt.y;
-            const angle = Math.atan2(dy, dx);
-            ctx.beginPath();
-            ctx.moveTo(
-              startPt.x + len * Math.cos(angle + arrowAngle),
-              startPt.y + len * Math.sin(angle + arrowAngle)
-            );
-            ctx.lineTo(startPt.x, startPt.y);
-            ctx.lineTo(
-              startPt.x + len * Math.cos(angle - arrowAngle),
-              startPt.y + len * Math.sin(angle - arrowAngle)
-            );
-            ctx.stroke();
-          }
-
-          ctx.restore();
-        };
-      });
+      attachArrowListeners(this._graphics.getCanvas(), () => this.ui.draw.arrowType);
     };
 
     return extend(
       {
         setDrawMode: (type, settings) => {
           this.stopDrawingMode();
-          // 首次调用时初始化箭头事件监听
-          initArrowListeners();
-          if (type === 'free') {
-            this.startDrawingMode('FREE_DRAWING', settings);
-          } else {
-            this.startDrawingMode('LINE_DRAWING', settings);
-          }
+          ensureArrowListeners();
+          const mode = type === 'free' ? 'FREE_DRAWING' : 'LINE_DRAWING';
+          this.startDrawingMode(mode, settings);
         },
         setColor: (color) => {
           this.setBrush({
@@ -1405,6 +1089,44 @@ export default {
    * @private
    */
   _layerAction() {
+    const resolveLayerTarget = (id) => {
+      if (!this._graphics) {
+        return null;
+      }
+
+      return id === 'background' ? this._graphics.getCanvasImage() : this._graphics.getObject(id);
+    };
+
+    const refreshLayerPanel = () => {
+      if (this.ui && this.ui.layer) {
+        this.ui.layer.refresh();
+      }
+    };
+
+    const discardIfActive = (canvas, target) => {
+      if (canvas.getActiveObject() === target) {
+        canvas.discardActiveObject();
+      }
+    };
+
+    const unlockBackgroundAsLayer = () => {
+      const canvas = this._graphics.getCanvas();
+      const bgObj = canvas.backgroundImage;
+      if (!bgObj) {
+        return;
+      }
+      canvas.backgroundImage = null;
+      bgObj.set({ selectable: true, evented: true, lockMovementX: false, lockMovementY: false });
+      bgObj.layerName = this.getImageName() || 'Background';
+      this._graphics.setCanvasImage('', null);
+      canvas.add(bgObj);
+      canvas.moveTo(bgObj, 0);
+      this._graphics.createObjectProperties(bgObj);
+      canvas.setActiveObject(bgObj);
+      canvas.renderAll();
+      refreshLayerPanel();
+    };
+
     return extend(
       {
         addImage: (file) => this._actions.main.addImage(file),
@@ -1413,62 +1135,43 @@ export default {
         setLayerOpacity: (id, opacity) =>
           this.execute(commands.CHANGE_LAYER_OPACITY, id, opacity),
         setLayerVisibility: (id, visible) => {
-          const target =
-            id === 'background'
-              ? this._graphics && this._graphics.getCanvasImage()
-              : this._graphics && this._graphics.getObject(id);
-          if (target) {
-            target.set('visible', visible);
-            if (!visible && this._graphics.getCanvas().getActiveObject() === target) {
-              this._graphics.getCanvas().discardActiveObject();
-            }
-            this._graphics.getCanvas().renderAll();
+          const target = resolveLayerTarget(id);
+          if (!target) {
+            return;
           }
+          const canvas = this._graphics.getCanvas();
+          target.set('visible', visible);
+          if (!visible) {
+            discardIfActive(canvas, target);
+          }
+          canvas.renderAll();
         },
         setLayerLock: (id, locked) => {
           if (id === 'background') {
-            const canvas = this._graphics.getCanvas();
-            if (canvas.backgroundImage) {
-              const bgObj = canvas.backgroundImage;
-              canvas.backgroundImage = null;
-              bgObj.set({
-                selectable: true,
-                evented: true,
-                lockMovementX: false,
-                lockMovementY: false,
-              });
-              bgObj.layerName = this.getImageName() || 'Background';
-              this._graphics.setCanvasImage('', null);
-              canvas.add(bgObj);
-              canvas.moveTo(bgObj, 0);
-              this._graphics.createObjectProperties(bgObj);
-              canvas.setActiveObject(bgObj);
-              canvas.renderAll();
-              if (this.ui && this.ui.layer) {
-                this.ui.layer.refresh();
-              }
-            }
+            unlockBackgroundAsLayer();
 
             return;
           }
-          const target = this._graphics ? this._graphics.getObject(id) : null;
-          if (target) {
-            target.set({
-              locked,
-              __isLayerLocked: locked,
-              selectable: !locked,
-              evented: !locked,
-              lockMovementX: locked,
-              lockMovementY: locked,
-              lockRotation: locked,
-              lockScalingX: locked,
-              lockScalingY: locked,
-            });
-            if (locked && this._graphics.getCanvas().getActiveObject() === target) {
-              this._graphics.getCanvas().discardActiveObject();
-            }
-            this._graphics.getCanvas().renderAll();
+          const target = resolveLayerTarget(id);
+          if (!target) {
+            return;
           }
+          const canvas = this._graphics.getCanvas();
+          target.set({
+            locked,
+            __isLayerLocked: locked,
+            selectable: !locked,
+            evented: !locked,
+            lockMovementX: locked,
+            lockMovementY: locked,
+            lockRotation: locked,
+            lockScalingX: locked,
+            lockScalingY: locked,
+          });
+          if (locked) {
+            discardIfActive(canvas, target);
+          }
+          canvas.renderAll();
         },
         removeLayer: (id) => {
           if (id === 'background') {
@@ -1476,45 +1179,36 @@ export default {
             canvas.backgroundImage = null;
             this._graphics.setCanvasImage('', null);
             canvas.renderAll();
-            if (this.ui && this.ui.layer) {
-              this.ui.layer.refresh();
-            }
+            refreshLayerPanel();
 
             return Promise.resolve();
           }
-          const target = this._graphics ? this._graphics.getObject(id) : null;
-          if (target) {
-            return this.removeObject(id);
-          }
 
-          return Promise.resolve();
+          return resolveLayerTarget(id) ? this.removeObject(id) : Promise.resolve();
         },
         cloneLayer: (id) => {
-          const target = this._graphics ? this._graphics.getObject(id) : null;
-          if (target) {
-            target.clone((cloned) => {
-              cloned.set({
-                left: target.left + 20,
-                top: target.top + 20,
-                evented: true,
-                selectable: true,
-              });
-              cloned.layerName = `${target.layerName || target.type || 'Object'} Copy`;
-              this._graphics.getCanvas().add(cloned);
-              this._graphics.createObjectProperties(cloned);
-              this._graphics.getCanvas().setActiveObject(cloned);
-              this._graphics.getCanvas().renderAll();
-              if (this.ui && this.ui.layer) {
-                this.ui.layer.refresh();
-              }
-            });
+          const target = resolveLayerTarget(id);
+          if (!target) {
+            return;
           }
+          target.clone((cloned) => {
+            cloned.set({
+              left: target.left + 20,
+              top: target.top + 20,
+              evented: true,
+              selectable: true,
+            });
+            cloned.layerName = `${target.layerName || target.type || 'Object'} Copy`;
+            const canvas = this._graphics.getCanvas();
+            canvas.add(cloned);
+            this._graphics.createObjectProperties(cloned);
+            canvas.setActiveObject(cloned);
+            canvas.renderAll();
+            refreshLayerPanel();
+          });
         },
         renameLayer: (id, name) => {
-          const target =
-            id === 'background'
-              ? this._graphics && this._graphics.getCanvasImage()
-              : this._graphics && this._graphics.getObject(id);
+          const target = resolveLayerTarget(id);
           if (target) {
             target.layerName = name;
           }

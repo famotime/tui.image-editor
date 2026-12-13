@@ -148,4 +148,25 @@ describe('Resize', () => {
 
     resize.end();
   });
+
+  it('should synchronize wrapperEl, lowerCanvasEl, and upperCanvasEl CSS dimensions on syncDimensions', () => {
+    const canvas = graphics.getCanvas();
+    resize.start();
+    resize._displayScale = 0.5;
+
+    resize.syncDimensions({ width: 200, height: 100 });
+
+    const styledEls = [canvas.wrapperEl, canvas.lowerCanvasEl, canvas.upperCanvasEl].filter(
+      Boolean
+    );
+    expect(styledEls.length).toBeGreaterThan(0);
+    styledEls.forEach((el) => {
+      expect(el.style.width).toBe('100px');
+      expect(el.style.height).toBe('50px');
+      expect(el.style.maxWidth).toBe('100px');
+      expect(el.style.maxHeight).toBe('50px');
+    });
+
+    resize.end();
+  });
 });
