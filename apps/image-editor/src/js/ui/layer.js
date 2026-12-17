@@ -198,18 +198,18 @@ function buildLayerItemHtml({ entry, isActive, thumbUrl, localize }) {
         <li class="tie-layer-item ${stateClasses}" data-id="${id}" data-kind="${kind}" data-type="${
     obj.type
   }" draggable="true">
-          <div class="tie-layer-item-drag-handle" title="${dragTitle}">${
+          <div class="tie-layer-item-drag-handle" tooltip-content="${dragTitle}" aria-label="${dragTitle}">${
     layerIcons.gripVertical
   }</div>
           <div class="tie-layer-item-thumb">${thumbInner}</div>
           <span class="tie-layer-item-name" title="${label}${countBadge}">${label}${countBadge}</span>
-          <button type="button" class="tie-layer-item-vis-btn" title="${visTitle}">
+          <button type="button" class="tie-layer-item-vis-btn" tooltip-content="${visTitle}" aria-label="${visTitle}">
             ${isVisible ? layerIcons.eye : layerIcons.eyeOff}
           </button>
-          <button type="button" class="tie-layer-item-lock-btn" title="${lockTitle}">
+          <button type="button" class="tie-layer-item-lock-btn" tooltip-content="${lockTitle}" aria-label="${lockTitle}">
             ${isLocked ? layerIcons.lock : layerIcons.unlock}
           </button>
-          <button type="button" class="tie-layer-item-more-btn" title="${moreTitle}">
+          <button type="button" class="tie-layer-item-more-btn" tooltip-content="${moreTitle}" aria-label="${moreTitle}">
             ${layerIcons.moreHorizontal}
           </button>
         </li>
@@ -235,10 +235,10 @@ function buildBackgroundItemHtml(bgImage, bgLabel, localize) {
           <div class="tie-layer-item-drag-handle disabled">${layerIcons.gripVertical}</div>
           <div class="tie-layer-item-thumb">${layerIcons.typeBackground}</div>
           <span class="tie-layer-item-name" title="${bgLabel}">${bgLabel}</span>
-          <button type="button" class="tie-layer-item-vis-btn" title="${visTitle}">
+          <button type="button" class="tie-layer-item-vis-btn" tooltip-content="${visTitle}" aria-label="${visTitle}">
             ${isVisible ? layerIcons.eye : layerIcons.eyeOff}
           </button>
-          <button type="button" class="tie-layer-item-lock-btn" title="${unlockBgTitle}">${
+          <button type="button" class="tie-layer-item-lock-btn" tooltip-content="${unlockBgTitle}" aria-label="${unlockBgTitle}">${
     layerIcons.lock
   }</button>
         </li>
@@ -1047,10 +1047,12 @@ class Layer {
     if (type === 'i-text' || type === 'text') {
       const text = obj.text ? obj.text.substring(0, 12) : '';
 
-      return text ? `"${text}"` : `Text ${idx}`;
+      return text ? `"${text}"` : `${this._localize('Text', 'Text')} ${idx}`;
     }
 
-    return `${LAYER_LABEL_PREFIX_MAP[type] || 'Layer'} ${idx}`;
+    const prefixKey = LAYER_LABEL_PREFIX_MAP[type] || 'Layer';
+
+    return `${this._localize(prefixKey, prefixKey)} ${idx}`;
   }
 
   _localize(key, fallback) {

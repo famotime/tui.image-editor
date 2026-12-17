@@ -32,6 +32,15 @@ describe('zh_CN locale', () => {
       'Background cannot be deleted',
       'NextStep',
       'ResetStep',
+      'Add Image',
+      'Stitch',
+      'Fit Canvas',
+      'Edit Canvas Size',
+      'White',
+      'Black',
+      'Custom Background',
+      'Align Left',
+      'Delete Layer',
     ].forEach((key) => {
       expect(typeof zhCN[key]).toBe('string');
       expect(locale.localize(key)).toBe(zhCN[key]);

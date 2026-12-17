@@ -283,6 +283,62 @@ describe('Layer Management & Multi-Image Addition', () => {
       expect(actions.renameLayer).toHaveBeenCalledWith(String(rect1.id), 'New Layer Name');
     });
 
+    it('exposes hover tooltips on layer toolbar, row, and artboard buttons', () => {
+      expect(container.querySelector('.tie-layer-add-btn').getAttribute('tooltip-content')).toBe(
+        'Add Image'
+      );
+      expect(container.querySelector('.tie-layer-stitch-btn').getAttribute('tooltip-content')).toBe(
+        'Stitch'
+      );
+      expect(container.querySelector('.tie-layer-fit-btn').getAttribute('tooltip-content')).toBe(
+        'Fit Canvas'
+      );
+      expect(
+        container.querySelector('.tie-layer-artboard-size-btn').getAttribute('tooltip-content')
+      ).toBe('Edit Canvas Size');
+      expect(
+        container.querySelector('.tie-artboard-bg-white').getAttribute('tooltip-content')
+      ).toBe('White');
+      expect(
+        container.querySelector('.tie-artboard-bg-transparent').getAttribute('tooltip-content')
+      ).toBe('Transparent');
+
+      const item = container.querySelector(`.tie-layer-item[data-id="${rect1.id}"]`);
+      expect(item.querySelector('.tie-layer-item-vis-btn').getAttribute('tooltip-content')).toBe(
+        'Hide'
+      );
+      expect(item.querySelector('.tie-layer-item-lock-btn').getAttribute('tooltip-content')).toBe(
+        'Lock'
+      );
+      expect(item.querySelector('.tie-layer-item-more-btn').getAttribute('tooltip-content')).toBe(
+        'More'
+      );
+      expect(item.querySelector('.tie-layer-item-drag-handle').getAttribute('tooltip-content')).toBe(
+        'Drag to reorder'
+      );
+
+      const zh = new Locale({
+        'Add Image': '添加图片',
+        Stitch: '拼图',
+        'Fit Canvas': '画布贴合图层',
+        Canvas: '画板',
+        Hide: '隐藏',
+        Lock: '锁定',
+      });
+      layer.destroy();
+      layer = new Layer(container, { locale: zh }, actions);
+      expect(container.querySelector('.tie-layer-add-btn').textContent).toContain('添加图片');
+      expect(container.querySelector('.tie-layer-stitch-btn').textContent).toContain('拼图');
+      expect(container.querySelector('.tie-layer-artboard-label').textContent).toBe('画板');
+      expect(container.querySelector('.tie-layer-fit-btn').getAttribute('tooltip-content')).toBe(
+        '画布贴合图层'
+      );
+      const zhItem = container.querySelector(`.tie-layer-item[data-id="${rect1.id}"]`);
+      expect(zhItem.querySelector('.tie-layer-item-vis-btn').getAttribute('tooltip-content')).toBe(
+        '隐藏'
+      );
+    });
+
     it('renders Lucide wireframe icons for V2 toolbar, thumbnails, and layer items', () => {
       const stitchBtn = container.querySelector('.tie-layer-stitch-btn');
       const addBtn = container.querySelector('.tie-layer-add-btn');

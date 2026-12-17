@@ -30,6 +30,11 @@ prefix = 'tui-image-editor'
         height: 32px !important;
         min-height: 32px !important;
         max-height: 32px !important;
+        overflow: visible !important;
+    // 折叠按钮靠面板右缘，提示向左展开，避免被面板裁切
+    .tie-layer-toggle-btn[tooltip-content]:hover:after
+        left: auto;
+        right: 26px;
 
 /* LAYER PALETTE COLLAPSED STATE */
 .{prefix}-controls.right-palette.palette-collapsed,
@@ -289,6 +294,8 @@ prefix = 'tui-image-editor'
         gap: 6px;
         transition: background-color 0.12s ease, border-color 0.12s ease;
         &:hover
+            position: relative;
+            z-index: 2;
             background-color: #333333;
             .tie-layer-item-vis-btn,
             .tie-layer-item-lock-btn,
@@ -526,6 +533,70 @@ prefix = 'tui-image-editor'
         height: 1px;
         background-color: #383838;
         margin: 3px 0;
+
+    /* 图层面板按钮悬浮提示。默认在按钮下方居中；靠边控件改到面板内侧，避免被 overflow 裁切 */
+    [tooltip-content]
+        position: relative;
+        &:hover:after
+            content: attr(tooltip-content);
+            position: absolute;
+            display: inline-block;
+            background-color: rgba(24, 24, 27, 0.94);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            color: #f2f2f7;
+            padding: 4px 8px;
+            font-size: 11px;
+            font-weight: 400;
+            border-radius: 4px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            line-height: 14px;
+            top: calc(100% + 6px);
+            left: 50%;
+            white-space: nowrap;
+            z-index: 1005;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+            pointer-events: none;
+            animation: tie-tooltip-fade 0.18s ease forwards;
+
+    .tie-layer-fit-btn[tooltip-content]:hover:after
+        left: auto;
+        right: 0;
+        transform: none;
+        animation: tie-tooltip-fade-plain 0.18s ease forwards;
+
+    .tie-layer-item-drag-handle[tooltip-content]:hover:after
+        top: 50%;
+        bottom: auto;
+        left: calc(100% + 6px);
+        right: auto;
+        animation: tie-tooltip-fade-right 0.18s ease forwards;
+
+    .tie-layer-item-vis-btn[tooltip-content]:hover:after,
+    .tie-layer-item-lock-btn[tooltip-content]:hover:after,
+    .tie-layer-item-more-btn[tooltip-content]:hover:after
+        top: 50%;
+        bottom: auto;
+        left: auto;
+        right: calc(100% + 6px);
+        animation: tie-tooltip-fade-right 0.18s ease forwards;
+
+    .tie-layer-artboard-bar [tooltip-content]:hover:after,
+    .tie-layer-artboard-edit [tooltip-content]:hover:after
+        top: auto;
+        bottom: calc(100% + 6px);
+
+    .tie-layer-artboard-bg-group [tooltip-content]:hover:after
+        left: auto;
+        right: 0;
+        transform: none;
+        animation: tie-tooltip-fade-plain 0.18s ease forwards;
+
+@keyframes tie-tooltip-fade-plain
+    from
+        opacity: 0
+    to
+        opacity: 1
 
 /* TOP BAR ADD-IMAGE BUTTON */
 .tie-btn-addImage

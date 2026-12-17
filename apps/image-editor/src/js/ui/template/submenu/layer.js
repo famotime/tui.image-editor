@@ -20,9 +20,20 @@ const LABEL_ENTRIES = [
   ['mergeDownText', 'Merge Down', '向下合并'],
   ['mergeVisibleText', 'Merge Visible', '合并可见图层'],
   ['cropContentText', 'Crop Content', '调整显示内容'],
-  ['deleteText', 'Delete', '删除图层'],
+  ['deleteText', 'Delete Layer', '删除图层'],
   ['canvasText', 'Canvas', '画板'],
+  ['editCanvasSizeText', 'Edit Canvas Size', '编辑画板尺寸'],
   ['transparentText', 'Transparent', '透明'],
+  ['whiteText', 'White', '白色'],
+  ['blackText', 'Black', '黑色'],
+  ['customBgText', 'Custom Background', '自定义背景色'],
+  ['alignLeftText', 'Align Left', '左对齐'],
+  ['alignCenterText', 'Align Center', '水平居中'],
+  ['alignRightText', 'Align Right', '右对齐'],
+  ['alignTopText', 'Align Top', '顶对齐'],
+  ['alignMiddleText', 'Align Middle', '垂直居中'],
+  ['alignBottomText', 'Align Bottom', '底对齐'],
+  ['confirmText', 'OK', '确定'],
 ];
 
 /**
@@ -54,7 +65,7 @@ export default ({ locale }) => {
             ${layerIcons.stitch}
             <span>${labels.stitchText}</span>
           </button>
-          <button type="button" class="tie-layer-tool-btn tie-layer-fit-btn" tooltip-content="${labels.fitCanvasText}">
+          <button type="button" class="tie-layer-tool-btn tie-layer-fit-btn" tooltip-content="${labels.fitCanvasText}" aria-label="${labels.fitCanvasText}">
             ${layerIcons.fitCanvas}
           </button>
         </div>
@@ -62,8 +73,8 @@ export default ({ locale }) => {
 
       <div class="tie-layer-stitch-popover" style="display:none;">
         <div class="tie-stitch-actions">
-          <button type="button" class="tie-stitch-action-btn" data-stitch="horizontal">${labels.horizontalStitchText}</button>
-          <button type="button" class="tie-stitch-action-btn" data-stitch="vertical">${labels.verticalStitchText}</button>
+          <button type="button" class="tie-stitch-action-btn" data-stitch="horizontal" tooltip-content="${labels.horizontalStitchText}">${labels.horizontalStitchText}</button>
+          <button type="button" class="tie-stitch-action-btn" data-stitch="vertical" tooltip-content="${labels.verticalStitchText}">${labels.verticalStitchText}</button>
         </div>
         <div class="tie-stitch-options">
           <label class="tie-stitch-opt-check">
@@ -76,17 +87,17 @@ export default ({ locale }) => {
           </label>
         </div>
         <div class="tie-align-row">
-          <button type="button" class="tie-align-btn" data-align="left" title="左对齐">左</button>
-          <button type="button" class="tie-align-btn" data-align="centerX" title="水平居中">中</button>
-          <button type="button" class="tie-align-btn" data-align="right" title="右对齐">右</button>
-          <button type="button" class="tie-align-btn" data-align="top" title="顶对齐">顶</button>
-          <button type="button" class="tie-align-btn" data-align="centerY" title="垂直居中">垂</button>
-          <button type="button" class="tie-align-btn" data-align="bottom" title="底对齐">底</button>
+          <button type="button" class="tie-align-btn" data-align="left" tooltip-content="${labels.alignLeftText}" aria-label="${labels.alignLeftText}">左</button>
+          <button type="button" class="tie-align-btn" data-align="centerX" tooltip-content="${labels.alignCenterText}" aria-label="${labels.alignCenterText}">中</button>
+          <button type="button" class="tie-align-btn" data-align="right" tooltip-content="${labels.alignRightText}" aria-label="${labels.alignRightText}">右</button>
+          <button type="button" class="tie-align-btn" data-align="top" tooltip-content="${labels.alignTopText}" aria-label="${labels.alignTopText}">顶</button>
+          <button type="button" class="tie-align-btn" data-align="centerY" tooltip-content="${labels.alignMiddleText}" aria-label="${labels.alignMiddleText}">垂</button>
+          <button type="button" class="tie-align-btn" data-align="bottom" tooltip-content="${labels.alignBottomText}" aria-label="${labels.alignBottomText}">底</button>
         </div>
       </div>
 
       <div class="tie-layer-props-wrap">
-        <select class="tie-layer-blend-select" title="${labels.blendModeText}">
+        <select class="tie-layer-blend-select" tooltip-content="${labels.blendModeText}" aria-label="${labels.blendModeText}">
           <option value="source-over">正常</option>
           <option value="multiply">正片叠底</option>
           <option value="screen">滤色</option>
@@ -95,7 +106,7 @@ export default ({ locale }) => {
           <option value="lighten">变亮</option>
         </select>
         <div class="tie-layer-opacity-wrap">
-          <input type="range" class="tie-layer-opacity-range" min="0" max="100" value="100" title="${labels.opacityText}" />
+          <input type="range" class="tie-layer-opacity-range" min="0" max="100" value="100" tooltip-content="${labels.opacityText}" aria-label="${labels.opacityText}" />
           <span class="tie-layer-opacity-val">100%</span>
         </div>
       </div>
@@ -105,15 +116,15 @@ export default ({ locale }) => {
       </div>
 
       <div class="tie-layer-artboard-bar">
-        <button type="button" class="tie-layer-artboard-size-btn" title="${labels.canvasText}">
+        <button type="button" class="tie-layer-artboard-size-btn" tooltip-content="${labels.editCanvasSizeText}" aria-label="${labels.editCanvasSizeText}">
           <span class="tie-layer-artboard-label">${labels.canvasText}</span>
           <span class="tie-layer-artboard-size-text">0 × 0</span>
         </button>
         <div class="tie-layer-artboard-bg-group">
-          <button type="button" class="tie-artboard-bg-btn tie-artboard-bg-transparent active" data-bg="transparent" title="${labels.transparentText}"></button>
-          <button type="button" class="tie-artboard-bg-btn tie-artboard-bg-white" data-bg="#ffffff" title="#ffffff"></button>
-          <button type="button" class="tie-artboard-bg-btn tie-artboard-bg-black" data-bg="#000000" title="#000000"></button>
-          <input type="color" class="tie-artboard-bg-picker" value="#ffffff" title="${labels.canvasText}" />
+          <button type="button" class="tie-artboard-bg-btn tie-artboard-bg-transparent active" data-bg="transparent" tooltip-content="${labels.transparentText}" aria-label="${labels.transparentText}"></button>
+          <button type="button" class="tie-artboard-bg-btn tie-artboard-bg-white" data-bg="#ffffff" tooltip-content="${labels.whiteText}" aria-label="${labels.whiteText}"></button>
+          <button type="button" class="tie-artboard-bg-btn tie-artboard-bg-black" data-bg="#000000" tooltip-content="${labels.blackText}" aria-label="${labels.blackText}"></button>
+          <input type="color" class="tie-artboard-bg-picker" value="#ffffff" tooltip-content="${labels.customBgText}" aria-label="${labels.customBgText}" />
         </div>
       </div>
 
@@ -121,7 +132,7 @@ export default ({ locale }) => {
         <input type="number" class="tie-artboard-w-input" min="1" value="800" />
         <span>×</span>
         <input type="number" class="tie-artboard-h-input" min="1" value="600" />
-        <button type="button" class="tie-artboard-apply-btn">确定</button>
+        <button type="button" class="tie-artboard-apply-btn" tooltip-content="${labels.confirmText}">${labels.confirmText}</button>
       </div>
 
       <ul class="tie-layer-context-menu" style="display:none;">
