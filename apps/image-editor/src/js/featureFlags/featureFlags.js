@@ -65,11 +65,11 @@ export const FEATURE_FLAGS = {
     deleteAll: true,
     viewOriginal: true,
     load: true,
-    addImage: false,
+    addImage: true,
     download: true,
   },
   panels: {
-    layer: false,
+    layer: true,
   },
 };
 

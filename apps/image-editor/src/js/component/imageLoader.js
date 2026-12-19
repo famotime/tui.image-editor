@@ -76,6 +76,8 @@ class ImageLoader extends Component {
         crossOrigin: 'Anonymous',
       });
       oImage.layerName = imageName || oImage.layerName || 'Image';
+      // 宿主靠这个标记识别初始底图，只持久化变换、不把会话 blob 地址写进矢量数据
+      oImage.isBaseLayer = true;
 
       if (this.graphics.setArtboardDimension) {
         this.graphics.setArtboardDimension({ width, height });
