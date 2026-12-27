@@ -21,6 +21,7 @@ class Submenu {
     { locale, name, makeSvgIcon, menuBarPosition, templateHtml, usageStatistics }
   ) {
     this.subMenuElement = subMenuElement;
+    this._locale = locale;
     this.menuBarPosition = menuBarPosition;
     // 在双层顶栏现代 UI 架构下，子菜单恒定置于顶部属性栏，选色器浮层统一向下展开
     this.toggleDirection = 'down';

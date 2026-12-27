@@ -46,6 +46,8 @@ const Resizezone = fabric.util.createClass(
       this.canvas = canvas;
       this._onResizingCallback = options.onResizing || null;
       this._onModifiedCallback = options.onModified || null;
+      this._fixedLeft = typeof options.left === 'number' ? options.left : 0;
+      this._fixedTop = typeof options.top === 'number' ? options.top : 0;
       this._aspectRatio = options.width && options.height ? options.width / options.height : 1;
 
       this.on({
@@ -85,12 +87,14 @@ const Resizezone = fabric.util.createClass(
      * Update dimensions and reset scale
      * @param {{width: number, height: number, left?: number, top?: number}} dimensions - Dimensions
      */
-    updateDimensions({ width, height, left = 0, top = 0 }) {
+    updateDimensions({ width, height, left = this._fixedLeft, top = this._fixedTop }) {
+      this._fixedLeft = typeof left === 'number' ? left : 0;
+      this._fixedTop = typeof top === 'number' ? top : 0;
       this.set({
         width,
         height,
-        left,
-        top,
+        left: this._fixedLeft,
+        top: this._fixedTop,
         scaleX: 1,
         scaleY: 1,
       });
@@ -121,8 +125,8 @@ const Resizezone = fabric.util.createClass(
       }
 
       this.set({
-        left: 0,
-        top: 0,
+        left: this._fixedLeft,
+        top: this._fixedTop,
         scaleX: targetWidth / this.width,
         scaleY: targetHeight / this.height,
       });
@@ -147,8 +151,8 @@ const Resizezone = fabric.util.createClass(
       this.updateDimensions({
         width: targetWidth,
         height: targetHeight,
-        left: 0,
-        top: 0,
+        left: this._fixedLeft,
+        top: this._fixedTop,
       });
 
       if (this._onModifiedCallback) {

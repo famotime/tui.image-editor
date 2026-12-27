@@ -473,6 +473,7 @@ export default {
           this.stopDrawingMode();
           this.ui.changeMenu('crop');
         },
+        getCropTarget: () => this.getCropTargetObject(),
         /* eslint-disable */
         preset: (presetType) => {
           switch (presetType) {
@@ -513,8 +514,13 @@ export default {
   _resizeAction() {
     return extend(
       {
-        // 重置缩放动作
-        resetZoom: () => this._graphics.resetZoom(),
+        // 仅在画板模式下重置缩放，避免打断图层缩放时的视口上下文
+        resetZoom: () => {
+          if (!this._graphics.getResizeTargetObject()) {
+            this._graphics.resetZoom();
+          }
+        },
+        getResizeTarget: () => this._graphics.getResizeTargetObject(),
         getCurrentDimensions: () => this._graphics.getCurrentDimensions(),
         preview: (actor, value, lockState) => {
           const currentDimensions = this._graphics.getCurrentDimensions();
@@ -553,13 +559,16 @@ export default {
           if (!dimensions) {
             dimensions = this._graphics.getCurrentDimensions();
           }
+          const isLayerTarget = Boolean(this._graphics.getResizeTargetObject());
 
           this.resize(dimensions)
             .then(() => {
               this._graphics.setOriginalDimensions(dimensions);
               this._graphics.syncResizeDimensions(dimensions);
               this.stopDrawingMode();
-              this.ui.resizeEditor();
+              if (!isLayerTarget) {
+                this.ui.resizeEditor();
+              }
               this.ui.changeMenu('resize');
             })
             ['catch']((message) => Promise.reject(message));

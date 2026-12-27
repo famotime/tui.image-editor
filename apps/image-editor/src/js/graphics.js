@@ -2221,6 +2221,16 @@ class Graphics {
   }
 
   /**
+   * Get current resize target image object (for dual-scope layer resize)
+   * @returns {fabric.Image|null}
+   */
+  getResizeTargetObject() {
+    const resize = this.getComponent(components.RESIZE);
+
+    return resize && resize.getTargetObject ? resize.getTargetObject() : null;
+  }
+
+  /**
    * Get current dimensions
    * @returns {object}
    */

@@ -274,14 +274,23 @@ class Cropper extends Component {
   // eslint-disable-next-line complexity
   _calcRectDimensionFromPoint(x, y, presetRatio = null) {
     const canvas = this.getCanvas();
-    const canvasWidth = canvas.getWidth();
-    const canvasHeight = canvas.getHeight();
-    const startX = this._startX;
-    const startY = this._startY;
-    let left = clamp(x, 0, startX);
-    let top = clamp(y, 0, startY);
-    let width = clamp(x, startX, canvasWidth) - left; // (startX <= x(mouse) <= canvasWidth) - left
-    let height = clamp(y, startY, canvasHeight) - top; // (startY <= y(mouse) <= canvasHeight) - top
+    let minX = 0;
+    let minY = 0;
+    let maxX = canvas.getWidth();
+    let maxY = canvas.getHeight();
+    if (this._targetObject && this._targetObject.getBoundingRect) {
+      const bound = this._targetObject.getBoundingRect();
+      minX = bound.left;
+      minY = bound.top;
+      maxX = bound.left + bound.width;
+      maxY = bound.top + bound.height;
+    }
+    const startX = clamp(this._startX, minX, maxX);
+    const startY = clamp(this._startY, minY, maxY);
+    let left = clamp(x, minX, startX);
+    let top = clamp(y, minY, startY);
+    let width = clamp(x, startX, maxX) - left; // (startX <= x(mouse) <= maxX) - left
+    let height = clamp(y, startY, maxY) - top; // (startY <= y(mouse) <= maxY) - top
 
     if (this._withShiftKey && !presetRatio) {
       // make fixed ratio cropzone
@@ -305,26 +314,26 @@ class Cropper extends Component {
       // If moving in a direction where the top left corner moves (ie. top-left, bottom-left, top-right)
       // the left and/or top values has to be changed based on the new height/width
       if (startX >= x) {
-        left = clamp(startX - width, 0, canvasWidth);
+        left = clamp(startX - width, minX, maxX);
       }
 
       if (startY >= y) {
-        top = clamp(startY - height, 0, canvasHeight);
+        top = clamp(startY - height, minY, maxY);
       }
 
       // Check if the new height is too large
-      if (top + height > canvasHeight) {
-        height = canvasHeight - top; // Set height to max available height
+      if (top + height > maxY) {
+        height = maxY - top; // Set height to max available height
         width = height * presetRatio; // Restrict cropzone to given presetRatio based on the new height
 
         // If moving in a direction where the top left corner moves (ie. top-left, bottom-left, top-right)
         // the left and/or top values has to be changed based on the new height/width
         if (startX >= x) {
-          left = clamp(startX - width, 0, canvasWidth);
+          left = clamp(startX - width, minX, maxX);
         }
 
         if (startY >= y) {
-          top = clamp(startY - height, 0, canvasHeight);
+          top = clamp(startY - height, minY, maxY);
         }
       }
     }

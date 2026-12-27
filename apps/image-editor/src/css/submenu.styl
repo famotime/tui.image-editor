@@ -969,3 +969,26 @@
             opacity: 0.35 !important
             cursor: not-allowed !important
             pointer-events: none !important
+
+.{prefix}-container .{prefix}-submenu .{prefix}-scope-badge
+    display: inline-flex !important
+    align-items: center !important
+    height: 22px !important
+    padding: 0 8px !important
+    margin: 0 4px !important
+    border-radius: 4px !important
+    font-size: 11px !important
+    line-height: 22px !important
+    white-space: nowrap !important
+    max-width: 140px !important
+    overflow: hidden !important
+    text-overflow: ellipsis !important
+    background-color: rgba(255, 255, 255, 0.08) !important
+    color: #d1d1d6 !important
+    border: 1px solid rgba(255, 255, 255, 0.12) !important
+    &[data-scope='layer']
+        background-color: rgba(37, 99, 235, 0.18) !important
+        color: #93c5fd !important
+        border-color: rgba(59, 130, 246, 0.35) !important
+    &:empty
+        display: none !important

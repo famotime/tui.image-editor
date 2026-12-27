@@ -373,4 +373,52 @@ describe('Cropper', () => {
       expect(fireSpy).toHaveBeenCalled();
     });
   });
+
+  describe('dual-scope artboard mode', () => {
+    it('should target selected base image layer when canvasImage is decoupled', () => {
+      graphics.setCanvasImage('', null);
+      const baseImage = new fabric.Image(null, {
+        left: 20,
+        top: 30,
+        width: 200,
+        height: 150,
+        originX: 'left',
+        originY: 'top',
+      });
+      baseImage.isBaseLayer = true;
+      baseImage.layerName = 'BasePhoto';
+      canvas.add(baseImage);
+      canvas.setActiveObject(baseImage);
+
+      cropper.start();
+
+      expect(cropper.getTargetObject()).toBe(baseImage);
+      cropper._startX = 10;
+      cropper._startY = 10;
+      const rect = cropper._calcRectDimensionFromPoint(500, 400);
+      expect(rect.left).toBe(20);
+      expect(rect.top).toBe(30);
+      expect(rect.width).toBe(200);
+      expect(rect.height).toBe(150);
+
+      cropper.end();
+    });
+
+    it('should fall back to artboard scope when selected image layer is locked', () => {
+      graphics.setCanvasImage('', null);
+      const lockedImage = new fabric.Image(null, {
+        left: 0,
+        top: 0,
+        width: 200,
+        height: 150,
+      });
+      lockedImage.__isLayerLocked = true;
+      canvas.add(lockedImage);
+      canvas.setActiveObject(lockedImage);
+
+      cropper.start();
+      expect(cropper.getTargetObject()).toBeNull();
+      cropper.end();
+    });
+  });
 });

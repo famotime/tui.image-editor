@@ -134,12 +134,15 @@ class Component {
     }
     const canvas = this.getCanvas();
     const activeObject = canvas ? canvas.getActiveObject() : null;
-    const canvasImage = this.getCanvasImage();
-    if (activeObject && activeObject.type === 'image' && activeObject !== canvasImage) {
-      return activeObject;
+    if (!activeObject || activeObject.type !== 'image' || activeObject.__isLayerLocked) {
+      return null;
+    }
+    const legacyCanvasImage = this.graphics ? this.graphics.canvasImage : null;
+    if (legacyCanvasImage && activeObject === legacyCanvasImage) {
+      return null;
     }
 
-    return null;
+    return activeObject;
   }
 
   /**

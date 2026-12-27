@@ -14,6 +14,33 @@ const command = {
    */
   execute(graphics, dimensions) {
     const resizeComp = graphics.getComponent(RESIZE);
+    const activeTarget = resizeComp.getTargetObject ? resizeComp.getTargetObject() : null;
+    const targetObj =
+      activeTarget ||
+      (this.isRedo && this.undoData.targetId ? graphics.getObject(this.undoData.targetId) : null);
+
+    if (targetObj) {
+      if (!this.isRedo) {
+        const prevProps = resizeComp.getPrevTargetProps ? resizeComp.getPrevTargetProps() : null;
+        this.undoData.targetId = targetObj.id;
+        this.undoData.props = prevProps || {
+          originX: targetObj.originX,
+          originY: targetObj.originY,
+          left: targetObj.left,
+          top: targetObj.top,
+          scaleX: targetObj.scaleX,
+          scaleY: targetObj.scaleY,
+        };
+        this.undoData.dimensions =
+          resizeComp.getOriginalDimensions() || resizeComp.getCurrentDimensions();
+      }
+
+      return resizeComp.resize(dimensions, false, targetObj).then((result) => {
+        resizeComp.setOriginalDimensions(null);
+
+        return result;
+      });
+    }
 
     if (!this.isRedo) {
       this.undoData.dimensions =
@@ -33,6 +60,22 @@ const command = {
    */
   undo(graphics) {
     const resizeComp = graphics.getComponent(RESIZE);
+
+    if (this.undoData.targetId && this.undoData.props) {
+      const targetObj = graphics.getObject(this.undoData.targetId);
+      if (targetObj) {
+        targetObj.set(this.undoData.props);
+        if (targetObj.setCoords) {
+          targetObj.setCoords();
+        }
+        const canvas = graphics.getCanvas();
+        if (canvas) {
+          canvas.renderAll();
+        }
+      }
+
+      return Promise.resolve();
+    }
 
     return resizeComp.resize(this.undoData.dimensions);
   },

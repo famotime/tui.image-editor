@@ -25,6 +25,7 @@ class Crop extends Submenu {
       apply: this.selector('.tie-crop-button .apply'),
       cancel: this.selector('.tie-crop-button .cancel'),
       preset: this.selector('.tie-crop-preset-button'),
+      scopeBadge: this.selector('.tie-crop-scope-badge'),
     };
 
     this.defaultPresetButton = this._els.preset.querySelector('.preset-none');
@@ -98,6 +99,23 @@ class Crop extends Submenu {
    */
   changeStartMode() {
     this.actions.modeChange('crop');
+    this._updateScopeBadge();
+  }
+
+  /**
+   * Update scope indicator badge to show whether cropping a layer or the artboard
+   * @private
+   */
+  _updateScopeBadge() {
+    if (!this._els.scopeBadge) {
+      return;
+    }
+    const target = this.actions && this.actions.getCropTarget ? this.actions.getCropTarget() : null;
+    const label = target
+      ? target.layerName || this._locale.localize('Image')
+      : this._locale.localize('Canvas');
+    this._els.scopeBadge.textContent = `${this._locale.localize('Current')}: ${label}`;
+    this._els.scopeBadge.setAttribute('data-scope', target ? 'layer' : 'canvas');
   }
 
   /**

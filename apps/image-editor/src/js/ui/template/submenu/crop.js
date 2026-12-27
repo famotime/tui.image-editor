@@ -7,6 +7,7 @@
  */
 export default ({ locale, makeSvgIcon }) => `
     <ul class="tui-image-editor-submenu-item">
+        <li class="tui-image-editor-scope-badge tie-crop-scope-badge" data-scope="canvas"></li>
         <!-- 裁剪预设比例分段控制器 -->
         <li class="tie-crop-preset-button tui-segmented-control">
             <div class="tui-image-editor-button preset preset-none active" tooltip-content="${locale.localize('Custom')}">

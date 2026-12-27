@@ -49,6 +49,7 @@ class Resize extends Submenu {
       lockAspectRatio: this.selector('.tie-lock-aspect-ratio'),
       apply: this.selector('.tie-resize-button .apply'),
       cancel: this.selector('.tie-resize-button .cancel'),
+      scopeBadge: this.selector('.tie-resize-scope-badge'),
     };
   }
 
@@ -57,11 +58,8 @@ class Resize extends Submenu {
    */
   // eslint-disable-next-line complexity
   changeStartMode() {
-    // 进入调整尺寸前重置显示缩放为 100%，防止手柄错位
-    if (this.actions && this.actions.resetZoom) {
-      this.actions.resetZoom();
-    }
     this.actions.modeChange('resize');
+    this._updateScopeBadge();
     const dimensions = this.actions.getCurrentDimensions();
 
     this._originalDimensions = dimensions;
@@ -83,6 +81,23 @@ class Resize extends Submenu {
       this.setWidthValue(dimensions.width);
       this.setHeightValue(dimensions.height);
     }
+  }
+
+  /**
+   * Update scope indicator badge to show whether resizing a layer or the artboard
+   * @private
+   */
+  _updateScopeBadge() {
+    if (!this._els.scopeBadge) {
+      return;
+    }
+    const target =
+      this.actions && this.actions.getResizeTarget ? this.actions.getResizeTarget() : null;
+    const label = target
+      ? target.layerName || this._locale.localize('Image')
+      : this._locale.localize('Canvas');
+    this._els.scopeBadge.textContent = `${this._locale.localize('Current')}: ${label}`;
+    this._els.scopeBadge.setAttribute('data-scope', target ? 'layer' : 'canvas');
   }
 
   /**

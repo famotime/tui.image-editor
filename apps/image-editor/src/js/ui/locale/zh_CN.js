@@ -73,6 +73,7 @@ const zhCN = {
   'Crop Content': '调整显示内容',
   'Delete Layer': '删除图层',
   Canvas: '画板',
+  Current: '当前',
   'Edit Canvas Size': '编辑画板尺寸',
   Transparent: '透明',
   White: '白色',

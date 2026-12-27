@@ -6,6 +6,7 @@
  */
 export default ({ locale, makeSvgIcon }) => `
     <ul class="tui-image-editor-submenu-item">
+        <li class="tui-image-editor-scope-badge tie-resize-scope-badge" data-scope="canvas"></li>
         <li class="tui-image-editor-submenu-align">
             <div class="tui-image-editor-range-wrap tui-image-editor-newline">
                 <label class="range">${locale.localize('Width')}&nbsp;</label>

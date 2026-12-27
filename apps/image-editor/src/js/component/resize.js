@@ -34,6 +34,36 @@ class Resize extends Component {
      * @private
      */
     this._resizezone = null;
+
+    /**
+     * Target image layer when resizing a selected layer in decoupled artboard mode
+     * @type {fabric.Image|null}
+     * @private
+     */
+    this._targetObject = null;
+
+    /**
+     * Previous target image properties for cancel/undo restore
+     * @type {Object|null}
+     * @private
+     */
+    this._prevTargetProps = null;
+  }
+
+  /**
+   * Get current resize target image layer (null when resizing artboard or legacy canvasImage)
+   * @returns {fabric.Image|null}
+   */
+  getTargetObject() {
+    return this._targetObject;
+  }
+
+  /**
+   * Get previous target object properties captured when entering resize mode
+   * @returns {Object|null}
+   */
+  getPrevTargetProps() {
+    return this._prevTargetProps ? { ...this._prevTargetProps } : null;
   }
 
   /**
@@ -50,6 +80,16 @@ class Resize extends Component {
    * @returns {object}
    */
   getCurrentDimensions() {
+    if (this._targetObject) {
+      const { width = 1, height = 1, scaleX = 1, scaleY = 1 } = this._targetObject;
+      this._dimensions = {
+        width: Math.max(1, Math.round(width * scaleX)),
+        height: Math.max(1, Math.round(height * scaleY)),
+      };
+
+      return this._dimensions;
+    }
+
     if (this._isLegacyCanvasImageMode()) {
       const { canvasImage } = this.graphics;
       const { width, height, scaleX = 1, scaleY = 1 } = canvasImage;
@@ -102,13 +142,33 @@ class Resize extends Component {
   }
 
   /**
-   * Resize Artboard (or legacy canvasImage when explicitly set)
+   * Resize selected layer, Artboard, or legacy canvasImage
    * @param {Object} dimensions - Resize dimensions
    * @param {boolean} [adjustCanvas=true] - Whether to adjust canvas dimensions
+   * @param {fabric.Image} [targetObj=null] - Explicit target image layer (for command redo)
    * @returns {Promise}
    */
-  resize(dimensions, adjustCanvas = true) {
+  resize(dimensions, adjustCanvas = true, targetObj = null) {
     if (!dimensions) {
+      return Promise.resolve();
+    }
+
+    const activeTarget = targetObj || this._targetObject;
+    if (activeTarget) {
+      this._appliedResize = true;
+      const targetWidth = Math.max(1, Math.round(dimensions.width || 1));
+      const targetHeight = Math.max(1, Math.round(dimensions.height || 1));
+      const nextScaleX = targetWidth / (activeTarget.width || 1);
+      const nextScaleY = targetHeight / (activeTarget.height || 1);
+
+      this._setTargetSizeKeepingTopLeft(activeTarget, nextScaleX, nextScaleY);
+      this._dimensions = { width: targetWidth, height: targetHeight };
+
+      const canvas = this.getCanvas();
+      if (canvas) {
+        canvas.renderAll();
+      }
+
       return Promise.resolve();
     }
 
@@ -178,22 +238,49 @@ class Resize extends Component {
   }
 
   /**
+   * Scale a target image layer while keeping its bounding box top-left anchored
+   * @param {fabric.Image} target - Target image object
+   * @param {number} scaleX - Next scaleX
+   * @param {number} scaleY - Next scaleY
+   * @private
+   */
+  _setTargetSizeKeepingTopLeft(target, scaleX, scaleY) {
+    const prevBound = target.getBoundingRect ? target.getBoundingRect(true, true) : null;
+    target.set({ scaleX, scaleY }).setCoords();
+    if (prevBound && target.originX === 'center' && target.originY === 'center') {
+      const nextBound = target.getBoundingRect ? target.getBoundingRect(true, true) : null;
+      if (nextBound) {
+        target
+          .set({
+            left: (target.left || 0) + (prevBound.left - nextBound.left),
+            top: (target.top || 0) + (prevBound.top - nextBound.top),
+          })
+          .setCoords();
+      }
+    }
+  }
+
+  /**
    * Start resizing
    */
   // eslint-disable-next-line complexity
   start() {
-    // 进入调整尺寸模式前重置缩放，保证图像完整显示且控制边框贴合边缘
-    if (this.graphics && this.graphics.resetZoom) {
-      this.graphics.resetZoom();
-    }
-
     const canvas = this.getCanvas();
     if (!canvas) {
       return;
     }
 
-    if (canvas.setViewportTransform) {
-      canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
+    const target = !this._isLegacyCanvasImageMode() ? this.getTargetImageObject() : null;
+    this._targetObject = target;
+
+    // 仅在画板/旧版底图模式下重置缩放，避免打断图层编辑时的视口上下文
+    if (!target) {
+      if (this.graphics && this.graphics.resetZoom) {
+        this.graphics.resetZoom();
+      }
+      if (canvas.setViewportTransform) {
+        canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
+      }
     }
 
     const dimensions = this.getCurrentDimensions();
@@ -202,6 +289,8 @@ class Resize extends Component {
     }
 
     if (!dimensions) {
+      this._targetObject = null;
+
       return;
     }
 
@@ -223,7 +312,22 @@ class Resize extends Component {
         });
       }
 
-      if (this._isLegacyCanvasImageMode()) {
+      let zoneLeft = 0;
+      let zoneTop = 0;
+
+      if (target) {
+        this._prevTargetProps = {
+          originX: target.originX,
+          originY: target.originY,
+          left: target.left,
+          top: target.top,
+          scaleX: target.scaleX,
+          scaleY: target.scaleY,
+        };
+        const bound = target.getBoundingRect ? target.getBoundingRect(true, true) : null;
+        zoneLeft = bound ? bound.left : target.left || 0;
+        zoneTop = bound ? bound.top : target.top || 0;
+      } else if (this._isLegacyCanvasImageMode()) {
         const { canvasImage } = this.graphics;
         this._prevImageProps = {
           originX: canvasImage.originX,
@@ -248,8 +352,8 @@ class Resize extends Component {
       this._resizezone = new Resizezone(canvas, {
         width: dimensions.width,
         height: dimensions.height,
-        left: 0,
-        top: 0,
+        left: zoneLeft,
+        top: zoneTop,
         onResizing: (dim) => this._onZoneResizing(dim),
         onModified: (dim) => this._onZoneModified(dim),
       });
@@ -278,7 +382,9 @@ class Resize extends Component {
       canvas.selection = true;
 
       if (!this._appliedResize) {
-        if (this._prevImageProps && this.graphics.canvasImage) {
+        if (this._targetObject && this._prevTargetProps) {
+          this._targetObject.set(this._prevTargetProps).setCoords();
+        } else if (this._prevImageProps && this.graphics.canvasImage) {
           this.graphics.canvasImage.set(this._prevImageProps).setCoords();
           this.adjustCanvasDimensionBase();
         } else if (this._prevArtboardSize && this.graphics.setArtboardDimension) {
@@ -286,6 +392,9 @@ class Resize extends Component {
           this.adjustCanvasDimensionBase();
         }
       }
+      const prevTarget = this._targetObject;
+      this._targetObject = null;
+      this._prevTargetProps = null;
       this._prevImageProps = null;
       this._prevArtboardSize = null;
       this._appliedResize = false;
@@ -296,6 +405,9 @@ class Resize extends Component {
         canvas.forEachObject((obj) => {
           obj.evented = true;
         });
+      }
+      if (prevTarget && canvas.contains && canvas.contains(prevTarget)) {
+        canvas.setActiveObject(prevTarget);
       }
       canvas.renderAll();
     }
@@ -309,6 +421,22 @@ class Resize extends Component {
    */
   _onZoneResizing({ width, height }) {
     const canvas = this.getCanvas();
+
+    if (this._targetObject) {
+      const nextWidth = Math.max(1, Math.round(width));
+      const nextHeight = Math.max(1, Math.round(height));
+      const nextScaleX = nextWidth / (this._targetObject.width || 1);
+      const nextScaleY = nextHeight / (this._targetObject.height || 1);
+
+      this._setTargetSizeKeepingTopLeft(this._targetObject, nextScaleX, nextScaleY);
+      this._dimensions = { width: nextWidth, height: nextHeight };
+      if (canvas) {
+        canvas.renderAll();
+      }
+      this.graphics.fire('resizing', { width: nextWidth, height: nextHeight });
+
+      return;
+    }
 
     if (this._isLegacyCanvasImageMode()) {
       const { canvasImage } = this.graphics;
@@ -424,6 +552,36 @@ class Resize extends Component {
    * @private
    */
   _applyDimensions(width, height) {
+    if (this._targetObject) {
+      const nextWidth = Math.max(1, Math.round(width));
+      const nextHeight = Math.max(1, Math.round(height));
+      const nextScaleX = nextWidth / (this._targetObject.width || 1);
+      const nextScaleY = nextHeight / (this._targetObject.height || 1);
+
+      this._setTargetSizeKeepingTopLeft(this._targetObject, nextScaleX, nextScaleY);
+      this._dimensions = { width: nextWidth, height: nextHeight };
+
+      if (this._resizezone) {
+        const bound = this._targetObject.getBoundingRect
+          ? this._targetObject.getBoundingRect(true, true)
+          : null;
+        this._resizezone.updateDimensions({
+          width: nextWidth,
+          height: nextHeight,
+          left: bound ? bound.left : this._targetObject.left || 0,
+          top: bound ? bound.top : this._targetObject.top || 0,
+        });
+      }
+
+      const canvas = this.getCanvas();
+      if (canvas) {
+        canvas.renderAll();
+      }
+      this.graphics.fire('resizing', { width: nextWidth, height: nextHeight });
+
+      return;
+    }
+
     this._updateBackgroundDimensions(width, height);
     this._syncCanvasDimensions(width, height);
 
