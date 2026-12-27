@@ -25,14 +25,27 @@ class Flip extends Component {
     this._artboardFlipY = false;
   }
 
+  /**
+   * Resolve unlocked target object in decoupled artboard mode
+   * @param {number|null} [targetId] - Explicit object id
+   * @returns {fabric.Object|null}
+   * @private
+   */
+  _resolveUnlockedTarget(targetId) {
+    const canvas = this.getCanvas();
+    const explicit =
+      typeof targetId !== 'undefined' && targetId !== null
+        ? this.graphics.getObject(targetId)
+        : null;
+    const candidate = explicit || (canvas ? canvas.getActiveObject() : null);
+
+    return candidate && !candidate.__isLayerLocked ? candidate : null;
+  }
+
   getCurrentSetting(targetId) {
     const legacyCanvasImage = this.graphics ? this.graphics.canvasImage : null;
     if (!legacyCanvasImage) {
-      const canvas = this.getCanvas();
-      const target =
-        (typeof targetId !== 'undefined' && targetId !== null
-          ? this.graphics.getObject(targetId)
-          : null) || (canvas ? canvas.getActiveObject() : null);
+      const target = this._resolveUnlockedTarget(targetId);
 
       if (target) {
         return {
@@ -73,9 +86,7 @@ class Flip extends Component {
     const legacyCanvasImage = this.graphics ? this.graphics.canvasImage : null;
     const canvas = this.getCanvas();
     const activeTarget = !legacyCanvasImage
-      ? (typeof newSetting.targetId !== 'undefined' && newSetting.targetId !== null
-          ? this.graphics.getObject(newSetting.targetId)
-          : null) || (canvas ? canvas.getActiveObject() : null)
+      ? this._resolveUnlockedTarget(newSetting.targetId)
       : this.getTargetImageObject(newSetting.targetId);
 
     const target = activeTarget;

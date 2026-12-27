@@ -82,4 +82,24 @@ describe('Flip', () => {
       expect(obj).toEqual({ flipX: true, flipY: false, angle: -10 });
     });
   });
+
+  describe('dual-scope artboard mode', () => {
+    it('should ignore locked active layer and flip artboard instead', async () => {
+      const localGraphics = new Graphics(document.createElement('canvas'));
+      const localFlip = new Flip(localGraphics);
+      const localCanvas = localGraphics.getCanvas();
+      localGraphics.setCanvasImage('', null);
+      localGraphics.setArtboardDimension({ width: 200, height: 100 });
+
+      const lockedObj = new fabric.Image(null, { left: 20, top: 20, width: 40, height: 40 });
+      lockedObj.__isLayerLocked = true;
+      localCanvas.add(lockedObj);
+      localCanvas.setActiveObject(lockedObj);
+
+      const setting = localFlip.getCurrentSetting();
+      expect(setting.targetId).toBeUndefined();
+      const res = await localFlip.flipX();
+      expect(res.flipX).toBe(true);
+    });
+  });
 });

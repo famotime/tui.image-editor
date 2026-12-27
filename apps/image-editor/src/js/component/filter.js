@@ -32,11 +32,12 @@ class Filter extends Component {
    * Add filter to source image (a specific filter is added on fabric.js)
    * @param {string} type - Filter type
    * @param {Object} [options] - Options of filter
+   * @param {number} [targetId] - Explicit target image object id
    * @returns {Promise}
    */
-  add(type, options) {
+  add(type, options, targetId) {
     return new Promise((resolve, reject) => {
-      const sourceImg = this._getSourceImage();
+      const sourceImg = this._getSourceImage(targetId);
       const canvas = this.getCanvas();
       let imgFilter = this._getFilter(sourceImg, type);
       if (!imgFilter) {
@@ -65,13 +66,14 @@ class Filter extends Component {
   /**
    * Remove filter to source image
    * @param {string} type - Filter type
+   * @param {number} [targetId] - Explicit target image object id
    * @returns {Promise}
    */
-  remove(type) {
+  remove(type, targetId) {
     return new Promise((resolve, reject) => {
-      const sourceImg = this._getSourceImage();
+      const sourceImg = this._getSourceImage(targetId);
       const canvas = this.getCanvas();
-      const options = this.getOptions(type);
+      const options = this.getOptions(type, targetId);
 
       if (!sourceImg || !sourceImg.filters.length) {
         reject(rejectMessages.unsupportedOperation);
@@ -95,19 +97,21 @@ class Filter extends Component {
   /**
    * Whether this has the filter or not
    * @param {string} type - Filter type
+   * @param {number} [targetId] - Explicit target image object id
    * @returns {boolean} true if it has the filter
    */
-  hasFilter(type) {
-    return !!this._getFilter(this._getSourceImage(), type);
+  hasFilter(type, targetId) {
+    return !!this._getFilter(this._getSourceImage(targetId), type);
   }
 
   /**
    * Get a filter options
    * @param {string} type - Filter type
+   * @param {number} [targetId] - Explicit target image object id
    * @returns {Object} filter options or null if there is no that filter
    */
-  getOptions(type) {
-    const sourceImg = this._getSourceImage();
+  getOptions(type, targetId) {
+    const sourceImg = this._getSourceImage(targetId);
     const imgFilter = this._getFilter(sourceImg, type);
     if (!imgFilter) {
       return null;
@@ -154,18 +158,41 @@ class Filter extends Component {
   }
 
   /**
+   * Get source image on canvas (public accessor for command targetId tracking)
+   * @param {number} [targetId] - Explicit target image object id
+   * @returns {fabric.Image|null}
+   */
+  getSourceImage(targetId) {
+    return this._getSourceImage(targetId);
+  }
+
+  /**
    * Get source image on canvas
-   * @returns {fabric.Image} Current source image on canvas
+   * @param {number} [targetId] - Explicit target image object id
+   * @returns {fabric.Image|null} Current source image on canvas
    * @private
    */
-  _getSourceImage() {
+  _getSourceImage(targetId) {
+    if (typeof targetId !== 'undefined' && targetId !== null) {
+      return this.graphics ? this.graphics.getObject(targetId) : null;
+    }
+
     const canvas = this.getCanvas();
     const activeObject = canvas ? canvas.getActiveObject() : null;
-    if (activeObject && activeObject.type === 'image') {
+    if (this.graphics && this.graphics.canvasImage) {
+      if (activeObject && activeObject.type === 'image') {
+        return activeObject;
+      }
+
+      return this.getCanvasImage();
+    }
+
+    // 画板解耦模式下滤镜严格作用于当前选中的未锁定图片图层，不静默回退改首图
+    if (activeObject && activeObject.type === 'image' && !activeObject.__isLayerLocked) {
       return activeObject;
     }
 
-    return this.getCanvasImage();
+    return null;
   }
 
   /**
@@ -177,6 +204,9 @@ class Filter extends Component {
    * @private
    */
   _createFilter(sourceImg, type, options) {
+    if (!sourceImg) {
+      return null;
+    }
     let filterObj;
     // capitalize first letter for matching with fabric image filter name
     const fabricType = this._getFabricFilterType(type);

@@ -14,10 +14,13 @@ const command = {
    */
   execute(graphics, type) {
     const filterComp = graphics.getComponent(FILTER);
+    const targetObj = filterComp.getSourceImage ? filterComp.getSourceImage() : null;
+    const targetId = targetObj ? targetObj.id : null;
 
-    this.undoData.options = filterComp.getOptions(type);
+    this.undoData.targetId = targetId;
+    this.undoData.options = filterComp.getOptions(type, targetId);
 
-    return filterComp.remove(type);
+    return filterComp.remove(type, targetId);
   },
 
   /**
@@ -27,9 +30,9 @@ const command = {
    */
   undo(graphics, type) {
     const filterComp = graphics.getComponent(FILTER);
-    const { options } = this.undoData;
+    const { options, targetId } = this.undoData;
 
-    return filterComp.add(type, options);
+    return filterComp.add(type, options, targetId);
   },
 };
 

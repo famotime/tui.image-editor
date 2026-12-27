@@ -22,7 +22,32 @@ class Flip extends Submenu {
 
     this._els = {
       flipButton: this.selector('.tie-flip-button'),
+      scopeBadge: this.selector('.tie-flip-scope-badge'),
     };
+  }
+
+  /**
+   * Executed when the menu starts.
+   */
+  changeStartMode() {
+    this._updateScopeBadge();
+  }
+
+  /**
+   * Update scope indicator badge to show whether flipping a layer or the artboard
+   * @private
+   */
+  _updateScopeBadge() {
+    if (!this._els.scopeBadge) {
+      return;
+    }
+    const target =
+      this._actions && this._actions.getFlipTarget ? this._actions.getFlipTarget() : null;
+    const label = target
+      ? target.layerName || this._locale.localize('Layer')
+      : this._locale.localize('Canvas');
+    this._els.scopeBadge.textContent = `${this._locale.localize('Current')}: ${label}`;
+    this._els.scopeBadge.setAttribute('data-scope', target ? 'layer' : 'canvas');
   }
 
   /**

@@ -686,16 +686,13 @@ class Compress extends Component {
           fabricImg.set(prevProps);
         }
 
-        if (
-          !this.graphics.canvasImage &&
-          prevImage &&
-          canvas.contains &&
-          canvas.contains(prevImage)
-        ) {
-          const el = fabricImg && fabricImg.getElement ? fabricImg.getElement() : null;
-          if (el && prevImage.setElement) {
-            prevImage.setElement(el);
-            prevImage.set(prevProps).setCoords();
+        if (!this.graphics.canvasImage) {
+          if (prevImage && canvas.contains && canvas.contains(prevImage)) {
+            const el = fabricImg && fabricImg.getElement ? fabricImg.getElement() : null;
+            if (el && prevImage.setElement) {
+              prevImage.setElement(el);
+              prevImage.set(prevProps).setCoords();
+            }
             if (canvas.renderAll) {
               canvas.renderAll();
             }
@@ -703,6 +700,13 @@ class Compress extends Component {
 
             return;
           }
+          // 画板解耦模式下禁止重新绑定 legacy canvasImage
+          if (canvas.renderAll) {
+            canvas.renderAll();
+          }
+          resolve(prevImage || fabricImg);
+
+          return;
         }
 
         this.setCanvasImage(this.getImageName(), fabricImg);

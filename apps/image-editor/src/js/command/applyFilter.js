@@ -49,13 +49,16 @@ const command = {
       graphics.remove(options.mask);
     }
     if (!this.isRedo) {
-      const prevfilterOption = filterComp.getOptions(type);
+      const targetObj = filterComp.getSourceImage ? filterComp.getSourceImage() : null;
+      const targetId = targetObj ? targetObj.id : null;
+      const prevfilterOption = filterComp.getOptions(type, targetId);
       const undoData = makeUndoData(type, prevfilterOption, options);
+      undoData.targetId = targetId;
 
       this.setUndoDataForGraphics(graphics, command.name, undoData, isSilent);
     }
 
-    return filterComp.add(type, options);
+    return filterComp.add(type, options, this.undoData.targetId);
   },
 
   /**
@@ -65,22 +68,23 @@ const command = {
    */
   undo(graphics, type) {
     const filterComp = graphics.getComponent(FILTER);
+    const { targetId } = this.undoData;
 
     if (type === 'mask') {
       const mask = this.undoData.object;
       graphics.add(mask);
       graphics.setActiveObject(mask);
 
-      return filterComp.remove(type);
+      return filterComp.remove(type, targetId);
     }
 
     // options changed case
     if (this.undoData.options) {
-      return filterComp.add(type, this.undoData.options);
+      return filterComp.add(type, this.undoData.options, targetId);
     }
 
     // filter added case
-    return filterComp.remove(type);
+    return filterComp.remove(type, targetId);
   },
 };
 

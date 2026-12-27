@@ -6,6 +6,7 @@
  */
 export default ({ locale, makeSvgIcon }) => `
     <ul class="tie-flip-button tui-image-editor-submenu-item">
+        <li class="tui-image-editor-scope-badge tie-flip-scope-badge" data-scope="canvas"></li>
         <li>
             <div class="tui-image-editor-button flipX">
                 <div>

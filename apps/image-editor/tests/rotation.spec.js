@@ -57,4 +57,29 @@ describe('Rotation', () => {
     expect(canvas.getWidth()).toBe(100);
     expect(canvas.getHeight()).toBe(110);
   });
+
+  describe('dual-scope artboard mode', () => {
+    it('should ignore locked active layer and read/rotate artboard angle instead', async () => {
+      const localGraphics = new Graphics(document.createElement('canvas'));
+      const localRotation = new Rotation(localGraphics);
+      const localCanvas = localGraphics.getCanvas();
+      localGraphics.setCanvasImage('', null);
+      localGraphics.setArtboardDimension({ width: 200, height: 100 });
+
+      const lockedObj = new fabric.Image(null, {
+        left: 20,
+        top: 20,
+        width: 40,
+        height: 40,
+        angle: 15,
+      });
+      lockedObj.__isLayerLocked = true;
+      localCanvas.add(lockedObj);
+      localCanvas.setActiveObject(lockedObj);
+
+      expect(localRotation.getCurrentAngle()).toBe(0);
+      await localRotation.setAngle(90);
+      expect(localRotation._artboardAngle).toBe(90);
+    });
+  });
 });

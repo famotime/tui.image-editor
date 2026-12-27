@@ -6,6 +6,7 @@
  */
 export default ({ locale, makeSvgIcon }) => `
     <ul class="tui-image-editor-submenu-item">
+        <li class="tui-image-editor-scope-badge tie-rotate-scope-badge" data-scope="canvas"></li>
         <li class="tie-rotate-button">
             <div class="tui-image-editor-button clockwise">
                 <div>

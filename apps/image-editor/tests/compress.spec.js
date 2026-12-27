@@ -302,4 +302,16 @@ describe('Compress and Split Comparison', () => {
       expect(compressSubmenu._els.statsText.innerText).toContain('(+17%)');
     });
   });
+
+  it('does not re-bind legacy graphics.canvasImage when replacing in decoupled mode', async () => {
+    const localGraphics = new Graphics(document.createElement('canvas'));
+    const localCompress = new Compress(localGraphics);
+    localGraphics.setCanvasImage('', null);
+    const setCanvasImageSpy = jest.spyOn(localGraphics, 'setCanvasImage');
+
+    await localCompress._replaceBackgroundImage(new fabric.Image(null));
+
+    expect(setCanvasImageSpy).not.toHaveBeenCalled();
+    expect(localGraphics.canvasImage).toBeNull();
+  });
 });

@@ -407,6 +407,12 @@ export default {
           this.ui.resizeEditor();
           this.ui.rotate.setRangeBarAngle('setAngle', angle);
         },
+        getRotateTarget: () => {
+          const canvas = this._graphics.getCanvas();
+          const active = canvas ? canvas.getActiveObject() : null;
+
+          return active && !active.__isLayerLocked ? active : null;
+        },
         getCurrentAngle: () => {
           if (!this._graphics) {
             return 0;
@@ -654,6 +660,12 @@ export default {
     return extend(
       {
         flip: (flipType) => this[flipType](),
+        getFlipTarget: () => {
+          const canvas = this._graphics.getCanvas();
+          const active = canvas ? canvas.getActiveObject() : null;
+
+          return active && !active.__isLayerLocked ? active : null;
+        },
       },
       this._commonAction()
     );
