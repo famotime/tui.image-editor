@@ -59,6 +59,7 @@ const HISTORY_MENU = 'history';
 const HISTORY_PANEL_CLASS_NAME = 'tie-panel-history';
 
 const CLASS_NAME_ON = 'on';
+const KEEP_SELECTION_MENUS = ['crop', 'resize', 'flip', 'rotate', 'filter'];
 const ZOOM_BUTTON_TYPE = {
   ZOOM_IN: 'zoomIn',
   HAND: 'hand',
@@ -1435,7 +1436,9 @@ class Ui {
    */
   _changeMenu(menuName, toggle, discardSelection) {
     const isSameMenu = this.submenu === menuName;
-    this._deactivateSubmenu(discardSelection);
+    const shouldDiscard =
+      discardSelection && (isSameMenu || KEEP_SELECTION_MENUS.indexOf(menuName) === -1);
+    this._deactivateSubmenu(shouldDiscard);
 
     if (isSameMenu && toggle) {
       this.submenu = null;

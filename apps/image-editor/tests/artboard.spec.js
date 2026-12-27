@@ -47,7 +47,7 @@ describe('Artboard Decoupling & Overflow Helper (Phase 1)', () => {
     expect(graphics.getCanvasSize()).toEqual({ width: 400, height: 300 });
   });
 
-  it('resizes artboard in Resize component without stretching image layers', async () => {
+  it('scales artboard and image layers proportionally in Resize component and restores on cancel', async () => {
     const img = new fabric.Image(null, { width: 300, height: 200 });
     await invoker.execute(commandFactory.create(commands.LOAD_IMAGE, graphics, 'first.png', img));
 
@@ -56,12 +56,14 @@ describe('Artboard Decoupling & Overflow Helper (Phase 1)', () => {
     resizeComp._onZoneModified({ width: 600, height: 200 });
 
     expect(graphics.getArtboard()).toMatchObject({ width: 600, height: 200 });
-    expect(img.scaleX).toBe(1);
-    expect(img.scaleY).toBe(1);
-    expect(img.width).toBe(300);
-    expect(img.height).toBe(200);
+    expect(img.scaleX).toBeCloseTo(2);
+    expect(img.scaleY).toBeCloseTo(1);
 
+    // Cancel without applying restores both artboard and layer scale
     resizeComp.end();
+    expect(graphics.getArtboard()).toMatchObject({ width: 300, height: 200 });
+    expect(img.scaleX).toBeCloseTo(1);
+    expect(img.scaleY).toBeCloseTo(1);
   });
 
   it('executes updateArtboard dimension, background, and fitToLayers with full undo/redo', async () => {

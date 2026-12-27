@@ -43,6 +43,7 @@ const Resizezone = fabric.util.createClass(
       options.type = 'resizezone';
 
       this.callSuper('initialize', options);
+      this.isResizezone = true;
       this.canvas = canvas;
       this._onResizingCallback = options.onResizing || null;
       this._onModifiedCallback = options.onModified || null;

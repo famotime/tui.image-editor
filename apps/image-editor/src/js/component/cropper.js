@@ -40,6 +40,13 @@ class Cropper extends Component {
     this._targetObject = null;
 
     /**
+     * Non-interactive dashed guide outline showing target layer crop bounds
+     * @type {fabric.Rect|null}
+     * @private
+     */
+    this._targetGuideRect = null;
+
+    /**
      * StartX of Cropzone
      * @type {number}
      * @private
@@ -92,31 +99,75 @@ class Cropper extends Component {
   }
 
   /**
-   * Build initial cropzone rectangle bounds
+   * Resolve active crop bounding box (target layer rect or full canvas)
+   * @returns {{left: number, top: number, width: number, height: number}|null}
+   * @private
+   */
+  _getTargetBounds() {
+    if (this._targetObject && this._targetObject.getBoundingRect) {
+      const bound = this._targetObject.getBoundingRect(true, true);
+
+      return {
+        left: bound.left,
+        top: bound.top,
+        width: Math.max(1, bound.width),
+        height: Math.max(1, bound.height),
+      };
+    }
+
+    return null;
+  }
+
+  /**
+   * Build initial cropzone rectangle options (starts hidden so user can freely drag-select)
    * @returns {Object} cropzone rect options
    * @private
    */
   _createInitialCropzoneRect() {
-    const cropzoneRect = {
-      left: 0,
-      top: 0,
+    const bounds = this._getTargetBounds();
+
+    return {
+      left: bounds ? bounds.left - 10 : -10,
+      top: bounds ? bounds.top - 10 : -10,
       width: 0.5,
       height: 0.5,
+      visible: false,
+      bounds,
       strokeWidth: 0, // {@link https://github.com/kangax/fabric.js/issues/2860}
       cornerSize: 10,
       cornerColor: 'black',
       fill: 'transparent',
     };
+  }
 
-    if (this._targetObject) {
-      const bound = this._targetObject.getBoundingRect();
-      cropzoneRect.left = bound.left;
-      cropzoneRect.top = bound.top;
-      cropzoneRect.width = Math.max(1, bound.width);
-      cropzoneRect.height = Math.max(1, bound.height);
+  /**
+   * Create dashed non-interactive outline guiding the crop bounds of a target layer
+   * @param {fabric.Canvas} canvas - Fabric canvas
+   * @private
+   */
+  _addTargetGuideOutline(canvas) {
+    const bounds = this._getTargetBounds();
+    if (!bounds) {
+      return;
     }
-
-    return cropzoneRect;
+    const guide = new fabric.Rect({
+      left: bounds.left,
+      top: bounds.top,
+      width: bounds.width,
+      height: bounds.height,
+      originX: 'left',
+      originY: 'top',
+      fill: 'transparent',
+      stroke: '#38a1ff',
+      strokeWidth: 1.5,
+      strokeDashArray: [6, 4],
+      selectable: false,
+      evented: false,
+      excludeFromExport: true,
+    });
+    guide.isGuideObject = true;
+    this._targetGuideRect = guide;
+    canvas.add(guide);
   }
 
   /**
@@ -139,6 +190,7 @@ class Cropper extends Component {
     );
 
     canvas.discardActiveObject();
+    this._addTargetGuideOutline(canvas);
     canvas.add(this._cropzone);
     canvas.on('mouse:down', this._listeners.mousedown);
     canvas.selection = false;
@@ -151,9 +203,11 @@ class Cropper extends Component {
   /**
    * End cropping
    */
+  // eslint-disable-next-line complexity
   end() {
     const canvas = this.getCanvas();
     const cropzone = this._cropzone;
+    const prevTarget = this._targetObject;
 
     if (canvas) {
       canvas.off({
@@ -172,6 +226,10 @@ class Cropper extends Component {
         });
       }
 
+      if (this._targetGuideRect) {
+        canvas.remove(this._targetGuideRect);
+      }
+
       if (cropzone) {
         if (cropzone.destroy) {
           cropzone.destroy();
@@ -181,10 +239,16 @@ class Cropper extends Component {
     }
 
     this._cropzone = null;
+    this._targetGuideRect = null;
     this._targetObject = null;
     this._startX = null;
     this._startY = null;
     this._withShiftKey = false;
+
+    if (canvas && prevTarget && canvas.contains && canvas.contains(prevTarget)) {
+      canvas.setActiveObject(prevTarget);
+      canvas.renderAll();
+    }
 
     fabric.util.removeListener(document, 'keydown', this._listeners.keydown);
     fabric.util.removeListener(document, 'keyup', this._listeners.keyup);
@@ -256,7 +320,9 @@ class Cropper extends Component {
 
     if (Math.abs(x - this._startX) + Math.abs(y - this._startY) > MOUSE_MOVE_THRESHOLD) {
       canvas.remove(cropzone);
-      cropzone.set(this._calcRectDimensionFromPoint(x, y, cropzone.presetRatio));
+      cropzone.set(
+        extend({ visible: true }, this._calcRectDimensionFromPoint(x, y, cropzone.presetRatio))
+      );
 
       canvas.add(cropzone);
       canvas.setActiveObject(cropzone);
@@ -511,7 +577,17 @@ class Cropper extends Component {
     canvas.selection = false;
     canvas.remove(cropzone);
 
-    cropzone.set(presetRatio ? this._getPresetPropertiesForCropSize(presetRatio) : DEFAULT_OPTION);
+    const bounds = this._getTargetBounds();
+    const resetOption = extend({}, DEFAULT_OPTION, {
+      left: bounds ? bounds.left - 10 : DEFAULT_OPTION.left,
+      top: bounds ? bounds.top - 10 : DEFAULT_OPTION.top,
+      visible: false,
+    });
+    cropzone.set(
+      presetRatio
+        ? extend({ visible: true }, this._getPresetPropertiesForCropSize(presetRatio))
+        : resetOption
+    );
 
     canvas.add(cropzone);
     canvas.selection = true;

@@ -113,4 +113,27 @@ describe('Cropzone', () => {
       expect(width / height).toEqual(presetRatio);
     });
   });
+
+  it('should clamp movement and validate within custom target layer bounds (including negative offsets)', () => {
+    const bounds = { left: -40, top: -20, width: 160, height: 120 };
+    const cropzone = new Cropzone(
+      canvas,
+      { ...options, left: -30, top: -10, width: 60, height: 50, bounds },
+      {}
+    );
+
+    expect(cropzone.isValid()).toBe(true);
+
+    cropzone.left = -200;
+    cropzone.top = -200;
+    cropzone._onMoving();
+    expect(cropzone.left).toBe(-40);
+    expect(cropzone.top).toBe(-20);
+
+    cropzone.left = 500;
+    cropzone.top = 500;
+    cropzone._onMoving();
+    expect(cropzone.left).toBe(60);
+    expect(cropzone.top).toBe(50);
+  });
 });

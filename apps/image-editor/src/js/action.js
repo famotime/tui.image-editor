@@ -739,7 +739,7 @@ export default {
 
         if (obj.type === 'cropzone') {
           if (this.ui.crop) {
-            this.ui.crop.changeApplyButtonStatus(true);
+            this.ui.crop.changeApplyButtonStatus(Boolean(this.getCropzoneRect()));
           }
         } else if (isIconDrawingStay) {
           return;
@@ -1243,6 +1243,16 @@ export default {
           if (!this._graphics) {
             return;
           }
+          if (this._graphics.isImageCropEditing && this._graphics.isImageCropEditing()) {
+            this._graphics.cancelImageCropEdit();
+          }
+          const activeMode = this._graphics.getDrawingMode ? this._graphics.getDrawingMode() : '';
+          if (activeMode === 'CROPPER' || activeMode === 'RESIZE') {
+            this.stopDrawingMode();
+            if (this.ui && (this.ui.submenu === 'crop' || this.ui.submenu === 'resize')) {
+              this.ui.changeMenu(this.ui.submenu);
+            }
+          }
           const canvas = this._graphics.getCanvas();
           if (id === 'background') {
             canvas.discardActiveObject();
@@ -1260,6 +1270,16 @@ export default {
           if (!this._graphics || !Array.isArray(ids)) {
             return;
           }
+          if (this._graphics.isImageCropEditing && this._graphics.isImageCropEditing()) {
+            this._graphics.cancelImageCropEdit();
+          }
+          const activeMode = this._graphics.getDrawingMode ? this._graphics.getDrawingMode() : '';
+          if (activeMode === 'CROPPER' || activeMode === 'RESIZE') {
+            this.stopDrawingMode();
+            if (this.ui && (this.ui.submenu === 'crop' || this.ui.submenu === 'resize')) {
+              this.ui.changeMenu(this.ui.submenu);
+            }
+          }
           const canvas = this._graphics.getCanvas();
           const objs = ids
             .map((id) => this._graphics.getObject(id))
@@ -1273,6 +1293,20 @@ export default {
             canvas.setActiveObject(sel);
           }
           canvas.renderAll();
+        },
+        getEditContext: () =>
+          this._graphics && this._graphics.getActiveEditContext
+            ? this._graphics.getActiveEditContext()
+            : null,
+        onEditContextChange: (handler) => {
+          if (this._graphics && this._graphics.on) {
+            this._graphics.on('editContextChanged', handler);
+          }
+        },
+        offEditContextChange: (handler) => {
+          if (this._graphics && this._graphics.off) {
+            this._graphics.off('editContextChanged', handler);
+          }
         },
         updateArtboardDimension: (dim) =>
           this.updateArtboard('dimension', dim).then(() => {

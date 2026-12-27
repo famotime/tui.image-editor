@@ -557,6 +557,7 @@ class Graphics {
       if (this._stateMachine) {
         this._stateMachine.transition(mode, option);
       }
+      this.fire('editContextChanged');
     }
 
     return !!drawingModeInstance;
@@ -579,6 +580,7 @@ class Graphics {
     if (this._stateMachine) {
       this._stateMachine.transition(drawingModes.NORMAL);
     }
+    this.fire('editContextChanged');
   }
 
   /**
@@ -1453,6 +1455,8 @@ class Graphics {
     this._canvas = new fabric.Canvas(canvasElement, {
       containerClass: 'tui-image-editor-canvas-container',
       enableRetinaScaling: false,
+      preserveObjectStacking: true,
+      controlsAboveOverlay: true,
     });
     this.syncSelectionScale();
     if (this._ghostOverlay) {
@@ -2218,6 +2222,53 @@ class Graphics {
         resolve(cloned);
       });
     });
+  }
+
+  /**
+   * Get current active edit context (crop / resize / interactive cropEdit) for layer panel feedback
+   * @returns {{mode: string, scope: string, targetId: string|null}|null}
+   */
+  getActiveEditContext() {
+    if (this.isImageCropEditing && this.isImageCropEditing()) {
+      const target = this._imageCropSession ? this._imageCropSession.getTarget() : null;
+
+      return {
+        mode: 'crop',
+        scope: 'layer',
+        targetId: target && typeof target.id !== 'undefined' ? String(target.id) : null,
+      };
+    }
+
+    const drawingMode = this.getDrawingMode ? this.getDrawingMode() : '';
+    if (drawingMode === 'CROPPER') {
+      const cropper = this.getComponent ? this.getComponent(components.CROPPER) : null;
+      if (!cropper || !cropper._cropzone) {
+        return null;
+      }
+      const target = this.getCropTargetObject ? this.getCropTargetObject() : null;
+
+      return {
+        mode: 'crop',
+        scope: target ? 'layer' : 'artboard',
+        targetId: target && typeof target.id !== 'undefined' ? String(target.id) : null,
+      };
+    }
+
+    if (drawingMode === 'RESIZE') {
+      const resize = this.getComponent ? this.getComponent(components.RESIZE) : null;
+      if (!resize || !resize._resizezone) {
+        return null;
+      }
+      const target = this.getResizeTargetObject ? this.getResizeTargetObject() : null;
+
+      return {
+        mode: 'resize',
+        scope: target ? 'layer' : 'artboard',
+        targetId: target && typeof target.id !== 'undefined' ? String(target.id) : null,
+      };
+    }
+
+    return null;
   }
 
   /**

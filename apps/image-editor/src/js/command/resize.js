@@ -45,6 +45,10 @@ const command = {
     if (!this.isRedo) {
       this.undoData.dimensions =
         resizeComp.getOriginalDimensions() || resizeComp.getCurrentDimensions();
+      if (!graphics.canvasImage && resizeComp.getPrevLayerTransforms) {
+        this.undoData.layerTransforms =
+          resizeComp.getPrevLayerTransforms() || resizeComp.captureLayerTransforms();
+      }
     }
 
     return resizeComp.resize(dimensions).then((result) => {
@@ -73,6 +77,16 @@ const command = {
           canvas.renderAll();
         }
       }
+
+      return Promise.resolve();
+    }
+
+    if (!graphics.canvasImage && this.undoData.layerTransforms) {
+      resizeComp.restoreLayerTransforms(this.undoData.layerTransforms);
+      if (graphics.setArtboardDimension && this.undoData.dimensions) {
+        graphics.setArtboardDimension(this.undoData.dimensions);
+      }
+      resizeComp.adjustCanvasDimensionBase();
 
       return Promise.resolve();
     }

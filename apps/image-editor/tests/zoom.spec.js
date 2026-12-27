@@ -135,4 +135,41 @@ describe('Zoom', () => {
 
     imageEditor.stopDrawingMode();
   });
+
+  it('should zoom out and zoom in smoothly using preset levels instead of jumping 100% -> 10%', () => {
+    const zoom = imageEditor._graphics.getComponent('ZOOM');
+    const canvas = imageEditor._graphics.getCanvas();
+
+    zoom.zoomOut();
+    expect(canvas.getZoom()).toBe(0.85);
+
+    zoom.zoomOut();
+    expect(canvas.getZoom()).toBe(0.75);
+
+    zoom.zoomIn();
+    expect(canvas.getZoom()).toBe(0.85);
+
+    zoom.zoomIn();
+    expect(canvas.getZoom()).toBe(1.0);
+
+    zoom.zoomIn();
+    expect(canvas.getZoom()).toBe(1.25);
+  });
+
+  it('should support mouse wheel zoom smoothly in decoupled artboard mode', () => {
+    const zoom = imageEditor._graphics.getComponent('ZOOM');
+    const canvas = imageEditor._graphics.getCanvas();
+    expect(imageEditor._graphics.canvasImage).toBeNull();
+
+    const preventDefault = jest.fn();
+    const stopPropagation = jest.fn();
+    jest.spyOn(canvas, 'getPointer').mockReturnValue({ x: 100, y: 100 });
+
+    zoom._onMouseWheel({ e: { deltaY: -100, preventDefault, stopPropagation } });
+    expect(preventDefault).toHaveBeenCalled();
+    expect(canvas.getZoom()).toBeCloseTo(1.1, 2);
+
+    zoom._onMouseWheel({ e: { deltaY: 100, preventDefault, stopPropagation } });
+    expect(canvas.getZoom()).toBe(1.0);
+  });
 });

@@ -602,6 +602,113 @@ describe('Layer Management & Multi-Image Addition', () => {
 
       cropper.end();
     });
+
+    it('should never list internal cropzone/resizezone/compresszone objects in the layer panel', () => {
+      const container = document.createElement('div');
+      container.innerHTML = '<div class="tui-image-editor-layer-body"></div>';
+      const panel = new Layer(
+        container,
+        { locale: new Locale({}) },
+        {
+          getCanvas: () => canvas,
+          getCanvasImage: () => graphics.getCanvasImage(),
+          getObject: (id) => graphics.getObject(id),
+        }
+      );
+      const normalImg = new fabric.Image(null, { left: 0, top: 0, width: 40, height: 40 });
+      const cropzone = new fabric.Rect({ left: 0, top: 0, width: 50, height: 50 });
+      cropzone.type = 'cropzone';
+      const resizezone = new fabric.Rect({ left: 0, top: 0, width: 50, height: 50 });
+      resizezone.type = 'resizezone';
+      const compresszone = new fabric.Rect({ left: 0, top: 0, width: 50, height: 50 });
+      compresszone.type = 'compresszone';
+
+      canvas.clear();
+      canvas.add(normalImg, cropzone, resizezone, compresszone);
+      const { isManageableLayerObject } = require('@/helper/artboardClipHelper');
+      expect(isManageableLayerObject(normalImg)).toBe(true);
+      expect(isManageableLayerObject(cropzone)).toBe(false);
+      expect(isManageableLayerObject(resizezone)).toBe(false);
+      expect(isManageableLayerObject(compresszone)).toBe(false);
+      panel.refresh();
+
+      const items = container.querySelectorAll('.tie-layer-item:not(.tie-layer-bg-item)');
+      expect(items.length).toBe(1);
+      panel.destroy();
+    });
+
+    it('should preserve object stacking and keep controls above overlay on Fabric canvas', () => {
+      expect(canvas.preserveObjectStacking).toBe(true);
+      expect(canvas.controlsAboveOverlay).toBe(true);
+    });
+
+    it('should highlight editing layer or artboard bar based on active edit context', () => {
+      const container = document.createElement('div');
+      container.innerHTML = '<div class="tui-image-editor-layer-body"></div>';
+      let currentContext = { mode: 'crop', scope: 'layer', targetId: String(imgObj.id) };
+      const panel = new Layer(
+        container,
+        { locale: new Locale({ Cropping: '裁剪中', Resizing: '调整尺寸' }) },
+        {
+          getCanvas: () => canvas,
+          getCanvasImage: () => null,
+          getObject: (id) => graphics.getObject(id),
+          getArtboard: () => ({ width: 800, height: 600, background: 'transparent' }),
+          getEditContext: () => currentContext,
+        }
+      );
+
+      canvas.discardActiveObject();
+      panel.refresh();
+
+      const imgRow = container.querySelector(`.tie-layer-item[data-id="${imgObj.id}"]`);
+      expect(imgRow.classList.contains('active')).toBe(true);
+      expect(imgRow.classList.contains('editing')).toBe(true);
+      expect(imgRow.querySelector('.tie-layer-item-edit-badge')).toBeNull();
+
+      currentContext = { mode: 'resize', scope: 'artboard', targetId: null };
+      panel.refresh();
+      const artboardBar = container.querySelector('.tie-layer-artboard-bar');
+      expect(artboardBar.classList.contains('editing')).toBe(true);
+      expect(container.querySelector('.tie-layer-artboard-edit-tag')).toBeNull();
+
+      // Stopping crop drawing mode must clear editContext (never leave artboard highlighted)
+      graphics.startDrawingMode('CROPPER');
+      expect(graphics.getActiveEditContext()).not.toBeNull();
+      graphics.stopDrawingMode();
+      expect(graphics.getActiveEditContext()).toBeNull();
+
+      panel.destroy();
+    });
+
+    it('should clamp and auto-flip fixed context menu within viewport and dismiss on Escape', () => {
+      const container = document.createElement('div');
+      container.innerHTML = '<div class="tui-image-editor-layer-body"></div>';
+      const panel = new Layer(
+        container,
+        { locale: new Locale({}) },
+        {
+          getCanvas: () => canvas,
+          getCanvasImage: () => null,
+          getObject: (id) => graphics.getObject(id),
+        }
+      );
+
+      const menu = container.querySelector('.tie-layer-context-menu');
+      menu.getBoundingClientRect = () => ({ width: 160, height: 280 });
+      Object.defineProperty(window, 'innerWidth', { value: 1000, configurable: true });
+      Object.defineProperty(window, 'innerHeight', { value: 600, configurable: true });
+
+      panel._showContextMenu(String(imgObj.id), 980, 580);
+      expect(menu.style.display).toBe('block');
+      expect(parseInt(menu.style.left, 10)).toBeLessThanOrEqual(1000 - 160 - 8);
+      expect(parseInt(menu.style.top, 10)).toBeLessThanOrEqual(600 - 280 - 8);
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(menu.style.display).toBe('none');
+
+      panel.destroy();
+    });
   });
 });
 

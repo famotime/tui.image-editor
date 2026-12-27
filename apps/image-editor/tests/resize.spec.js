@@ -257,7 +257,7 @@ describe('Resize', () => {
       expect(img.scaleY).toBeCloseTo(2);
     });
 
-    it('should resize artboard when no image layer is selected', async () => {
+    it('should proportionally scale artboard and all layers when no image layer is selected (Image Size) and restore on undo', async () => {
       const localGraphics = new Graphics(document.createElement('canvas'));
       const localResize = localGraphics.getComponent('RESIZE');
       const localCanvas = localGraphics.getCanvas();
@@ -265,8 +265,8 @@ describe('Resize', () => {
       localGraphics.setArtboardDimension({ width: 800, height: 600 });
 
       const img = new fabric.Image(null, {
-        left: 20,
-        top: 30,
+        left: 200,
+        top: 150,
         width: 100,
         height: 80,
         scaleX: 1,
@@ -278,13 +278,22 @@ describe('Resize', () => {
 
       localResize.start();
       expect(localResize.getTargetObject()).toBeNull();
-      await localResize.resize({ width: 1024, height: 768 });
-
-      expect(localGraphics.getArtboard()).toMatchObject({ width: 1024, height: 768 });
-      expect(img.scaleX).toBe(1);
-      expect(img.scaleY).toBe(1);
-
+      const cmd = commandFactory.create(commandNames.RESIZE_IMAGE, { width: 400, height: 300 });
+      await cmd.execute(localGraphics, { width: 400, height: 300 });
       localResize.end();
+
+      expect(localGraphics.getArtboard()).toMatchObject({ width: 400, height: 300 });
+      expect(img.left).toBeCloseTo(100);
+      expect(img.top).toBeCloseTo(75);
+      expect(img.scaleX).toBeCloseTo(0.5);
+      expect(img.scaleY).toBeCloseTo(0.5);
+
+      await cmd.undo(localGraphics);
+      expect(localGraphics.getArtboard()).toMatchObject({ width: 800, height: 600 });
+      expect(img.left).toBeCloseTo(200);
+      expect(img.top).toBeCloseTo(150);
+      expect(img.scaleX).toBeCloseTo(1);
+      expect(img.scaleY).toBeCloseTo(1);
     });
   });
 });

@@ -378,6 +378,9 @@ export class ImageCropEditSession {
 
     canvas.add(ghost, frame);
     canvas.setActiveObject(ghost);
+    if (this._graphics && this._graphics.fire) {
+      this._graphics.fire('editContextChanged');
+    }
     canvas.on({
       'mouse:down': this._onMouseDown,
       'object:moving': this._onObjectMoving,
@@ -578,6 +581,9 @@ export class ImageCropEditSession {
     this._ghostImage = null;
     this._cropFrame = null;
     this._active = false;
+    if (this._graphics && this._graphics.fire) {
+      this._graphics.fire('editContextChanged');
+    }
   }
 
   /**

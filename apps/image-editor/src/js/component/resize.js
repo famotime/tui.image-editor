@@ -1,7 +1,7 @@
 import Component from '@/interface/component';
 import { componentNames } from '@/consts';
 import Resizezone from '@/extension/resizezone';
-import { calcLayersBoundingBox } from '@/helper/artboardClipHelper';
+import { calcLayersBoundingBox, isManageableLayerObject } from '@/helper/artboardClipHelper';
 
 /**
  * Resize components (supports Artboard resizing without stretching layers, plus legacy canvasImage scaling)
@@ -48,6 +48,100 @@ class Resize extends Component {
      * @private
      */
     this._prevTargetProps = null;
+
+    /**
+     * Snapshot of manageable layer transforms captured when entering artboard resize mode
+     * @type {Array.<{obj: fabric.Object, left: number, top: number, scaleX: number, scaleY: number}>|null}
+     * @private
+     */
+    this._prevLayerTransforms = null;
+  }
+
+  /**
+   * Capture transform snapshot of all manageable layers on canvas
+   * @returns {Array.<{obj: fabric.Object, left: number, top: number, scaleX: number, scaleY: number}>}
+   */
+  captureLayerTransforms() {
+    const canvas = this.getCanvas();
+    if (!canvas || !canvas.getObjects) {
+      return [];
+    }
+
+    return canvas
+      .getObjects()
+      .filter(isManageableLayerObject)
+      .map((obj) => ({
+        obj,
+        left: obj.left || 0,
+        top: obj.top || 0,
+        scaleX: obj.scaleX || 1,
+        scaleY: obj.scaleY || 1,
+      }));
+  }
+
+  /**
+   * Restore previously captured manageable layer transforms
+   * @param {Array.<{obj: fabric.Object, left: number, top: number, scaleX: number, scaleY: number}>} snapshots
+   */
+  restoreLayerTransforms(snapshots = []) {
+    snapshots.forEach(({ obj, left, top, scaleX, scaleY }) => {
+      if (!obj || !obj.set) {
+        return;
+      }
+      obj.set({ left, top, scaleX, scaleY });
+      if (obj.setCoords) {
+        obj.setCoords();
+      }
+    });
+  }
+
+  /**
+   * Get layer transform snapshot captured at start of interactive artboard resize
+   * @returns {Array|null}
+   */
+  getPrevLayerTransforms() {
+    return this._prevLayerTransforms
+      ? this._prevLayerTransforms.map((item) => ({ ...item }))
+      : null;
+  }
+
+  /**
+   * Scale artboard and all manageable layers proportionally from baseline dimensions/transforms
+   * @param {number} width - Target artboard width
+   * @param {number} height - Target artboard height
+   * @private
+   */
+  _scaleArtboardAndLayers(width, height) {
+    const nextWidth = Math.max(1, Math.round(width || 1));
+    const nextHeight = Math.max(1, Math.round(height || 1));
+    const currentArtboard =
+      this.graphics && this.graphics.getArtboard ? this.graphics.getArtboard() : this._dimensions;
+    const baseSize = this._prevArtboardSize || currentArtboard;
+    const baseWidth = Math.max(1, (baseSize && baseSize.width) || nextWidth);
+    const baseHeight = Math.max(1, (baseSize && baseSize.height) || nextHeight);
+    const ratioX = nextWidth / baseWidth;
+    const ratioY = nextHeight / baseHeight;
+
+    const snapshots = this._prevLayerTransforms || this.captureLayerTransforms();
+    snapshots.forEach(({ obj, left, top, scaleX, scaleY }) => {
+      if (!obj || !obj.set) {
+        return;
+      }
+      obj.set({
+        left: left * ratioX,
+        top: top * ratioY,
+        scaleX: scaleX * ratioX,
+        scaleY: scaleY * ratioY,
+      });
+      if (obj.setCoords) {
+        obj.setCoords();
+      }
+    });
+
+    if (this.graphics && this.graphics.setArtboardDimension) {
+      this.graphics.setArtboardDimension({ width: nextWidth, height: nextHeight });
+    }
+    this._dimensions = { width: nextWidth, height: nextHeight };
   }
 
   /**
@@ -174,13 +268,7 @@ class Resize extends Component {
 
     if (!this._isLegacyCanvasImageMode()) {
       this._appliedResize = true;
-      const width = Math.max(1, Math.round(dimensions.width || 1));
-      const height = Math.max(1, Math.round(dimensions.height || 1));
-
-      if (this.graphics && this.graphics.setArtboardDimension) {
-        this.graphics.setArtboardDimension({ width, height });
-      }
-      this._dimensions = { width, height };
+      this._scaleArtboardAndLayers(dimensions.width, dimensions.height);
 
       if (adjustCanvas) {
         this.adjustCanvasDimensionBase();
@@ -347,6 +435,7 @@ class Resize extends Component {
           .setCoords();
       } else {
         this._prevArtboardSize = { ...dimensions };
+        this._prevLayerTransforms = this.captureLayerTransforms();
       }
 
       this._resizezone = new Resizezone(canvas, {
@@ -367,6 +456,31 @@ class Resize extends Component {
   }
 
   /**
+   * Restore state when resize mode ends without applying
+   * @private
+   */
+  _restoreCancelledResize() {
+    if (this._targetObject && this._prevTargetProps) {
+      this._targetObject.set(this._prevTargetProps).setCoords();
+
+      return;
+    }
+    if (this._prevImageProps && this.graphics.canvasImage) {
+      this.graphics.canvasImage.set(this._prevImageProps).setCoords();
+      this.adjustCanvasDimensionBase();
+
+      return;
+    }
+    if (this._prevArtboardSize && this.graphics.setArtboardDimension) {
+      if (this._prevLayerTransforms) {
+        this.restoreLayerTransforms(this._prevLayerTransforms);
+      }
+      this.graphics.setArtboardDimension(this._prevArtboardSize);
+      this.adjustCanvasDimensionBase();
+    }
+  }
+
+  /**
    * End resizing
    */
   // eslint-disable-next-line complexity
@@ -382,21 +496,14 @@ class Resize extends Component {
       canvas.selection = true;
 
       if (!this._appliedResize) {
-        if (this._targetObject && this._prevTargetProps) {
-          this._targetObject.set(this._prevTargetProps).setCoords();
-        } else if (this._prevImageProps && this.graphics.canvasImage) {
-          this.graphics.canvasImage.set(this._prevImageProps).setCoords();
-          this.adjustCanvasDimensionBase();
-        } else if (this._prevArtboardSize && this.graphics.setArtboardDimension) {
-          this.graphics.setArtboardDimension(this._prevArtboardSize);
-          this.adjustCanvasDimensionBase();
-        }
+        this._restoreCancelledResize();
       }
       const prevTarget = this._targetObject;
       this._targetObject = null;
       this._prevTargetProps = null;
       this._prevImageProps = null;
       this._prevArtboardSize = null;
+      this._prevLayerTransforms = null;
       this._appliedResize = false;
 
       if (this.graphics && this.graphics.resumeObjectsInteraction) {
@@ -454,10 +561,7 @@ class Resize extends Component {
     } else {
       const nextWidth = Math.max(1, Math.round(width));
       const nextHeight = Math.max(1, Math.round(height));
-      if (this.graphics && this.graphics.setArtboardDimension) {
-        this.graphics.setArtboardDimension({ width: nextWidth, height: nextHeight });
-      }
-      this._dimensions = { width: nextWidth, height: nextHeight };
+      this._scaleArtboardAndLayers(nextWidth, nextHeight);
     }
 
     if (canvas) {
@@ -482,10 +586,7 @@ class Resize extends Component {
    */
   _updateBackgroundDimensions(width, height) {
     if (!this._isLegacyCanvasImageMode()) {
-      if (this.graphics && this.graphics.setArtboardDimension) {
-        this.graphics.setArtboardDimension({ width, height });
-      }
-      this._dimensions = { width, height };
+      this._scaleArtboardAndLayers(width, height);
 
       return;
     }

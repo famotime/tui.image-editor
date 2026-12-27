@@ -74,6 +74,8 @@ const zhCN = {
   'Delete Layer': '删除图层',
   Canvas: '画板',
   Current: '当前',
+  Cropping: '裁剪中',
+  Resizing: '调整尺寸',
   'Edit Canvas Size': '编辑画板尺寸',
   Transparent: '透明',
   White: '白色',

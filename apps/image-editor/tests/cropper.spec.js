@@ -393,6 +393,24 @@ describe('Cropper', () => {
       cropper.start();
 
       expect(cropper.getTargetObject()).toBe(baseImage);
+      expect(cropper._cropzone.visible).toBe(false);
+      expect(cropper._targetGuideRect).not.toBeNull();
+      expect(cropper._targetGuideRect.isGuideObject).toBe(true);
+
+      // Freehand drag on target image should work (not blocked by full-size cropzone)
+      jest.spyOn(canvas, 'getPointer').mockReturnValueOnce({ x: 40, y: 50 });
+      cropper._onFabricMouseDown({ target: null, e: {} });
+      jest.spyOn(canvas, 'getPointer').mockReturnValueOnce({ x: 140, y: 130 });
+      cropper._onFabricMouseMove({ e: {} });
+
+      expect(cropper._cropzone.visible).toBe(true);
+      expect(cropper.getCropzoneRect()).toEqual({
+        left: 40,
+        top: 50,
+        width: 100,
+        height: 80,
+      });
+
       cropper._startX = 10;
       cropper._startY = 10;
       const rect = cropper._calcRectDimensionFromPoint(500, 400);
@@ -402,6 +420,8 @@ describe('Cropper', () => {
       expect(rect.height).toBe(150);
 
       cropper.end();
+      expect(cropper._targetGuideRect).toBeNull();
+      expect(canvas.getActiveObject()).toBe(baseImage);
     });
 
     it('should fall back to artboard scope when selected image layer is locked', () => {

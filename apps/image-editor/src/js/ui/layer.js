@@ -1,6 +1,7 @@
 import templateHtml from '@/ui/template/submenu/layer';
 import { isNil, stamp } from '@/util';
 import { layerIcons, getLayerTypeIcon } from '@/ui/icons/layerIcons';
+import { isManageableLayerObject } from '@/helper/artboardClipHelper';
 
 const THUMB_SIZE = 28;
 
@@ -41,10 +42,7 @@ function getObjectId(obj) {
  * @returns {boolean}
  */
 function isManageableLayer(obj) {
-  if (!obj || obj.isCropzone || obj.isResizezone || obj.isCompresszone || obj.isGuideObject) {
-    return false;
-  }
-  if (obj._isEraserPath) {
+  if (!isManageableLayerObject(obj)) {
     return false;
   }
 
@@ -172,12 +170,13 @@ function buildLayerEntries(objects, getLabel) {
  * @returns {string}
  */
 // eslint-disable-next-line complexity
-function buildLayerItemHtml({ entry, isActive, thumbUrl, localize }) {
+function buildLayerItemHtml({ entry, isActive, isEditing, thumbUrl, localize }) {
   const { obj, id, label, kind, objects } = entry;
   const isVisible = objects.some((o) => o.visible !== false);
   const isLocked = objects.every((o) => o.selectable === false);
   const stateClasses = [
-    isActive ? 'active' : '',
+    isActive || isEditing ? 'active' : '',
+    isEditing ? 'editing' : '',
     isLocked ? 'locked' : '',
     !isVisible ? 'hidden' : '',
     kind === 'strokeGroup' ? 'stroke-group' : '',
@@ -301,6 +300,8 @@ class Layer {
     this._opacityRange = q('.tie-layer-opacity-range');
     this._opacityVal = q('.tie-layer-opacity-val');
     this._list = q('.tie-layer-list');
+    this._listContainer = q('.tie-layer-list-container');
+    this._artboardBar = q('.tie-layer-artboard-bar');
     this._artboardSizeBtn = q('.tie-layer-artboard-size-btn');
     this._artboardSizeText = q('.tie-layer-artboard-size-text');
     this._artboardEditBox = q('.tie-layer-artboard-edit');
@@ -537,11 +538,23 @@ class Layer {
           this._hideContextMenu();
         }
       });
+      this._listenDom(document, 'keydown', (e) => {
+        if (e.key === 'Escape' && this._contextMenu && this._contextMenu.style.display !== 'none') {
+          this._hideContextMenu();
+        }
+      });
+    }
+
+    if (this._listContainer) {
+      this._listenDom(this._listContainer, 'scroll', () => this._hideContextMenu());
+    }
+    if (typeof window !== 'undefined') {
+      this._listenDom(window, 'resize', () => this._hideContextMenu());
     }
   }
 
   /**
-   * Show floating context menu for target layer item
+   * Show floating context menu for target layer item (viewport-fixed with auto-flip)
    * @param {string} id - Layer id
    * @param {number} clientX - Pointer X
    * @param {number} clientY - Pointer Y
@@ -570,17 +583,48 @@ class Layer {
     setVis('ungroup', isGroup);
 
     this._contextMenu.style.display = 'block';
-    const panelRect = this.container.getBoundingClientRect
-      ? this.container.getBoundingClientRect()
-      : { left: 0, top: 0, width: 256, height: 400 };
-    const left = Math.max(4, Math.min((panelRect.width || 256) - 140, clientX - panelRect.left));
-    const top = Math.max(4, Math.min((panelRect.height || 400) - 180, clientY - panelRect.top));
-    this._contextMenu.style.left = `${left}px`;
-    this._contextMenu.style.top = `${top}px`;
+    if (typeof this._contextMenu.showPopover === 'function') {
+      try {
+        this._contextMenu.showPopover();
+      } catch (e) {
+        // Ignore if already open or unsupported in headless environment
+      }
+    }
+
+    const margin = 8;
+    const vw = typeof window !== 'undefined' && window.innerWidth ? window.innerWidth : 1280;
+    const vh = typeof window !== 'undefined' && window.innerHeight ? window.innerHeight : 720;
+    const menuRect = this._contextMenu.getBoundingClientRect
+      ? this._contextMenu.getBoundingClientRect()
+      : { width: 152, height: 260 };
+    const menuW = menuRect.width || 152;
+    const menuH = menuRect.height || 260;
+
+    let left = clientX;
+    let top = clientY;
+    if (left + menuW > vw - margin) {
+      left = clientX - menuW;
+    }
+    if (top + menuH > vh - margin) {
+      top = clientY - menuH;
+    }
+
+    left = Math.max(margin, Math.min(vw - menuW - margin, left));
+    top = Math.max(margin, Math.min(vh - menuH - margin, top));
+
+    this._contextMenu.style.left = `${Math.round(left)}px`;
+    this._contextMenu.style.top = `${Math.round(top)}px`;
   }
 
   _hideContextMenu() {
     if (this._contextMenu) {
+      if (typeof this._contextMenu.hidePopover === 'function') {
+        try {
+          this._contextMenu.hidePopover();
+        } catch (e) {
+          // Ignore if already closed
+        }
+      }
       this._contextMenu.style.display = 'none';
     }
   }
@@ -939,6 +983,7 @@ class Layer {
     this._canvasListeners = {
       onCanvasChange: () => this.refresh(),
       onSelectionChange: () => this._syncSelection(),
+      onEditContextChange: () => this.refresh(),
     };
 
     canvas.on({
@@ -949,6 +994,14 @@ class Layer {
       'selection:updated': this._canvasListeners.onSelectionChange,
       'selection:cleared': this._canvasListeners.onSelectionChange,
     });
+
+    if (this.actions.onEditContextChange) {
+      this.actions.onEditContextChange(this._canvasListeners.onEditContextChange);
+    }
+  }
+
+  _getEditContext() {
+    return this.actions.getEditContext ? this.actions.getEditContext() : null;
   }
 
   _syncSelection() {
@@ -956,8 +1009,17 @@ class Layer {
     if (!canvas) {
       return;
     }
+    const editContext = this._getEditContext();
+    if (editContext && editContext.scope === 'layer' && editContext.targetId) {
+      this._selectedIds = new Set([String(editContext.targetId)]);
+      this._highlightItems(this._selectedIds);
+      this._updatePropsFromTarget(String(editContext.targetId));
+
+      return;
+    }
+
     const active = canvas.getActiveObject();
-    if (active) {
+    if (active && isManageableLayerObject(active)) {
       if (active.type === 'activeSelection' && active.getObjects) {
         this._selectedIds = new Set(active.getObjects().map((o) => getObjectId(o)));
       } else {
@@ -969,7 +1031,7 @@ class Layer {
       if (firstId) {
         this._updatePropsFromTarget(firstId);
       }
-    } else {
+    } else if (!editContext) {
       this._selectedIds.clear();
       this._highlightItems(this._selectedIds);
     }
@@ -1022,6 +1084,12 @@ class Layer {
       const isMatch = btn.getAttribute('data-bg') === activeBg;
       btn.classList[isMatch ? 'add' : 'remove']('active');
     });
+
+    const editContext = this._getEditContext();
+    const isArtboardEditing = Boolean(editContext && editContext.scope === 'artboard');
+    if (this._artboardBar) {
+      this._artboardBar.classList[isArtboardEditing ? 'add' : 'remove']('editing');
+    }
   }
 
   _getThumbnailUrl(obj) {
@@ -1073,8 +1141,18 @@ class Layer {
       return;
     }
 
+    const editContext = this._getEditContext();
+    const editingLayerId =
+      editContext && editContext.scope === 'layer' && editContext.targetId
+        ? String(editContext.targetId)
+        : null;
+
     const active = canvas.getActiveObject();
-    if (active) {
+    if (editingLayerId) {
+      this._selectedIds = new Set([editingLayerId]);
+    } else if (editContext && editContext.scope === 'artboard') {
+      this._selectedIds.clear();
+    } else if (active && isManageableLayerObject(active)) {
       if (active.type === 'activeSelection' && active.getObjects) {
         this._selectedIds = new Set(active.getObjects().map((o) => getObjectId(o)));
       } else {
@@ -1090,6 +1168,7 @@ class Layer {
         buildLayerItemHtml({
           entry,
           isActive: this._selectedIds.has(String(entry.id)),
+          isEditing: Boolean(editingLayerId && String(entry.id) === editingLayerId),
           thumbUrl: this._getThumbnailUrl(entry.obj),
           localize,
         })
@@ -1135,9 +1214,13 @@ class Layer {
           'selection:cleared': this._canvasListeners.onSelectionChange,
         });
       }
+      if (this.actions.offEditContextChange) {
+        this.actions.offEditContextChange(this._canvasListeners.onEditContextChange);
+      }
       this._canvasEventsAttached = false;
       this._canvasListeners = null;
     }
+    this._hideContextMenu();
     this._list = null;
     this._lastRenderedHtml = null;
     this._entries = [];

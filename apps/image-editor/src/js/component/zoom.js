@@ -30,6 +30,11 @@ const DEFAULT_HORIZONTAL_SCROLL_RATIO = {
 const DEFAULT_ZOOM_LEVEL = 1.0;
 const MIN_ZOOM_LEVEL = 0.1;
 const MAX_ZOOM_LEVEL = 5.0;
+const ZOOM_PRESETS = [
+  0.1, 0.25, 0.33, 0.5, 0.67, 0.75, 0.85, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0,
+];
+const WHEEL_ZOOM_FACTOR = 1.1;
+const ZOOM_EPSILON = 0.001;
 const {
   ZOOM_CHANGED,
   ADD_TEXT,
@@ -459,17 +464,40 @@ class Zoom extends Component {
     this._startPoint = null;
   }
 
-  _getAspectRatio() {
+  _getBaseContentDimension() {
+    if (this.graphics && !this.graphics.canvasImage && this.graphics.getArtboard) {
+      const artboard = this.graphics.getArtboard();
+      if (artboard && artboard.width > 0 && artboard.height > 0) {
+        return { width: artboard.width, height: artboard.height };
+      }
+    }
     const canvasImage = this.getCanvasImage();
-    if (canvasImage) {
+    if (canvasImage && canvasImage.getBoundingRect) {
       const { width, height } = canvasImage.getBoundingRect();
-      if (height > 0) {
-        return width / height;
+      if (width > 0 && height > 0) {
+        return { width, height };
       }
     }
     const canvas = this.getCanvas();
 
-    return canvas && canvas.height > 0 ? canvas.width / canvas.height : 1;
+    return canvas && canvas.width > 0 && canvas.height > 0
+      ? { width: canvas.width, height: canvas.height }
+      : null;
+  }
+
+  _hasZoomableContent() {
+    const dim = this._getBaseContentDimension();
+
+    return Boolean(dim && dim.width > 0 && dim.height > 0);
+  }
+
+  _getAspectRatio() {
+    const dim = this._getBaseContentDimension();
+    if (dim && dim.height > 0) {
+      return dim.width / dim.height;
+    }
+
+    return 1;
   }
 
   /**
@@ -526,69 +554,56 @@ class Zoom extends Component {
   }
 
   /**
-   * Zoom in one step
+   * Apply zoom level around viewport center
+   * @param {number} nextZoomLevel - Target zoom level
+   * @private
+   */
+  _applyPresetZoom(nextZoomLevel) {
+    const canvas = this.getCanvas();
+    this.zoomLevel = nextZoomLevel;
+
+    if (this._isDefaultZoomLevel(nextZoomLevel)) {
+      this._centerPoints = [];
+      canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
+    } else {
+      const center = canvas.getVpCenter();
+      canvas.zoomToPoint({ x: center.x, y: center.y }, nextZoomLevel);
+    }
+
+    this._fireZoomChanged(canvas, nextZoomLevel);
+  }
+
+  /**
+   * Zoom in one step using smooth preset levels
    */
   zoomIn() {
     // 调整尺寸模式下禁止缩放画布
     if (this.graphics.getDrawingMode() === 'RESIZE' || this._isMaxZoomLevel()) {
       return;
     }
-    const canvas = this.getCanvas();
-    const center = canvas.getVpCenter();
-    const { x, y } = center;
-    const prevZoomLevel = this.zoomLevel;
-    const nextZoomLevel = Math.min(this.zoomLevel + 1.0, MAX_ZOOM_LEVEL);
+    const nextPreset = ZOOM_PRESETS.find((level) => level > this.zoomLevel + ZOOM_EPSILON);
+    const nextZoomLevel = nextPreset || MAX_ZOOM_LEVEL;
 
-    this._centerPoints.push({
-      x,
-      y,
-      prevZoomLevel,
-      zoomLevel: nextZoomLevel,
-    });
-    this.zoomLevel = nextZoomLevel;
-    canvas.zoomToPoint({ x, y }, nextZoomLevel);
-
-    this._fireZoomChanged(canvas, nextZoomLevel);
+    this._applyPresetZoom(nextZoomLevel);
   }
 
   /**
-   * Zoom out one step
+   * Zoom out one step using smooth preset levels
    */
   zoomOut() {
     // 调整尺寸模式下禁止缩放画布
-    if (this.graphics.getDrawingMode() === 'RESIZE') {
+    if (this.graphics.getDrawingMode() === 'RESIZE' || this.zoomLevel <= MIN_ZOOM_LEVEL) {
       return;
     }
-
-    const centerPoints = this._centerPoints;
-    const canvas = this.getCanvas();
-
-    if (centerPoints.length) {
-      const point = centerPoints.pop();
-      const { x, y, prevZoomLevel } = point;
-
-      if (this._isDefaultZoomLevel(prevZoomLevel)) {
-        canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
-      } else {
-        canvas.zoomToPoint({ x, y }, prevZoomLevel);
+    let nextZoomLevel = MIN_ZOOM_LEVEL;
+    for (let i = ZOOM_PRESETS.length - 1; i >= 0; i -= 1) {
+      if (ZOOM_PRESETS[i] < this.zoomLevel - ZOOM_EPSILON) {
+        nextZoomLevel = ZOOM_PRESETS[i];
+        break;
       }
-
-      this.zoomLevel = prevZoomLevel;
-      this._fireZoomChanged(canvas, this.zoomLevel);
-    } else if (this.zoomLevel > MIN_ZOOM_LEVEL) {
-      const center = canvas.getVpCenter();
-      const { x, y } = center;
-      const nextZoomLevel = Math.max(this.zoomLevel - 1.0, MIN_ZOOM_LEVEL);
-
-      if (this._isDefaultZoomLevel(nextZoomLevel)) {
-        canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
-      } else {
-        canvas.zoomToPoint({ x, y }, nextZoomLevel);
-      }
-
-      this.zoomLevel = nextZoomLevel;
-      this._fireZoomChanged(canvas, this.zoomLevel);
     }
+
+    this._applyPresetZoom(nextZoomLevel);
   }
 
   /**
@@ -727,14 +742,13 @@ class Zoom extends Component {
    */
   _syncZoomedDisplay(zoomLevel, fallbackViewport) {
     const canvas = this.getCanvas();
-    const canvasImage = this.getCanvasImage();
-    if (!canvasImage) {
+    const contentDim = this._getBaseContentDimension();
+    if (!contentDim) {
       return fallbackViewport;
     }
 
     const { width: newCssWidth, height: newCssHeight } = this._getZoomedDisplayDimension(zoomLevel);
-    const { width, height } = canvasImage.getBoundingRect();
-    const baseDimension = this.graphics._calcMaxDimension(width, height);
+    const baseDimension = this.graphics._calcMaxDimension(contentDim.width, contentDim.height);
 
     this.graphics.setCanvasBackstoreDimension({
       width: zoomLevel < DEFAULT_ZOOM_LEVEL ? baseDimension.width : newCssWidth,
@@ -865,9 +879,8 @@ class Zoom extends Component {
    * @private
    */
   _getZoomedDisplayDimension(zoomLevel) {
-    const canvasImage = this.getCanvasImage();
-    const { width, height } = canvasImage.getBoundingRect();
-    const baseDimension = this.graphics._calcMaxDimension(width, height);
+    const contentDim = this._getBaseContentDimension() || { width: 1, height: 1 };
+    const baseDimension = this.graphics._calcMaxDimension(contentDim.width, contentDim.height);
 
     if (zoomLevel < DEFAULT_ZOOM_LEVEL) {
       return {
@@ -910,7 +923,7 @@ class Zoom extends Component {
   // eslint-disable-next-line complexity
   _onMouseWheel(opt) {
     const canvas = this.getCanvas();
-    if (!this.graphics.canvasImage) {
+    if (!this._hasZoomableContent()) {
       return;
     }
 
@@ -925,16 +938,18 @@ class Zoom extends Component {
     const delta = opt.e.deltaY;
     const pointer = canvas.getPointer(opt.e);
     let nextZoomLevel = this.zoomLevel;
-    const step = 0.1;
 
     if (delta < 0) {
-      // 向上滚动，放大
-      nextZoomLevel = Math.min(this.zoomLevel + step, MAX_ZOOM_LEVEL);
+      // 向上滚动，按相对倍率平滑放大
+      nextZoomLevel = Math.min(this.zoomLevel * WHEEL_ZOOM_FACTOR, MAX_ZOOM_LEVEL);
     } else if (delta > 0) {
-      // 向下滚动，缩小
-      nextZoomLevel = Math.max(this.zoomLevel - step, MIN_ZOOM_LEVEL);
+      // 向下滚动，按相对倍率平滑缩小
+      nextZoomLevel = Math.max(this.zoomLevel / WHEEL_ZOOM_FACTOR, MIN_ZOOM_LEVEL);
     }
     nextZoomLevel = Math.round(nextZoomLevel * 100) / 100;
+    if (Math.abs(nextZoomLevel - DEFAULT_ZOOM_LEVEL) <= 0.03) {
+      nextZoomLevel = DEFAULT_ZOOM_LEVEL;
+    }
 
     if (nextZoomLevel !== this.zoomLevel) {
       if (this._isDefaultZoomLevel(nextZoomLevel)) {

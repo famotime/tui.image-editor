@@ -4,13 +4,26 @@
 
 const GHOST_OVERFLOW_ALPHA = 0.32;
 
+const INTERNAL_ZONE_TYPES = {
+  cropzone: true,
+  resizezone: true,
+  compresszone: true,
+};
+
 /**
  * Determine whether a fabric object is a manageable layer (not an internal helper zone/guide)
  * @param {fabric.Object} obj - Fabric object
  * @returns {boolean}
  */
 export function isManageableLayerObject(obj) {
-  if (!obj || obj.isCropzone || obj.isResizezone || obj.isCompresszone || obj.isGuideObject) {
+  if (
+    !obj ||
+    obj.isCropzone ||
+    obj.isResizezone ||
+    obj.isCompresszone ||
+    obj.isGuideObject ||
+    INTERNAL_ZONE_TYPES[obj.type]
+  ) {
     return false;
   }
 
@@ -89,7 +102,7 @@ export function isObjectOverflowingArtboard(obj, artboard) {
   if (!obj || !artboard || artboard.width <= 0 || artboard.height <= 0) {
     return false;
   }
-  if (obj.isCropzone || obj.isResizezone || obj.isCompresszone) {
+  if (!isManageableLayerObject(obj)) {
     return false;
   }
 

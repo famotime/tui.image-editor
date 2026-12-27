@@ -135,7 +135,7 @@ export default ({ locale }) => {
         <button type="button" class="tie-artboard-apply-btn" tooltip-content="${labels.confirmText}">${labels.confirmText}</button>
       </div>
 
-      <ul class="tie-layer-context-menu" style="display:none;">
+      <ul class="tie-layer-context-menu" popover="manual" style="display:none;">
         <li class="tie-ctx-item" data-ctx="cropContent">${labels.cropContentText}</li>
         <li class="tie-ctx-divider"></li>
         <li class="tie-ctx-item" data-ctx="top">${labels.bringToFrontText}</li>

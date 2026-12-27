@@ -67,10 +67,28 @@ const Cropzone = fabric.util.createClass(
       options.type = 'cropzone';
 
       this.callSuper('initialize', options);
+      this.isCropzone = true;
       this._addEventHandler();
 
       this.canvas = canvas;
       this.options = options;
+      this.bounds = options.bounds || null;
+    },
+    /**
+     * Resolve effective movement/scaling bounds (target layer bounds or full canvas)
+     * @returns {{left: number, top: number, width: number, height: number, right: number, bottom: number}}
+     * @private
+     */
+    _getBounds() {
+      if (this.bounds && this.bounds.width > 0 && this.bounds.height > 0) {
+        const { left, top, width, height } = this.bounds;
+
+        return { left, top, width, height, right: left + width, bottom: top + height };
+      }
+      const width = this.canvas ? this.canvas.getWidth() : 0;
+      const height = this.canvas ? this.canvas.getHeight() : 0;
+
+      return { left: 0, top: 0, width, height, right: width, bottom: height };
     },
     canvasEventDelegation(eventName) {
       let delegationState = 'unregistered';
@@ -332,11 +350,12 @@ const Cropzone = fabric.util.createClass(
      */
     _onMoving() {
       const { height, width, left, top } = this;
-      const maxLeft = this.canvas.getWidth() - width;
-      const maxTop = this.canvas.getHeight() - height;
+      const bounds = this._getBounds();
+      const maxLeft = Math.max(bounds.left, bounds.right - width);
+      const maxTop = Math.max(bounds.top, bounds.bottom - height);
 
-      this.left = clamp(left, 0, maxLeft);
-      this.top = clamp(top, 0, maxTop);
+      this.left = clamp(left, bounds.left, maxLeft);
+      this.top = clamp(top, bounds.top, maxTop);
 
       this.canvasEventTrigger[events.OBJECT_MOVED](this);
     },
@@ -457,16 +476,9 @@ const Cropzone = fabric.util.createClass(
      * @private
      */
     _resizeCropZone({ x, y }, corner) {
-      const {
-        rectWidth,
-        rectHeight,
-        rectTop,
-        rectLeft,
-        rectBottom,
-        rectRight,
-        canvasWidth,
-        canvasHeight,
-      } = this._getCropzoneRectInfo();
+      const { rectWidth, rectHeight, rectTop, rectLeft, rectBottom, rectRight } =
+        this._getCropzoneRectInfo();
+      const bounds = this._getBounds();
 
       const resizeInfoMap = {
         tl: {
@@ -474,8 +486,8 @@ const Cropzone = fabric.util.createClass(
           height: rectBottom - y,
           leftMaker: (newWidth) => rectRight - newWidth,
           topMaker: (newHeight) => rectBottom - newHeight,
-          maxWidth: rectRight,
-          maxHeight: rectBottom,
+          maxWidth: rectRight - bounds.left,
+          maxHeight: rectBottom - bounds.top,
           scaleTo: getScaleBasis(rectLeft - x, rectTop - y),
         },
         tr: {
@@ -483,8 +495,8 @@ const Cropzone = fabric.util.createClass(
           height: rectBottom - y,
           leftMaker: () => rectLeft,
           topMaker: (newHeight) => rectBottom - newHeight,
-          maxWidth: canvasWidth - rectLeft,
-          maxHeight: rectBottom,
+          maxWidth: bounds.right - rectLeft,
+          maxHeight: rectBottom - bounds.top,
           scaleTo: getScaleBasis(x - rectRight, rectTop - y),
         },
         mt: {
@@ -492,8 +504,8 @@ const Cropzone = fabric.util.createClass(
           height: rectBottom - y,
           leftMaker: () => rectLeft,
           topMaker: (newHeight) => rectBottom - newHeight,
-          maxWidth: canvasWidth - rectLeft,
-          maxHeight: rectBottom,
+          maxWidth: bounds.right - rectLeft,
+          maxHeight: rectBottom - bounds.top,
           scaleTo: 'height',
         },
         ml: {
@@ -501,8 +513,8 @@ const Cropzone = fabric.util.createClass(
           height: rectHeight,
           leftMaker: (newWidth) => rectRight - newWidth,
           topMaker: () => rectTop,
-          maxWidth: rectRight,
-          maxHeight: canvasHeight - rectTop,
+          maxWidth: rectRight - bounds.left,
+          maxHeight: bounds.bottom - rectTop,
           scaleTo: 'width',
         },
         mr: {
@@ -510,8 +522,8 @@ const Cropzone = fabric.util.createClass(
           height: rectHeight,
           leftMaker: () => rectLeft,
           topMaker: () => rectTop,
-          maxWidth: canvasWidth - rectLeft,
-          maxHeight: canvasHeight - rectTop,
+          maxWidth: bounds.right - rectLeft,
+          maxHeight: bounds.bottom - rectTop,
           scaleTo: 'width',
         },
         mb: {
@@ -519,8 +531,8 @@ const Cropzone = fabric.util.createClass(
           height: y - rectTop,
           leftMaker: () => rectLeft,
           topMaker: () => rectTop,
-          maxWidth: canvasWidth - rectLeft,
-          maxHeight: canvasHeight - rectTop,
+          maxWidth: bounds.right - rectLeft,
+          maxHeight: bounds.bottom - rectTop,
           scaleTo: 'height',
         },
         bl: {
@@ -528,8 +540,8 @@ const Cropzone = fabric.util.createClass(
           height: y - rectTop,
           leftMaker: (newWidth) => rectRight - newWidth,
           topMaker: () => rectTop,
-          maxWidth: rectRight,
-          maxHeight: canvasHeight - rectTop,
+          maxWidth: rectRight - bounds.left,
+          maxHeight: bounds.bottom - rectTop,
           scaleTo: getScaleBasis(rectLeft - x, y - rectBottom),
         },
         br: {
@@ -537,8 +549,8 @@ const Cropzone = fabric.util.createClass(
           height: y - rectTop,
           leftMaker: () => rectLeft,
           topMaker: () => rectTop,
-          maxWidth: canvasWidth - rectLeft,
-          maxHeight: canvasHeight - rectTop,
+          maxWidth: bounds.right - rectLeft,
+          maxHeight: bounds.bottom - rectTop,
           scaleTo: getScaleBasis(x - rectRight, y - rectBottom),
         },
       };
@@ -551,7 +563,14 @@ const Cropzone = fabric.util.createClass(
      * @returns {boolean}
      */
     isValid() {
-      return this.left >= 0 && this.top >= 0 && this.width > 0 && this.height > 0;
+      if (this.visible === false) {
+        return false;
+      }
+      const bounds = this._getBounds();
+
+      return (
+        this.left >= bounds.left && this.top >= bounds.top && this.width > 0 && this.height > 0
+      );
     },
 
     /**
