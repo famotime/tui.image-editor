@@ -3,22 +3,26 @@ import { render } from '@testing-library/react';
 import ImageEditor from '../src/index';
 import TuiImageEditor from 'tui-image-editor';
 
-// Mock tui-image-editor
-jest.mock('tui-image-editor', () => {
-  const MockImageEditor = jest.fn().mockImplementation(() => {
-    return {
-      on: jest.fn(),
-      off: jest.fn(),
-      destroy: jest.fn(),
-    };
-  });
-  MockImageEditor.localeZhCN = { Crop: '裁剪' };
-  MockImageEditor.FEATURE_FLAGS = { menus: {}, helpMenus: {}, panels: {} };
-  MockImageEditor.isMenuEnabled = jest.fn(() => true);
-  MockImageEditor.getEnabledMenus = jest.fn(() => ['crop']);
+// Mock tui-image-editor（virtual: true 确保未预先构建核心包 dist 时也可独立运行单测）
+jest.mock(
+  'tui-image-editor',
+  () => {
+    const MockImageEditor = jest.fn().mockImplementation(() => {
+      return {
+        on: jest.fn(),
+        off: jest.fn(),
+        destroy: jest.fn(),
+      };
+    });
+    MockImageEditor.localeZhCN = { Crop: '裁剪' };
+    MockImageEditor.FEATURE_FLAGS = { menus: {}, helpMenus: {}, panels: {} };
+    MockImageEditor.isMenuEnabled = jest.fn(() => true);
+    MockImageEditor.getEnabledMenus = jest.fn(() => ['crop']);
 
-  return MockImageEditor;
-});
+    return MockImageEditor;
+  },
+  { virtual: true }
+);
 
 describe('ImageEditor Component', () => {
   beforeEach(() => {

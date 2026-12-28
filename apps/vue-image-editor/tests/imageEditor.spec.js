@@ -5,28 +5,33 @@ import Vue from 'vue';
 import { parseComponent, compileToFunctions } from 'vue-template-compiler';
 import { transformSync } from '@babel/core';
 
-jest.mock('tui-image-editor', () => {
-  return jest.fn().mockImplementation(() => {
-    const handlers = {};
+// virtual: true 确保未预先构建核心包 dist 时也可独立运行单测
+jest.mock(
+  'tui-image-editor',
+  () => {
+    return jest.fn().mockImplementation(() => {
+      const handlers = {};
 
-    return {
-      on: jest.fn((event, fn) => {
-        handlers[event] = fn;
-      }),
-      off: jest.fn((event, fn) => {
-        if (handlers[event] === fn) {
-          delete handlers[event];
-        }
-      }),
-      destroy: jest.fn(),
-      flipX: jest.fn(() => 'flipped'),
-      ui: {
-        submenu: jest.fn(() => 'submenu-res'),
-      },
-      _handlers: handlers,
-    };
-  });
-});
+      return {
+        on: jest.fn((event, fn) => {
+          handlers[event] = fn;
+        }),
+        off: jest.fn((event, fn) => {
+          if (handlers[event] === fn) {
+            delete handlers[event];
+          }
+        }),
+        destroy: jest.fn(),
+        flipX: jest.fn(() => 'flipped'),
+        ui: {
+          submenu: jest.fn(() => 'submenu-res'),
+        },
+        _handlers: handlers,
+      };
+    });
+  },
+  { virtual: true }
+);
 
 function loadVueImageEditorComponent() {
   const sfcPath = path.resolve(__dirname, '../src/ImageEditor.vue');
