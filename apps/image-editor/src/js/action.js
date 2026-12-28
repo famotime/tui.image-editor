@@ -269,6 +269,11 @@ export default {
           this.startDrawingMode('ICON');
           this.setDrawingIcon(iconType, iconColor);
         },
+        setIconModeSelectable: () => {
+          if (this._graphics && this._graphics.setIconModeSelectable) {
+            this._graphics.setIconModeSelectable();
+          }
+        },
         endHandMode: () => {
           if (
             this._graphics &&

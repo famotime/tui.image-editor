@@ -286,6 +286,7 @@ describe('UI Submenus', () => {
       cancelAddIcon: jest.fn(),
       changeColor: jest.fn(),
       changeSelectableAll: jest.fn(),
+      setIconModeSelectable: jest.fn(),
       discardSelection: jest.fn(),
       stopDrawingMode: jest.fn(),
       endHandMode: jest.fn(),
@@ -295,12 +296,15 @@ describe('UI Submenus', () => {
     iconUi.addEvent(iconActions);
     iconUi.changeStartMode();
     expect(iconActions.endHandMode).toHaveBeenCalledTimes(1);
-    expect(iconActions.changeSelectableAll).toHaveBeenCalledWith(true);
+    expect(iconActions.setIconModeSelectable).toHaveBeenCalledTimes(1);
 
     iconEl.querySelector('.tie-icon-add-button [data-icontype="icon-star"]').click();
     expect(iconActions.endHandMode).toHaveBeenCalledTimes(2);
-    expect(iconActions.changeSelectableAll).toHaveBeenLastCalledWith(true);
+    expect(iconActions.setIconModeSelectable).toHaveBeenCalledTimes(2);
     expect(iconActions.addIcon).toHaveBeenLastCalledWith('icon-star', expect.any(String));
+
+    iconEl.querySelector('.tie-icon-add-button [data-icontype="icon-star"]').click();
+    expect(iconActions.cancelAddIcon).toHaveBeenCalled();
 
     iconUi.destroy();
     expect(iconUi._els).toBeNull();

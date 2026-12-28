@@ -1982,6 +1982,23 @@ class Graphics {
   }
 
   /**
+   * Keep unlocked icons selectable in icon mode while locking other objects
+   */
+  setIconModeSelectable() {
+    this._canvas.forEachObject((obj) => {
+      if (obj.locked || obj.__isLayerLocked) {
+        obj.selectable = false;
+        obj.evented = false;
+
+        return;
+      }
+      const isEditableIcon = obj.get('type') === 'icon';
+      obj.selectable = isEditableIcon;
+      obj.hoverCursor = isEditableIcon ? 'move' : 'crosshair';
+    });
+  }
+
+  /**
    * Return object's properties
    * @param {fabric.Object} obj - fabric object
    * @returns {Object} properties object

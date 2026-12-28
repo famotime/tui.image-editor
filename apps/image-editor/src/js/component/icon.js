@@ -84,9 +84,13 @@ class Icon extends Component {
    */
   start() {
     const canvas = this.getCanvas();
-    const activeObject = canvas.getActiveObject();
-    const isHandMode = this.graphics && this.graphics.getZoomMode() === zoomModes.HAND;
+    const isHandMode = this._isHandMode();
 
+    if (!isHandMode && this.graphics && this.graphics.setIconModeSelectable) {
+      this.graphics.setIconModeSelectable();
+    }
+
+    const activeObject = canvas.getActiveObject();
     if (!isHandMode) {
       canvas.defaultCursor =
         activeObject && activeObject.selectable !== false ? 'default' : 'crosshair';

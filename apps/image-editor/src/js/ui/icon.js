@@ -131,6 +131,18 @@ class Icon extends Submenu {
   }
 
   /**
+   * 仅保持未锁定图标可选中，防止在图像或其他对象上拖动时误拖动对象
+   * @private
+   */
+  _applyIconModeSelectable() {
+    if (this.actions.setIconModeSelectable) {
+      this.actions.setIconModeSelectable();
+    } else if (this.actions.changeSelectableAll) {
+      this.actions.changeSelectableAll(false);
+    }
+  }
+
+  /**
    * Executed when the menu starts.
    */
   changeStartMode() {
@@ -143,7 +155,7 @@ class Icon extends Submenu {
     const type = this.savedIconType || 'icon-arrow';
     this.iconType = type;
     this._els.addIconButton.classList.add(type);
-    this.actions.changeSelectableAll(true);
+    this._applyIconModeSelectable();
     this.actions.addIcon(type, this._els.iconColorpicker.color);
   }
 
@@ -159,6 +171,7 @@ class Icon extends Submenu {
       if (this.actions.endHandMode) {
         this.actions.endHandMode();
       }
+      this._applyIconModeSelectable();
       this.actions.addIcon(this.iconType, color);
     }
     this._fireConfigChanged();
@@ -179,13 +192,13 @@ class Icon extends Submenu {
       if (this.actions.endHandMode) {
         this.actions.endHandMode();
       }
-      this.actions.changeSelectableAll(true);
       this._els.addIconButton.classList.remove(this.iconType);
       this._els.addIconButton.classList.add(iconType);
 
       if (this.iconType === iconType) {
         this.changeStandbyMode();
       } else {
+        this._applyIconModeSelectable();
         this.actions.addIcon(iconType, iconColor);
         this.iconType = iconType;
         this.savedIconType = iconType;

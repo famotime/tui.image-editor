@@ -177,6 +177,30 @@ describe('Icon', () => {
       });
     });
 
+    it('should draw a new icon on mousedown over a selectable image layer after start()', () => {
+      const imageLayer = new fabric.Image(document.createElement('canvas'));
+      imageLayer.set({ selectable: true, evented: true });
+      canvas.add(imageLayer);
+      canvas.setActiveObject(imageLayer);
+
+      icon.setStates('arrow', '#ff0000');
+      icon.start();
+
+      expect(imageLayer.selectable).toBe(false);
+      expect(imageLayer.hoverCursor).toBe('crosshair');
+      expect(canvas.defaultCursor).toBe('crosshair');
+
+      const addSpy = jest.spyOn(icon, 'add');
+      jest.spyOn(canvas, 'getPointer').mockReturnValue({ x: 80, y: 90 });
+      icon._onFabricMouseDown({ e: {}, target: imageLayer });
+
+      expect(addSpy).toHaveBeenCalledWith('arrow', {
+        left: 80,
+        top: 90,
+        fill: '#ff0000',
+      });
+    });
+
     it('should not draw a new icon when in hand/pan mode or grab cursor state', () => {
       icon.setStates('arrow', '#000000');
       icon.start();

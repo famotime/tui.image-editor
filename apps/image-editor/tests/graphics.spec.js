@@ -466,4 +466,30 @@ describe('Graphics', () => {
       expect(textObj.hoverCursor).toBe('crosshair');
     });
   });
+
+  describe('Icon Mode Selectable Control', () => {
+    it('setIconModeSelectable should keep unlocked icons selectable and lock image/shape/text/locked objects', () => {
+      canvas = graphics.getCanvas();
+      const iconObj = new fabric.Path('M 0 0 L 10 10 Z', { type: 'icon' });
+      const lockedIcon = new fabric.Path('M 0 0 L 10 10 Z', { type: 'icon', locked: true });
+      const imageObj = new fabric.Image(document.createElement('canvas'));
+      const rect = new fabric.Rect({ width: 50, height: 50 });
+      const textObj = new fabric.IText('hello');
+
+      canvas.add(iconObj, lockedIcon, imageObj, rect, textObj);
+
+      graphics.setIconModeSelectable();
+
+      expect(iconObj.selectable).toBe(true);
+      expect(iconObj.hoverCursor).toBe('move');
+      expect(lockedIcon.selectable).toBe(false);
+      expect(lockedIcon.evented).toBe(false);
+      expect(imageObj.selectable).toBe(false);
+      expect(imageObj.hoverCursor).toBe('crosshair');
+      expect(rect.selectable).toBe(false);
+      expect(rect.hoverCursor).toBe('crosshair');
+      expect(textObj.selectable).toBe(false);
+      expect(textObj.hoverCursor).toBe('crosshair');
+    });
+  });
 });
