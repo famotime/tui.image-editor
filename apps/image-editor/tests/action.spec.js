@@ -528,14 +528,28 @@ describe('UI', () => {
         expect(changeHelpButtonEnabledSpy).toHaveBeenNthCalledWith(2, 'deleteAll', true);
       });
 
-      it('should be enabled when objectActivated target is cropzone', () => {
+      it('should be enabled when objectActivated target is cropzone with a valid rect', () => {
         const changeApplyButtonStatusSpy = jest.spyOn(
           imageEditorMock.ui.crop,
           'changeApplyButtonStatus'
         );
+        jest
+          .spyOn(imageEditorMock, 'getCropzoneRect')
+          .mockReturnValue({ left: 0, top: 0, width: 100, height: 100 });
         imageEditorMock.fire('objectActivated', { id: 1, type: 'cropzone' });
 
         expect(changeApplyButtonStatusSpy).toHaveBeenCalledWith(true);
+      });
+
+      it('should be disabled when objectActivated target is cropzone without a valid rect', () => {
+        const changeApplyButtonStatusSpy = jest.spyOn(
+          imageEditorMock.ui.crop,
+          'changeApplyButtonStatus'
+        );
+        jest.spyOn(imageEditorMock, 'getCropzoneRect').mockReturnValue(null);
+        imageEditorMock.fire('objectActivated', { id: 1, type: 'cropzone' });
+
+        expect(changeApplyButtonStatusSpy).toHaveBeenCalledWith(false);
       });
 
       it('should be changed to shape if the target of objectActivated is shape and the existing menu is not shape', () => {
