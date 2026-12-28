@@ -17,10 +17,18 @@ fs.readFile(declareFilePath, 'utf8', function (error, data) {
     throw error;
   }
 
-  declareRows = data.toString().split('\n');
-  declareRows.splice(0, 2, TS_BANNER);
+  declareRows = data.toString().split(/\r?\n/);
+  var eol = data.indexOf('\r\n') !== -1 ? '\r\n' : '\n';
+  var nextRows = declareRows.slice();
+  nextRows.splice(0, 2, TS_BANNER.split('\n')[0], TS_BANNER.split('\n')[1]);
+  var nextContent = nextRows.join(eol);
 
-  fs.writeFile(declareFilePath, declareRows.join('\n'), 'utf8', function (error) {
+  if (nextContent === data) {
+    console.log('Typescript banner is already up to date.');
+    return;
+  }
+
+  fs.writeFile(declareFilePath, nextContent, 'utf8', function (error) {
     if (error) {
       throw error;
     }

@@ -1,0 +1,168 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "目标版本号（如 v3.16.0 或 3.16.0）"
+        required: true
+        type: string
+      draft:
+        description: "是否仅生成 Draft 草稿（审核后在 GitHub 手动发布）"
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Verify, Build & Create Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release metadata
+        id: meta
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_DRAFT: ${{ inputs.draft }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            RAW="$(echo "$INPUT_VERSION" | xargs)"
+            TAG="v${RAW#v}"
+            IS_DRAFT="$INPUT_DRAFT"
+          else
+            TAG="$REF_NAME"
+            IS_DRAFT="false"
+          fi
+
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
+            echo "❌ 无效的版本号格式: $TAG (示例: v3.16.0 或 v3.16.0-beta.1)"
+            exit 1
+          fi
+
+          if [[ "$TAG" =~ -(alpha|beta|rc) ]]; then
+            IS_PRE="true"
+          else
+            IS_PRE="false"
+          fi
+
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "is_draft=$IS_DRAFT" >> "$GITHUB_OUTPUT"
+          echo "is_prerelease=$IS_PRE" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Verify version consistency across monorepo
+        shell: bash
+        env:
+          EXPECTED_VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const expected = process.env.EXPECTED_VERSION;
+            const targets = [
+              ["lerna.json", (d) => d.version],
+              ["apps/image-editor/package.json", (d) => d.version],
+              ["apps/react-image-editor/package.json", (d) => d.version],
+              ["apps/vue-image-editor/package.json", (d) => d.version],
+            ];
+            const mismatches = [];
+            for (const [file, getter] of targets) {
+              const actual = getter(JSON.parse(fs.readFileSync(file, "utf8")));
+              if (actual !== expected) {
+                mismatches.push(`${file}: 实际 ${actual}, 预期 ${expected}`);
+              }
+            }
+            if (mismatches.length > 0) {
+              console.error("❌ 版本号不一致，已阻断发布：\n" + mismatches.join("\n"));
+              process.exit(1);
+            }
+            console.log(`✅ 全仓版本号一致性校验通过: v${expected}`);
+          '
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test release scripts
+        run: npm run test:scripts
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run test:types
+
+      - name: Run unit tests
+        run: npm test
+        env:
+          CI: true
+
+      - name: Build all packages
+        run: npm run build
+
+      - name: Verify build leaves working tree clean
+        run: git diff --exit-code
+
+      - name: Extract Release Notes from CHANGELOG.md
+        env:
+          TARGET_TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          node scripts/extract-changelog.mjs "$TARGET_TAG" --out RELEASE_NOTES.md
+
+      - name: Package release artifacts
+        shell: bash
+        env:
+          TARGET_TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          rm -rf release-artifacts
+          mkdir -p release-artifacts
+
+          (cd apps/image-editor && npm pack --pack-destination "$GITHUB_WORKSPACE/release-artifacts")
+          (cd apps/react-image-editor && npm pack --pack-destination "$GITHUB_WORKSPACE/release-artifacts")
+          (cd apps/vue-image-editor && npm pack --pack-destination "$GITHUB_WORKSPACE/release-artifacts")
+
+          STAGE_DIR="$(mktemp -d)"
+          mkdir -p "$STAGE_DIR/dist"
+          cp -r apps/image-editor/dist/. "$STAGE_DIR/dist/"
+          cp apps/image-editor/index.d.ts "$STAGE_DIR/"
+          cp apps/image-editor/package.json "$STAGE_DIR/"
+          (cd "$STAGE_DIR" && zip -r "$GITHUB_WORKSPACE/release-artifacts/tui-image-editor-dist-${TARGET_TAG}.zip" .)
+          rm -rf "$STAGE_DIR"
+
+          (cd release-artifacts && sha256sum *.tgz *.zip > SHA256SUMS.txt)
+          ls -lh release-artifacts
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Release ${{ steps.meta.outputs.tag }}
+          body_path: RELEASE_NOTES.md
+          prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
+          draft: ${{ steps.meta.outputs.is_draft == 'true' }}
+          files: release-artifacts/*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
