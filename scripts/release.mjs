@@ -18,13 +18,40 @@ const VUE_PKG_PATH = path.join(ROOT_DIR, 'apps/vue-image-editor/package.json');
 const DTS_PATH = path.join(ROOT_DIR, 'apps/image-editor/index.d.ts');
 const ROOT_PKG_PATH = path.join(ROOT_DIR, 'package.json');
 
-const NPM_CMD = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-
 function run(cmd, args, options = {}) {
   return execFileSync(cmd, args, {
     cwd: ROOT_DIR,
     encoding: 'utf8',
+    shell: options.shell ?? false,
     stdio: options.capture ? ['ignore', 'pipe', 'pipe'] : 'inherit',
+  });
+}
+
+function resolveNpmCliPath() {
+  if (process.env.npm_execpath && fs.existsSync(process.env.npm_execpath)) {
+    return process.env.npm_execpath;
+  }
+  const bundledCli = path.join(
+    path.dirname(process.execPath),
+    'node_modules',
+    'npm',
+    'bin',
+    'npm-cli.js'
+  );
+  if (fs.existsSync(bundledCli)) {
+    return bundledCli;
+  }
+  return null;
+}
+
+function runNpm(args, options = {}) {
+  const npmCli = resolveNpmCliPath();
+  if (npmCli) {
+    return run(process.execPath, [npmCli, ...args], options);
+  }
+  return run(process.platform === 'win32' ? 'npm.cmd' : 'npm', args, {
+    ...options,
+    shell: process.platform === 'win32',
   });
 }
 
@@ -163,7 +190,7 @@ function syncVersionFiles(version) {
   );
   fs.writeFileSync(DTS_PATH, rows.join(eol), 'utf8');
 
-  run(NPM_CMD, ['install', '--package-lock-only', '--ignore-scripts']);
+  runNpm(['install', '--package-lock-only', '--ignore-scripts']);
 }
 
 function printDraftFallback(tag) {
@@ -294,9 +321,9 @@ async function main() {
     if (!options.skipChecks) {
       console.log('\n正在执行本地质量门禁...');
       run('node', ['--test', 'scripts/extract-changelog.test.mjs']);
-      run(NPM_CMD, ['run', 'lint']);
-      run(NPM_CMD, ['run', 'test:types']);
-      run(NPM_CMD, ['test']);
+      runNpm(['run', 'lint']);
+      runNpm(['run', 'test:types']);
+      runNpm(['test']);
     }
 
     // 6. 同步版本文件并提交
