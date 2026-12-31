@@ -10,6 +10,7 @@ import commandFactory from '@/factory/command';
 import Graphics from '@/graphics';
 import { bindEvents } from '@/eventBinder';
 import { calcLayersBoundingBox, isArtboardFittedToBox } from '@/helper/artboardClipHelper';
+import { computeTrimOverlapPlan, resolveArrangeTargets } from '@/helper/stitchHelper';
 import { makeSelectionUndoData, makeSelectionUndoDatum } from '@/helper/selectionModifyHelper';
 import { getObjectType, includes } from '@/util';
 import {
@@ -2245,6 +2246,27 @@ class ImageEditor {
    */
   alignLayers(alignType, targetIds = null) {
     return this.execute(commands.ARRANGE_LAYERS, 'align', { alignType, targetIds });
+  }
+
+  /**
+   * Non-destructively trim overflowing portions of aligned images to their common overlapping short edge
+   * @param {Object} [options] - { axis?: 'horizontal'|'vertical'|null, targetIds?: Array, fitArtboard?: boolean }
+   * @returns {Promise}
+   */
+  trimOverlapLayers(options = {}) {
+    const canvas = this._graphics ? this._graphics.getCanvas() : null;
+    const targets = resolveArrangeTargets(canvas, options.targetIds || null, true);
+    const plan = computeTrimOverlapPlan(targets, options.axis || null);
+    if (plan.status !== 'ready') {
+      return Promise.resolve({
+        trimmed: false,
+        status: plan.status,
+        axis: plan.axis,
+        targetSize: plan.targetSize,
+      });
+    }
+
+    return this.execute(commands.ARRANGE_LAYERS, 'trimOverlap', options);
   }
 
   /**

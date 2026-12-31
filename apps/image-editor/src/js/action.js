@@ -3,7 +3,11 @@ import extend from 'tui-code-snippet/object/extend';
 import Imagetracer from '@/helper/imagetracer';
 import { attachArrowListeners } from '@/helper/arrowDrawHelper';
 import { isManageableLayerObject } from '@/helper/artboardClipHelper';
-import { getStitchableImageLayers } from '@/helper/stitchHelper';
+import {
+  computeTrimOverlapPlan,
+  getStitchableImageLayers,
+  resolveArrangeTargets,
+} from '@/helper/stitchHelper';
 import {
   isSupportFileApi,
   base64ToBlob,
@@ -78,6 +82,12 @@ export default {
     const onEndUndoRedo = (result) => {
       setAngleRangeBarOnAction(result);
       setFilterStateRangeBarOnAction(result);
+      if (this.ui && this.ui.resizeEditor) {
+        this.ui.resizeEditor();
+      }
+      if (this.ui && this.ui.layer) {
+        this.ui.layer.refresh();
+      }
       if (this.ui && this.ui.submenu === 'stitch' && this.ui.stitch) {
         this.ui.stitch.syncState();
       }
@@ -1394,6 +1404,24 @@ export default {
             return res;
           });
         },
+        getTrimOverlapPlan: (preferredAxis = null) => {
+          const canvas = getCanvas();
+          const targets = resolveArrangeTargets(canvas, null, true);
+
+          return computeTrimOverlapPlan(targets, preferredAxis);
+        },
+        trimOverlapLayers: (options = {}) => {
+          this.stopDrawingMode();
+
+          return this.trimOverlapLayers(options).then((res) => {
+            if (this.ui && this.ui.resizeEditor) {
+              this.ui.resizeEditor();
+            }
+            refreshPanels();
+
+            return res;
+          });
+        },
       },
       this._commonAction()
     );
@@ -1553,11 +1581,13 @@ export default {
         onEditContextChange: (handler) => {
           if (this._graphics && this._graphics.on) {
             this._graphics.on('editContextChanged', handler);
+            this._graphics.on(eventNames.ARTBOARD_CHANGED, handler);
           }
         },
         offEditContextChange: (handler) => {
           if (this._graphics && this._graphics.off) {
             this._graphics.off('editContextChanged', handler);
+            this._graphics.off(eventNames.ARTBOARD_CHANGED, handler);
           }
         },
         getCanvas: () => (this._graphics ? this._graphics.getCanvas() : null),

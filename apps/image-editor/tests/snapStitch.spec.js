@@ -14,6 +14,7 @@ import {
 import {
   computeAlignDeltas,
   computeStitchLayout,
+  computeTrimOverlapPlan,
   getStitchableImageLayers,
 } from '@/helper/stitchHelper';
 
@@ -152,6 +153,45 @@ describe('Smart Snapping & Quick Stitching Engine (Phase 3)', () => {
       const dist = computeAlignDeltas([r1, r2, r3], 'distributeH', { width: 400, height: 200 });
       // Total span 0..300 = 300; sumWidths = 120; equal gap = 90 -> r2 moves from 80 to 130 (+50)
       expect(dist[1].dx).toBeCloseTo(50, 1);
+    });
+
+    it('computes short-edge trim overlap plans for left/right/center aligned, flipped, and non-overlapping images', () => {
+      // Left-aligned vertical stack: top [0..800], bottom [0..1000] -> trim right 200px of bottom
+      const leftA = new fabric.Image(null, { originX: 'left', originY: 'top', left: 0, top: 0, width: 800, height: 200 });
+      const leftB = new fabric.Image(null, { originX: 'left', originY: 'top', left: 0, top: 200, width: 1000, height: 200 });
+      const leftPlan = computeTrimOverlapPlan([leftA, leftB], 'horizontal');
+      expect(leftPlan).toMatchObject({ status: 'ready', axis: 'horizontal', targetSize: 800 });
+      expect(leftPlan.operations).toHaveLength(1);
+      expect(leftPlan.operations[0]).toMatchObject({ obj: leftB, cropX: 0, width: 800, targetLeft: 0 });
+
+      // Right-aligned vertical stack: top [200..1000], bottom [0..1000] -> trim left 200px of bottom
+      const rightA = new fabric.Image(null, { originX: 'left', originY: 'top', left: 200, top: 0, width: 800, height: 200 });
+      const rightB = new fabric.Image(null, { originX: 'left', originY: 'top', left: 0, top: 200, width: 1000, height: 200 });
+      const rightPlan = computeTrimOverlapPlan([rightA, rightB], 'horizontal');
+      expect(rightPlan.operations[0]).toMatchObject({ obj: rightB, cropX: 200, width: 800, targetLeft: 200 });
+
+      // Horizontally flipped image: trimming screen-right excess advances cropX instead of keeping cropX=0
+      const flippedB = new fabric.Image(null, {
+        originX: 'left',
+        originY: 'top',
+        left: 0,
+        top: 200,
+        width: 1000,
+        height: 200,
+        flipX: true,
+      });
+      const flippedPlan = computeTrimOverlapPlan([leftA, flippedB], 'horizontal');
+      expect(flippedPlan.operations[0]).toMatchObject({ obj: flippedB, cropX: 200, width: 800, targetLeft: 0 });
+
+      // Disjoint on target axis -> noOverlap
+      const disjointA = new fabric.Image(null, { originX: 'left', originY: 'top', left: 0, top: 0, width: 100, height: 100 });
+      const disjointB = new fabric.Image(null, { originX: 'left', originY: 'top', left: 200, top: 200, width: 100, height: 100 });
+      expect(computeTrimOverlapPlan([disjointA, disjointB], 'horizontal').status).toBe('noOverlap');
+
+      // Already equal width -> alreadyAligned
+      const eqA = new fabric.Image(null, { originX: 'left', originY: 'top', left: 0, top: 0, width: 200, height: 100 });
+      const eqB = new fabric.Image(null, { originX: 'left', originY: 'top', left: 0, top: 100, width: 200, height: 150 });
+      expect(computeTrimOverlapPlan([eqA, eqB], 'horizontal').status).toBe('alreadyAligned');
     });
   });
 
@@ -342,12 +382,12 @@ describe('Smart Snapping & Quick Stitching Engine (Phase 3)', () => {
         expect.arrayContaining([img1, img2, img3])
       );
 
-      // Persists gap & normalize config but does not save stitch as auto-restored activeMenu
+      // Persists sizeMode & gap config but does not save stitch as auto-restored activeMenu
       const gapInput = editorEl.querySelector('.tie-stitch-gap-input');
       gapInput.value = '16';
       gapInput.dispatchEvent(new Event('change', { bubbles: true }));
       const persisted = editor.getPersistentConfig();
-      expect(persisted.tools.stitch).toEqual({ normalize: true, gap: 16 });
+      expect(persisted.tools.stitch).toEqual({ sizeMode: 'matchFirst', normalize: true, gap: 16 });
       expect(persisted.activeMenu).not.toBe('stitch');
     });
 
@@ -396,6 +436,79 @@ describe('Smart Snapping & Quick Stitching Engine (Phase 3)', () => {
 
       expect(canvas.getObjects()).toHaveLength(countBefore);
       expect(canvas.getObjects().some((obj) => obj.type === 'circle')).toBe(false);
+    });
+
+    it('trims overflowing aligned image to short edge non-destructively, fits artboard, and restores on single undo', async () => {
+      const canvas = editor._graphics.getCanvas();
+      const wideImg = new fabric.Image(null, { width: 300, height: 120 });
+      const narrowImg = new fabric.Image(null, { width: 200, height: 100 });
+      await editor.loadImageFromURL(wideImg, 'bottom-wide.png');
+      canvas.add(narrowImg);
+      editor._graphics.createObjectProperties(narrowImg);
+
+      // Enter stitch, choose keep-original mode, stitch vertically then align left
+      editorEl.querySelector('.tie-btn-stitch').click();
+      const modeSelect = editorEl.querySelector('.tie-stitch-size-mode-select');
+      modeSelect.value = 'none';
+      modeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+
+      editorEl.querySelector('[data-stitch="vertical"]').click();
+      await Promise.resolve();
+      await Promise.resolve();
+      editorEl.querySelector('[data-align="left"]').click();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      const trimBtn = editorEl.querySelector('[data-trim-overlap]');
+      expect(trimBtn.getAttribute('aria-disabled')).toBe('false');
+      expect(trimBtn.getAttribute('tooltip-content')).toBe('按短边裁切（裁切多余宽度至 200px）');
+
+      // Trim excess width to short edge (200px)
+      trimBtn.click();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(wideImg.width).toBeCloseTo(200, 1);
+      expect(wideImg.cropX).toBeCloseTo(0, 1);
+      expect(wideImg.__naturalWidth).toBe(300);
+      expect(editor.getArtboard()).toMatchObject({ width: 200, height: 220 });
+      expect(canvas.getActiveObject().type).toBe('activeSelection');
+      expect(trimBtn.getAttribute('aria-disabled')).toBe('true');
+      expect(trimBtn.getAttribute('tooltip-content')).toBe('图片已齐平，无需裁切');
+
+      // Single undo restores both image crop, artboard size, and layer panel artboard display
+      await editor.undo();
+      expect(wideImg.width).toBeCloseTo(300, 1);
+      expect(editor.getArtboard()).toMatchObject({ width: 300, height: 220 });
+      expect(editorEl.querySelector('.tie-layer-artboard-size-text').textContent).toBe('300 × 220');
+    });
+
+    it('supports cropToMin size mode during horizontal stitching without scaling and restores on undo', async () => {
+      const canvas = editor._graphics.getCanvas();
+      const tallImg = new fabric.Image(null, { width: 300, height: 200 });
+      const shortImg = new fabric.Image(null, { width: 200, height: 100 });
+      await editor.loadImageFromURL(tallImg, 'tall.png');
+      canvas.add(shortImg);
+      editor._graphics.createObjectProperties(shortImg);
+
+      editorEl.querySelector('.tie-btn-stitch').click();
+      const modeSelect = editorEl.querySelector('.tie-stitch-size-mode-select');
+      modeSelect.value = 'cropToMin';
+      modeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+
+      editorEl.querySelector('[data-stitch="horizontal"]').click();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(tallImg.scaleX).toBe(1);
+      expect(tallImg.scaleY).toBe(1);
+      expect(tallImg.cropY).toBeCloseTo(50, 1);
+      expect(tallImg.height).toBeCloseTo(100, 1);
+      expect(editor.getArtboard()).toMatchObject({ width: 500, height: 100 });
+
+      await editor.undo();
+      expect(tallImg.cropY).toBe(0);
+      expect(tallImg.height).toBe(200);
     });
   });
 });

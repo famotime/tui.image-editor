@@ -1,6 +1,24 @@
 import { fabric } from 'fabric';
-import { isManageableLayerObject } from '@/helper/artboardClipHelper';
+import { getObjectWorldBounds, isManageableLayerObject } from '@/helper/artboardClipHelper';
+import { getImageNaturalSize } from '@/helper/imageCropHelper';
 import { getObjectSnapBounds } from '@/helper/snapGuideHelper';
+
+const ANGLE_EPSILON = 0.01;
+const TRIM_EPSILON = 0.5;
+
+/**
+ * Determine whether an object is an unrotated image eligible for non-destructive short-edge crop
+ * @param {fabric.Object} obj - Fabric object
+ * @returns {boolean}
+ */
+export function isTrimmableImage(obj) {
+  if (!obj || obj.type !== 'image') {
+    return false;
+  }
+  const normalizedAngle = (((obj.angle || 0) % 360) + 360) % 360;
+
+  return normalizedAngle <= ANGLE_EPSILON || Math.abs(360 - normalizedAngle) <= ANGLE_EPSILON;
+}
 
 /**
  * Collect all visible, unlocked image layers ordered top-to-bottom as shown in the layer panel
@@ -88,13 +106,60 @@ function resolveNormalizedSize(sizes, normalize) {
   return null;
 }
 
+function computeCenteredCropForTarget(
+  obj,
+  isHorizontal,
+  targetCrossSize,
+  currentWidth,
+  currentHeight
+) {
+  if (!targetCrossSize || !isTrimmableImage(obj)) {
+    return null;
+  }
+  const currentCross = isHorizontal ? currentHeight : currentWidth;
+  if (currentCross <= targetCrossSize + TRIM_EPSILON) {
+    return null;
+  }
+
+  const trimTotalWorld = currentCross - targetCrossSize;
+  const trimHalfWorld = trimTotalWorld / 2;
+
+  if (isHorizontal) {
+    const scaleY = Math.abs(obj.scaleY || 1);
+    const nextCropY = (obj.cropY || 0) + trimHalfWorld / scaleY;
+    const nextHeight = Math.max(1, (obj.height || 1) - trimTotalWorld / scaleY);
+
+    return {
+      cropX: obj.cropX || 0,
+      cropY: nextCropY,
+      width: obj.width || 1,
+      height: nextHeight,
+      displayWidth: currentWidth,
+      displayHeight: targetCrossSize,
+    };
+  }
+
+  const scaleX = Math.abs(obj.scaleX || 1);
+  const nextCropX = (obj.cropX || 0) + trimHalfWorld / scaleX;
+  const nextWidth = Math.max(1, (obj.width || 1) - trimTotalWorld / scaleX);
+
+  return {
+    cropX: nextCropX,
+    cropY: obj.cropY || 0,
+    width: nextWidth,
+    height: obj.height || 1,
+    displayWidth: targetCrossSize,
+    displayHeight: currentHeight,
+  };
+}
+
 /**
  * Compute stitch layout placements for an ordered list of layers
  * @param {Array.<fabric.Object>} objects - Layers to stitch
  * @param {Object} [options] - Stitch options
  *   @param {string} [options.direction='horizontal'] - 'horizontal' | 'vertical'
  *   @param {number} [options.gap=0] - Pixel gap between stitched images
- *   @param {string} [options.normalize='none'] - 'none' | 'matchFirst' | 'matchMin' | 'matchMax'
+ *   @param {string} [options.normalize='none'] - 'none' | 'matchFirst' | 'matchMin' | 'matchMax' | 'cropToMin'
  *   @param {string} [options.crossAlign='center'] - 'start' | 'center' | 'end'
  * @returns {{placements: Array, artboardWidth: number, artboardHeight: number}|null}
  */
@@ -109,6 +174,7 @@ export function computeStitchLayout(
 
   const safeGap = Math.max(0, Number(gap) || 0);
   const isHorizontal = direction !== 'vertical';
+  const isCropToMin = normalize === 'cropToMin';
 
   const metrics = objects.map((obj) => {
     const b = getObjectSnapBounds(obj);
@@ -122,12 +188,38 @@ export function computeStitchLayout(
     };
   });
 
-  const targetCrossSize = resolveNormalizedSize(
-    metrics.map((m) => (isHorizontal ? m.height : m.width)),
-    normalize
-  );
+  const cropSizes = isCropToMin
+    ? metrics.filter((m) => isTrimmableImage(m.obj)).map((m) => (isHorizontal ? m.height : m.width))
+    : [];
+  const cropTargetCross = cropSizes.length >= 2 ? Math.min(...cropSizes) : null;
+
+  const targetCrossSize = isCropToMin
+    ? null
+    : resolveNormalizedSize(
+        metrics.map((m) => (isHorizontal ? m.height : m.width)),
+        normalize
+      );
 
   const scaledItems = metrics.map((m) => {
+    if (isCropToMin && cropTargetCross) {
+      const crop = computeCenteredCropForTarget(
+        m.obj,
+        isHorizontal,
+        cropTargetCross,
+        m.width,
+        m.height
+      );
+
+      return {
+        obj: m.obj,
+        scaleX: m.scaleX,
+        scaleY: m.scaleY,
+        width: crop ? crop.displayWidth : m.width,
+        height: crop ? crop.displayHeight : m.height,
+        crop,
+      };
+    }
+
     let ratio = 1;
     if (targetCrossSize && targetCrossSize > 0) {
       const currentCross = isHorizontal ? m.height : m.width;
@@ -140,6 +232,7 @@ export function computeStitchLayout(
       scaleY: m.scaleY * ratio,
       width: m.width * ratio,
       height: m.height * ratio,
+      crop: null,
     };
   });
 
@@ -173,6 +266,7 @@ export function computeStitchLayout(
       targetTop: top,
       scaleX: item.scaleX,
       scaleY: item.scaleY,
+      crop: item.crop,
     };
   });
 
@@ -181,6 +275,178 @@ export function computeStitchLayout(
     artboardWidth: Math.max(1, Math.round(isHorizontal ? totalMain : maxCross)),
     artboardHeight: Math.max(1, Math.round(isHorizontal ? maxCross : totalMain)),
   };
+}
+
+/**
+ * Compute non-destructive crop operation for a single image to fit a world-space interval on one axis
+ * @param {fabric.Image} img - Target unrotated image
+ * @param {'horizontal'|'vertical'} axis - Axis to trim ('horizontal' trims width, 'vertical' trims height)
+ * @param {number} spanStart - World interval start (left or top)
+ * @param {number} spanEnd - World interval end (right or bottom)
+ * @param {{left: number, top: number, width: number, height: number}} [precomputedBounds] - Optional bounds
+ * @returns {Object|null} Crop operation or null when no trim is needed
+ */
+// eslint-disable-next-line complexity
+export function computeImageCropToWorldSpan(img, axis, spanStart, spanEnd, precomputedBounds) {
+  if (!isTrimmableImage(img) || spanEnd - spanStart < 1) {
+    return null;
+  }
+  const bound = precomputedBounds || getObjectWorldBounds(img);
+
+  if (axis === 'horizontal') {
+    const trimLeftWorld = Math.max(0, spanStart - bound.left);
+    const trimRightWorld = Math.max(0, bound.left + bound.width - spanEnd);
+    if (trimLeftWorld < TRIM_EPSILON && trimRightWorld < TRIM_EPSILON) {
+      return null;
+    }
+    const scaleX = Math.abs(img.scaleX || 1);
+    const trimLeftSrc = trimLeftWorld / scaleX;
+    const trimRightSrc = trimRightWorld / scaleX;
+    const cropShift = img.flipX ? trimRightSrc : trimLeftSrc;
+
+    return {
+      obj: img,
+      cropX: (img.cropX || 0) + cropShift,
+      cropY: img.cropY || 0,
+      width: Math.max(1, (img.width || 1) - trimLeftSrc - trimRightSrc),
+      height: img.height || 1,
+      targetLeft: bound.left + trimLeftWorld,
+      targetTop: bound.top,
+    };
+  }
+
+  const trimTopWorld = Math.max(0, spanStart - bound.top);
+  const trimBottomWorld = Math.max(0, bound.top + bound.height - spanEnd);
+  if (trimTopWorld < TRIM_EPSILON && trimBottomWorld < TRIM_EPSILON) {
+    return null;
+  }
+  const scaleY = Math.abs(img.scaleY || 1);
+  const trimTopSrc = trimTopWorld / scaleY;
+  const trimBottomSrc = trimBottomWorld / scaleY;
+  const cropShift = img.flipY ? trimBottomSrc : trimTopSrc;
+
+  return {
+    obj: img,
+    cropX: img.cropX || 0,
+    cropY: (img.cropY || 0) + cropShift,
+    width: img.width || 1,
+    height: Math.max(1, (img.height || 1) - trimTopSrc - trimBottomSrc),
+    targetLeft: bound.left,
+    targetTop: bound.top + trimTopWorld,
+  };
+}
+
+function getOverlapSpan(items, axis) {
+  if (axis === 'horizontal') {
+    const start = Math.max(...items.map((item) => item.bound.left));
+    const end = Math.min(...items.map((item) => item.bound.left + item.bound.width));
+
+    return { start, end, size: end - start };
+  }
+  const start = Math.max(...items.map((item) => item.bound.top));
+  const end = Math.min(...items.map((item) => item.bound.top + item.bound.height));
+
+  return { start, end, size: end - start };
+}
+
+function inferTrimAxis(items, preferredAxis) {
+  if (preferredAxis === 'horizontal' || preferredAxis === 'vertical') {
+    return preferredAxis;
+  }
+  const centerXs = items.map((item) => item.bound.left + item.bound.width / 2);
+  const centerYs = items.map((item) => item.bound.top + item.bound.height / 2);
+  const spanX = Math.max(...centerXs) - Math.min(...centerXs);
+  const spanY = Math.max(...centerYs) - Math.min(...centerYs);
+  const primaryAxis = spanX >= spanY ? 'vertical' : 'horizontal';
+  const fallbackAxis = primaryAxis === 'vertical' ? 'horizontal' : 'vertical';
+
+  const primarySpan = getOverlapSpan(items, primaryAxis);
+  if (primarySpan.size >= 1) {
+    return primaryAxis;
+  }
+  const fallbackSpan = getOverlapSpan(items, fallbackAxis);
+
+  return fallbackSpan.size >= 1 ? fallbackAxis : primaryAxis;
+}
+
+/**
+ * Compute short-edge trim plan along the common overlapping interval of aligned images
+ * @param {Array.<fabric.Object>} objects - Candidate objects
+ * @param {'horizontal'|'vertical'|null} [preferredAxis=null] - Preferred trim axis from last align/stitch
+ * @returns {{status: 'ready'|'insufficient'|'noOverlap'|'alreadyAligned', axis: 'horizontal'|'vertical'|null, targetSize: number, spanStart: number, spanEnd: number, operations: Array}}
+ */
+export function computeTrimOverlapPlan(objects, preferredAxis = null) {
+  const images = Array.isArray(objects) ? objects.filter(isTrimmableImage) : [];
+  if (images.length < 2) {
+    return {
+      status: 'insufficient',
+      axis: preferredAxis,
+      targetSize: 0,
+      spanStart: 0,
+      spanEnd: 0,
+      operations: [],
+    };
+  }
+
+  const items = images.map((obj) => ({ obj, bound: getObjectWorldBounds(obj) }));
+  const axis = inferTrimAxis(items, preferredAxis);
+  const span = getOverlapSpan(items, axis);
+
+  if (span.size < 1) {
+    return {
+      status: 'noOverlap',
+      axis,
+      targetSize: 0,
+      spanStart: span.start,
+      spanEnd: span.end,
+      operations: [],
+    };
+  }
+
+  const operations = items
+    .map(({ obj, bound }) => computeImageCropToWorldSpan(obj, axis, span.start, span.end, bound))
+    .filter(Boolean);
+
+  if (operations.length === 0) {
+    return {
+      status: 'alreadyAligned',
+      axis,
+      targetSize: Math.max(1, Math.round(span.size)),
+      spanStart: span.start,
+      spanEnd: span.end,
+      operations: [],
+    };
+  }
+
+  return {
+    status: 'ready',
+    axis,
+    targetSize: Math.max(1, Math.round(span.size)),
+    spanStart: span.start,
+    spanEnd: span.end,
+    operations,
+  };
+}
+
+/**
+ * Apply non-destructive crop props while caching natural dimensions for later crop-edit recovery
+ * @param {fabric.Image} img - Target image
+ * @param {{cropX: number, cropY: number, width: number, height: number}} crop - Crop props
+ */
+export function applyNonDestructiveCrop(img, crop) {
+  if (!img || !crop) {
+    return;
+  }
+  getImageNaturalSize(img);
+  img.set({
+    cropX: crop.cropX,
+    cropY: crop.cropY,
+    width: crop.width,
+    height: crop.height,
+  });
+  if (img.setCoords) {
+    img.setCoords();
+  }
 }
 
 /**

@@ -18,7 +18,11 @@ export default ({ locale, makeSvgIcon }) => {
   const alignLabel = locale.localize('Align');
   const horizontalLabel = locale.localize('Horizontal Stitch');
   const verticalLabel = locale.localize('Vertical Stitch');
-  const matchSizeLabel = locale.localize('Match Size');
+  const sizeModeLabel = locale.localize('Size Mode');
+  const scaleToFitLabel = locale.localize('Scale to Fit');
+  const cropShortEdgeLabel = locale.localize('Crop Short Edge');
+  const keepOriginalLabel = locale.localize('Keep Original');
+  const trimShortEdgeLabel = locale.localize('Trim to Short Edge');
   const gapLabel = locale.localize('Gap');
 
   const alignButtonsHtml = ALIGN_ITEMS.map(([type, labelKey, iconName]) => {
@@ -74,9 +78,13 @@ export default ({ locale, makeSvgIcon }) => {
         <div></div>
       </li>
       <li class="tie-stitch-options-group">
-        <label class="tie-stitch-opt-check">
-          <input type="checkbox" class="tie-stitch-normalize-input" checked />
-          <span>${matchSizeLabel}</span>
+        <label class="tie-stitch-opt-mode">
+          <span>${sizeModeLabel}</span>
+          <select class="tie-stitch-size-mode-select" aria-label="${sizeModeLabel}">
+            <option value="matchFirst" selected>${scaleToFitLabel}</option>
+            <option value="cropToMin">${cropShortEdgeLabel}</option>
+            <option value="none">${keepOriginalLabel}</option>
+          </select>
         </label>
         <label class="tie-stitch-opt-gap">
           <span>${gapLabel}</span>
@@ -89,6 +97,16 @@ export default ({ locale, makeSvgIcon }) => {
       </li>
       <li class="tie-stitch-align-group" role="group" aria-label="${alignLabel}">
         ${alignButtonsHtml}
+        <button
+          type="button"
+          class="tui-image-editor-button tie-trim-overlap-btn"
+          data-trim-overlap="true"
+          tooltip-content="${trimShortEdgeLabel}"
+          aria-label="${trimShortEdgeLabel}"
+        >
+          <div aria-hidden="true">${makeSvgIcon(['normal', 'active'], 'trim-overlap', true)}</div>
+          <label>${trimShortEdgeLabel}</label>
+        </button>
       </li>
     </ul>
   `;

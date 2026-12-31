@@ -391,11 +391,23 @@ declare namespace tuiImageEditor {
     public stitchLayers(options?: {
       direction?: 'horizontal' | 'vertical';
       gap?: number;
-      normalize?: 'none' | 'matchFirst' | 'matchMin' | 'matchMax';
+      normalize?: 'none' | 'matchFirst' | 'matchMin' | 'matchMax' | 'cropToMin';
       crossAlign?: 'start' | 'center' | 'end';
       fitArtboard?: boolean;
       targetIds?: Array<string | number> | null;
     }): Promise<ICanvasSize>;
+    public trimOverlapLayers(options?: {
+      axis?: 'horizontal' | 'vertical' | null;
+      targetIds?: Array<string | number> | null;
+      fitArtboard?: boolean;
+    }): Promise<{
+      trimmed: boolean;
+      status?: string;
+      axis?: 'horizontal' | 'vertical' | null;
+      targetSize?: number;
+      width?: number;
+      height?: number;
+    }>;
     public alignLayers(
       alignType:
         | 'left'

@@ -1083,7 +1083,8 @@
         gap: 4px
 
     .tie-stitch-action-btn,
-    .tie-align-btn
+    .tie-align-btn,
+    .tie-trim-overlap-btn
         display: inline-flex !important
         align-items: center !important
         justify-content: center !important
@@ -1124,21 +1125,36 @@
     .tie-align-btn
         padding: 0 5px
 
+    .tie-trim-overlap-btn
+        margin-left: 4px
+        padding: 0 8px
+        border-color: #3c3c3f
+        background-color: #242426
+
     .tie-stitch-options-group
         gap: 10px
         font-size: 11px
         color: #d1d1d6
 
-    .tie-stitch-opt-check
+    .tie-stitch-opt-mode
         display: inline-flex
         align-items: center
         gap: 5px
-        cursor: pointer
         user-select: none
-        input[type='checkbox']
-            margin: 0
-            accent-color: #2563eb
-            cursor: pointer
+
+    .tie-stitch-size-mode-select
+        height: 22px
+        background: #1e1e20
+        border: 1px solid #3c3c3f
+        border-radius: 4px
+        color: #f2f2f7
+        padding: 0 6px
+        font-size: 11px
+        cursor: pointer
+        box-sizing: border-box
+        &:focus-visible
+            outline: 2px solid #3b82f6
+            outline-offset: 1px
 
     .tie-stitch-opt-gap
         display: inline-flex
