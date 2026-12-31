@@ -388,8 +388,9 @@ export const defaultRotateRangeValues = {
 };
 
 export const defaultDrawRangeValues = {
-  min: 5,
-  max: 30,
+  realTimeEvent: true,
+  min: 1,
+  max: 50,
   value: 12,
 };
 
@@ -480,12 +481,14 @@ export const defaultResizePixelValues = {
 };
 
 export const defaultMosaicSizeRangeValues = {
+  realTimeEvent: true,
   min: 2,
   max: 100,
   value: 15,
 };
 
 export const defaultMosaicBrushRangeValues = {
+  realTimeEvent: true,
   min: 5,
   max: 150,
   value: 30,

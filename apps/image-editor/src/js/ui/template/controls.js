@@ -3,14 +3,10 @@ import { getHelpMenuBarPosition } from '@/util';
 
 function getBrandTitle(locale) {
   if (locale) {
-    const text = locale.localize('Image Editor');
-
-    if (text !== 'Image Editor') {
-      return text;
-    }
+    return locale.localize('Image Editor');
   }
 
-  return '资源管家';
+  return 'Image Editor';
 }
 
 export default ({ biImage, menuBarPosition, locale, submenuStyle }) => `

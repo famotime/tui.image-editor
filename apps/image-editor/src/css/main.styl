@@ -607,3 +607,17 @@ body > textarea[data-fabric-hiddentextarea]
     width: 100% !important
     height: 100% !important
 
+.{prefix}-container
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    [tabindex]:focus-visible
+        outline: 2px solid #60a5fa !important;
+        outline-offset: 1px;
+    .{prefix}-help-menu > .{prefix}-item.help:not(.enabled)
+        opacity: 0.35;
+        cursor: not-allowed;
+    .{prefix}-menu > .{prefix}-item:active,
+    .{prefix}-help-menu > .{prefix}-item.help.enabled:active
+        transform: scale(0.94);
+

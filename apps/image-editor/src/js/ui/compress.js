@@ -63,6 +63,7 @@ class Compress extends Submenu {
         .start({
           quality: this._quality,
           format: this._format,
+          locale: this.locale,
           onStatsChange: this.updateStats.bind(this),
         })
         .then((stats) => {
@@ -112,6 +113,12 @@ class Compress extends Submenu {
     }
 
     this._els.statsText.innerText = `${origLabel}: ${origStr} → ${compLabel}: ${compStr} (${rateStr})`;
+    const statsBox = this._els.statsText.closest
+      ? this._els.statsText.closest('.tie-compress-stats')
+      : null;
+    if (statsBox) {
+      statsBox.classList.toggle('is-size-increased', stats.reductionRate < 0);
+    }
   }
 
   /**

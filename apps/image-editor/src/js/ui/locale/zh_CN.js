@@ -5,7 +5,7 @@
  */
 const zhCN = {
   // 品牌与标题
-  'Image Editor': '资源管家',
+  'Image Editor': '图片编辑器',
 
   // 主菜单
   Crop: '裁剪',
@@ -149,11 +149,12 @@ const zhCN = {
   Invert: '反色',
   Sepia: '深褐色',
   Sepia2: '深褐色2',
+  Vintage: '复古',
   Blur: '模糊',
   Sharpen: '锐化',
   Emboss: '浮雕',
   'Remove White': '去除白色',
-  Distance: '边距',
+  Distance: '容差',
   Brightness: '亮度',
   Noise: '噪点',
   Pixelate: '像素化',
@@ -162,6 +163,12 @@ const zhCN = {
   Tint: '色调',
   Multiply: '正片叠底',
   Blend: '混合',
+  Add: '叠加',
+  Diff: '差值',
+  Subtract: '减去',
+  Screen: '滤色',
+  Lighten: '变亮',
+  Darken: '变暗',
 
   // 马赛克
   Mosaic: '马赛克',
@@ -209,6 +216,11 @@ const zhCN = {
   'Original Format': '保持原格式',
   Reduction: '减少',
   'Compare Split': '左右对比',
+  Artboard: '画板',
+  Merge: '合并',
+  'No history yet': '暂无历史记录',
+  'No layers yet': '暂无图层，拖入或粘贴图片开始',
+  'Release to add as new layer': '释放以添加为新图层',
 };
 
 export { zhCN };

@@ -154,6 +154,7 @@ class Compress extends Component {
           originalUrl: this._originalUrl,
           compressedUrl: this._originalUrl,
           splitPercent: 50,
+          locale: options.locale,
         });
       }
 

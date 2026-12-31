@@ -1149,10 +1149,21 @@ class Ui {
    * @private
    */
   _addTooltipAttribute(element, tooltipName) {
-    element.setAttribute(
-      'tooltip-content',
-      this._locale.localize(tooltipName.replace(/^[a-z]/g, ($0) => $0.toUpperCase()))
-    );
+    const label = this._locale.localize(tooltipName.replace(/^[a-z]/g, ($0) => $0.toUpperCase()));
+    const isMac =
+      typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/i.test(navigator.platform || '');
+    const mod = isMac ? '⌘' : 'Ctrl+';
+    const shortcutHints = {
+      undo: `${mod}Z`,
+      redo: isMac ? '⇧⌘Z' : 'Ctrl+Y',
+      delete: 'Del',
+      zoomIn: `${mod}+`,
+      zoomOut: `${mod}-`,
+      zoomReset: `${mod}0`,
+      hand: 'Space',
+    };
+    const hint = shortcutHints[tooltipName];
+    element.setAttribute('tooltip-content', hint ? `${label} (${hint})` : label);
   }
 
   /**

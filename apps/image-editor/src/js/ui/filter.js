@@ -122,6 +122,11 @@ class Filter extends Submenu {
     this._els.blendType.removeEventListener('change', this.eventHandler.changeBlendFilter);
     this._els.blendType.removeEventListener('click', this.eventHandler.blandTypeClick);
 
+    if (this._blendSelectCleanups) {
+      this._blendSelectCleanups.forEach((fn) => fn());
+      this._blendSelectCleanups = null;
+    }
+
     forEachArray(
       this.colorPickerInputBoxes,
       (inputBox) => {
@@ -463,7 +468,7 @@ class Filter extends Submenu {
     const slider = document.createElement('div');
 
     slider.id = 'tie-filter-tint-opacity';
-    rangeLabel.innerHTML = 'Opacity';
+    rangeLabel.innerHTML = this._locale ? this._locale.localize('Opacity') : 'Opacity';
     rangeWrap.appendChild(rangeLabel);
     rangeWrap.appendChild(slider);
     pickerControl.appendChild(rangeWrap);
@@ -552,6 +557,29 @@ class Filter extends Submenu {
       if (activeItem) {
         activeItem.classList.add('active');
       }
+    });
+
+    const onDocCloseSelect = (event) => {
+      if (!this.selectBoxShow) {
+        return;
+      }
+      if (!selectlist.contains(event.target) && !optionlist.contains(event.target)) {
+        this.selectBoxShow = false;
+        optionlist.style.display = 'none';
+      }
+    };
+    const onKeyCloseSelect = (event) => {
+      if (this.selectBoxShow && (event.key === 'Escape' || event.keyCode === 27)) {
+        this.selectBoxShow = false;
+        optionlist.style.display = 'none';
+      }
+    };
+    document.addEventListener('click', onDocCloseSelect);
+    document.addEventListener('keydown', onKeyCloseSelect);
+    this._blendSelectCleanups = this._blendSelectCleanups || [];
+    this._blendSelectCleanups.push(() => {
+      document.removeEventListener('click', onDocCloseSelect);
+      document.removeEventListener('keydown', onKeyCloseSelect);
     });
   }
 

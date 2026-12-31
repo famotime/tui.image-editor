@@ -2,8 +2,8 @@
  * Translate messages
  */
 class Locale {
-  constructor(locale) {
-    this._locale = locale;
+  constructor(locale = {}) {
+    this._locale = locale || {};
   }
 
   /**
@@ -12,7 +12,11 @@ class Locale {
    * @returns {string}
    */
   localize(message) {
-    return this._locale[message] || message;
+    if (this._locale && Object.prototype.hasOwnProperty.call(this._locale, message)) {
+      return this._locale[message];
+    }
+
+    return message;
   }
 }
 

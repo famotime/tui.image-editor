@@ -41,7 +41,7 @@ export default ({ locale, makeSvgIcon }) => `
         </li>
         <!-- 实时体积与压缩率指标 -->
         <li class="tui-image-editor-submenu-align tie-compress-stats-item">
-            <div class="tie-compress-stats" style="font-size: 12px; color: #ffffff; padding: 4px 10px; background: rgba(255, 255, 255, 0.1); border-radius: 4px; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;">
+            <div class="tie-compress-stats">
                 <span class="tie-compress-stats-text">--</span>
             </div>
         </li>

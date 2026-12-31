@@ -40,7 +40,7 @@ export default ({ locale }) => `
                 </label>
                 <label class="tui-filter-chip">
                     <input type="checkbox" class="tie-vintage">
-                    <span class="tui-filter-chip-text">${locale.localize('Sepia2')}</span>
+                    <span class="tui-filter-chip-text">${locale.localize('Vintage')}</span>
                 </label>
                 <label class="tui-filter-chip">
                     <input type="checkbox" class="tie-blur">
