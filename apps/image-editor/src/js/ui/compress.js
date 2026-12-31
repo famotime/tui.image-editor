@@ -28,6 +28,8 @@ class Compress extends Submenu {
     this._quality = defaultCompressRangeValues.qualityRange.value || 80;
     this._format = 'auto';
     this._updateTimer = null;
+    this._updateToken = 0;
+    this._isApplying = false;
 
     this._els = {
       qualityRange: new Range(
@@ -75,6 +77,12 @@ class Compress extends Submenu {
    * Return menu to default state
    */
   changeStandbyMode() {
+    if (this._updateTimer) {
+      clearTimeout(this._updateTimer);
+      this._updateTimer = null;
+    }
+    this._updateToken += 1;
+    this._isApplying = false;
     if (this.actions && this.actions.stopDrawingMode) {
       this.actions.stopDrawingMode();
     }
@@ -125,23 +133,33 @@ class Compress extends Submenu {
       targetBtn.classList.add('active');
 
       this._format = targetBtn.getAttribute('data-format') || 'auto';
+      const token = (this._updateToken += 1);
       this.actions
         .update({
           quality: this._quality,
           format: this._format,
         })
         .then((stats) => {
-          if (stats) {
+          if (token === this._updateToken && stats) {
             this.updateStats(stats);
           }
         });
     };
 
     const onApplyClick = () => {
-      this.actions.apply({
-        quality: this._quality,
-        format: this._format,
-      });
+      if (this._isApplying) {
+        return;
+      }
+      this._isApplying = true;
+      const done = () => {
+        this._isApplying = false;
+      };
+      Promise.resolve(
+        this.actions.apply({
+          quality: this._quality,
+          format: this._format,
+        })
+      ).then(done, done);
     };
 
     const onCancelClick = () => {
@@ -154,14 +172,16 @@ class Compress extends Submenu {
       if (this._updateTimer) {
         clearTimeout(this._updateTimer);
       }
+      const token = (this._updateToken += 1);
       this._updateTimer = setTimeout(() => {
+        this._updateTimer = null;
         this.actions
           .update({
             quality: this._quality,
             format: this._format,
           })
           .then((stats) => {
-            if (stats) {
+            if (token === this._updateToken && stats) {
               this.updateStats(stats);
             }
           });

@@ -14,6 +14,8 @@ import { getObjectType, includes } from '@/util';
 import {
   eventNames as events,
   commandNames as commands,
+  componentNames as components,
+  drawingModes,
   keyCodes,
   rejectMessages,
   OBJ_TYPE,
@@ -448,6 +450,7 @@ class ImageEditor {
    * @param {KeyboardEvent} e - Event object
    * @private
    */
+  // eslint-disable-next-line complexity
   _handleModifierShortcut(keyCode, e) {
     const shortcutMap = {
       [keyCodes.C]: () => {
@@ -478,10 +481,131 @@ class ImageEditor {
         }
         this._triggerUndoRedoShortcut('redo');
       },
+      [keyCodes.D]: () => this._handleDuplicateShortcut(e),
+      [keyCodes.A]: () => this._handleSelectAllShortcut(e),
+      [keyCodes.G]: () => this._handleGroupShortcut(e),
+      [keyCodes.EQUAL]: () => this._handleZoomShortcut(e, 'in'),
+      [keyCodes.NUMPAD_ADD]: () => this._handleZoomShortcut(e, 'in'),
+      [keyCodes.MINUS]: () => this._handleZoomShortcut(e, 'out'),
+      [keyCodes.NUMPAD_MINUS]: () => this._handleZoomShortcut(e, 'out'),
+      [keyCodes.DIGIT_0]: () => this._handleZoomShortcut(e, 'reset'),
+      [keyCodes.NUMPAD_0]: () => this._handleZoomShortcut(e, 'reset'),
     };
 
     if (shortcutMap[keyCode]) {
       shortcutMap[keyCode]();
+    }
+  }
+
+  /**
+   * Duplicate active object via Ctrl/Cmd+D
+   * @param {KeyboardEvent} e - Event object
+   * @private
+   */
+  _handleDuplicateShortcut(e) {
+    const active = this._graphics.getActiveObject();
+    if (!active) {
+      return;
+    }
+    if (e.preventDefault) {
+      e.preventDefault();
+    }
+    const id = this._graphics.getObjectId(active);
+    if (id && this.execute) {
+      this.execute(commands.UPDATE_LAYER, 'clone', id)
+        .then(() => {
+          if (this.ui && this.ui.layer) {
+            this.ui.layer.refresh();
+          }
+        })
+        ['catch'](() => {});
+    }
+  }
+
+  /**
+   * Select all unlocked manageable layers via Ctrl/Cmd+A
+   * @param {KeyboardEvent} e - Event object
+   * @private
+   */
+  _handleSelectAllShortcut(e) {
+    const canvas = this._graphics.getCanvas ? this._graphics.getCanvas() : null;
+    if (!canvas || !canvas.getObjects) {
+      return;
+    }
+    if (e.preventDefault) {
+      e.preventDefault();
+    }
+    const selectableObjs = canvas
+      .getObjects()
+      .filter(
+        (obj) => obj && obj.selectable !== false && !obj.__isLayerLocked && !obj.isGuideObject
+      );
+    if (!selectableObjs.length) {
+      return;
+    }
+    if (selectableObjs.length === 1) {
+      canvas.setActiveObject(selectableObjs[0]);
+    } else if (fabric && fabric.ActiveSelection) {
+      canvas.setActiveObject(new fabric.ActiveSelection(selectableObjs, { canvas }));
+    }
+    canvas.renderAll();
+  }
+
+  /**
+   * Group or ungroup via Ctrl/Cmd+G / Ctrl/Cmd+Shift+G
+   * @param {KeyboardEvent} e - Event object
+   * @private
+   */
+  _handleGroupShortcut(e) {
+    if (e.preventDefault) {
+      e.preventDefault();
+    }
+    const refresh = () => {
+      if (this.ui && this.ui.layer) {
+        this.ui.layer.refresh();
+      }
+    };
+    if (e.shiftKey && this.ungroupLayer) {
+      this.ungroupLayer()
+        .then(refresh)
+        ['catch'](() => {});
+    } else if (!e.shiftKey && this.groupLayers) {
+      this.groupLayers()
+        .then(refresh)
+        ['catch'](() => {});
+    }
+  }
+
+  /**
+   * Handle zoom shortcuts Ctrl/Cmd + (=/-/0)
+   * @param {KeyboardEvent} e - Event object
+   * @param {'in'|'out'|'reset'} zoomAction - Zoom action
+   * @private
+   */
+  _handleZoomShortcut(e, zoomAction) {
+    if (e.preventDefault) {
+      e.preventDefault();
+    }
+    if (zoomAction === 'reset') {
+      if (this._graphics.resetZoom) {
+        this._graphics.resetZoom();
+      }
+      if (this.ui && this.ui.resizeEditor) {
+        this.ui.resizeEditor();
+      }
+
+      return;
+    }
+    const zoomComp = this._graphics.getComponent
+      ? this._graphics.getComponent(components.ZOOM)
+      : null;
+    if (!zoomComp) {
+      return;
+    }
+    const current = zoomComp.getZoomLevel ? zoomComp.getZoomLevel() : 1;
+    const step = zoomAction === 'in' ? 0.25 : -0.25;
+    if (zoomComp.zoom) {
+      zoomComp.zoom({ x: 0, y: 0, zoomLevel: Math.max(0.1, Math.min(4.0, current + step)) });
     }
   }
 
@@ -509,7 +633,7 @@ class ImageEditor {
     if (isDeleteKey) {
       this.removeActiveObject();
     } else {
-      this._moveActiveObject(keyCode);
+      this._moveActiveObject(keyCode, Boolean(e && e.shiftKey));
     }
   }
 
@@ -584,35 +708,53 @@ class ImageEditor {
       return;
     }
 
+    if (keyCode === keyCodes.ESCAPE) {
+      if (this._graphics.isInImageCropEdit && this._graphics.isInImageCropEdit()) {
+        return;
+      }
+      if (this.getDrawingMode && this.getDrawingMode() !== drawingModes.NORMAL) {
+        if (e.preventDefault) {
+          e.preventDefault();
+        }
+        this.stopDrawingMode();
+      } else if (this.discardSelection) {
+        this.discardSelection();
+      }
+
+      return;
+    }
+
     this._handleActiveObjectKey(keyCode, e);
   }
 
   /**
-   * Move Active Object by arrow keys
+   * Move Active Object by arrow keys (Shift = 10px step)
    * @param {number} keyCode - Key code
+   * @param {boolean} [isLargeStep=false] - Whether Shift is held
    * @private
    */
-  _moveActiveObject(keyCode) {
+  _moveActiveObject(keyCode, isLargeStep = false) {
     const activeObject = this._graphics.getActiveObject();
     if (!activeObject) {
       return;
     }
 
+    const step = isLargeStep ? 10 : 1;
     let dx = 0;
     let dy = 0;
 
     switch (keyCode) {
       case keyCodes.ARROW_LEFT:
-        dx = -1;
+        dx = -step;
         break;
       case keyCodes.ARROW_UP:
-        dy = -1;
+        dy = -step;
         break;
       case keyCodes.ARROW_RIGHT:
-        dx = 1;
+        dx = step;
         break;
       case keyCodes.ARROW_DOWN:
-        dy = 1;
+        dy = step;
         break;
       default:
         break;

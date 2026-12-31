@@ -198,7 +198,7 @@ describe('UI Submenus', () => {
 
     ui._els.widthRange.value = 400;
     ui._els.widthRange.trigger('change');
-    expect(actions.preview).toHaveBeenCalledWith('width', 400, false);
+    expect(actions.preview).toHaveBeenCalledWith('width', 400, true);
 
     ui.destroy();
     expect(ui._els).toBeNull();
@@ -315,6 +315,9 @@ describe('UI Submenus', () => {
     };
     const maskUi = new Mask(document.createElement('div'), makeOptions());
     maskUi.addEvent(maskActions);
+    maskUi._els.applyButton.click();
+    expect(maskActions.applyFilter).not.toHaveBeenCalled();
+    maskUi._els.applyButton.classList.add('active');
     maskUi._els.applyButton.click();
     expect(maskActions.applyFilter).toHaveBeenCalled();
     maskUi.destroy();

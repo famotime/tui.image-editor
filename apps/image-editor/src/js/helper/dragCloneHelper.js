@@ -5,12 +5,12 @@ import { componentNames as components, eventNames as events } from '@/consts';
 const CLONE_DRAG_THRESHOLD = 3;
 
 /**
- * 判断事件是否按下复制修饰键
+ * 判断事件是否按下复制修饰键（仅 Ctrl/Cmd 触发，与 Alt 临时关闭磁吸彻底分离）
  * @param {MouseEvent|null} event - 鼠标事件
  * @returns {boolean}
  */
 function hasCopyModifierKey(event) {
-  return Boolean(event && (event.ctrlKey || event.altKey || event.metaKey));
+  return Boolean(event && (event.ctrlKey || event.metaKey));
 }
 
 /**

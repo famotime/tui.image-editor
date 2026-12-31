@@ -51,7 +51,9 @@ class PersistenceManager {
       if (typeof window !== 'undefined' && window.localStorage) {
         const raw = window.localStorage.getItem(this._storageKey);
         if (raw) {
-          return JSON.parse(raw) || {};
+          const parsed = JSON.parse(raw);
+
+          return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
         }
       }
     } catch (e) {
@@ -234,6 +236,7 @@ class PersistenceManager {
     if (this._debounceTimer) {
       clearTimeout(this._debounceTimer);
       this._debounceTimer = null;
+      this._flush();
     }
     this._state = {};
   }

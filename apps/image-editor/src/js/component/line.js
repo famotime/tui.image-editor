@@ -164,8 +164,6 @@ class Line extends Component {
       'mouse:move': this._listeners.mousemove,
       'mouse:up': this._listeners.mouseup,
     });
-
-    this.fire(eventNames.ADD_OBJECT, this._createLineEventObjectProperties());
   }
 
   /**
@@ -179,11 +177,22 @@ class Line extends Component {
     }
     const canvas = this.getCanvas();
     const pointer = canvas.getPointer(fEvent.e);
+    let x2 = pointer.x;
+    let y2 = pointer.y;
 
-    this._line.set({
-      x2: pointer.x,
-      y2: pointer.y,
-    });
+    // 按住 Shift 吸附 0°/45°/90° 正交角度
+    if (fEvent.e && fEvent.e.shiftKey) {
+      const dx = x2 - this._line.x1;
+      const dy = y2 - this._line.y1;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 0) {
+        const snappedAngle = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+        x2 = this._line.x1 + Math.cos(snappedAngle) * dist;
+        y2 = this._line.y1 + Math.sin(snappedAngle) * dist;
+      }
+    }
+
+    this._line.set({ x2, y2 });
 
     this._line.setCoords();
 
@@ -202,6 +211,7 @@ class Line extends Component {
       if (line.width <= 0 && line.height <= 0) {
         canvas.remove(this._line);
       } else {
+        this.fire(eventNames.ADD_OBJECT, line);
         this.fire(eventNames.OBJECT_ADDED, line);
       }
       this._line = null;

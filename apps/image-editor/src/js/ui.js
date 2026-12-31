@@ -986,6 +986,7 @@ class Ui {
     if (menuName === 'load') {
       const fileInput = document.createElement('input');
       fileInput.type = 'file';
+      fileInput.accept = 'image/*';
       fileInput.className = 'tui-image-editor-load-btn';
       fileInput.setAttribute('title', '');
       btnElement.appendChild(fileInput);
@@ -995,6 +996,7 @@ class Ui {
       fileInput.type = 'file';
       fileInput.className = 'tui-image-editor-add-image-btn';
       fileInput.accept = 'image/*';
+      fileInput.multiple = true;
       fileInput.setAttribute('title', '');
       btnElement.appendChild(fileInput);
     }
@@ -1204,9 +1206,11 @@ class Ui {
    */
   _addImageEvent() {
     this.eventHandler.addImage = (event) => {
-      const [file] = event.target.files;
-      if (file) {
-        this._actions.main.addImage(file);
+      const { files } = event.target;
+      if (files && files.length > 0) {
+        for (let i = 0; i < files.length; i += 1) {
+          this._actions.main.addImage(files[i]);
+        }
         event.target.value = '';
       }
     };
@@ -1515,7 +1519,9 @@ class Ui {
       this.submenu = menuName;
       this._updateActiveToolBadge(menuName);
       this[this.submenu].changeStartMode(discardSelection);
-      this._persistenceManager.saveActiveMenu(menuName);
+      if (['crop', 'resize', 'compress', 'lasso'].indexOf(menuName) === -1) {
+        this._persistenceManager.saveActiveMenu(menuName);
+      }
     }
 
     this.resizeEditor();
@@ -1530,7 +1536,8 @@ class Ui {
     let targetMenu = this.options.initMenu;
     if (!targetMenu) {
       const savedMenu = this._persistenceManager.getActiveMenu();
-      if (savedMenu && this.options.menu.indexOf(savedMenu) > -1) {
+      const isModalMenu = ['crop', 'resize', 'compress', 'lasso'].indexOf(savedMenu) > -1;
+      if (savedMenu && !isModalMenu && this.options.menu.indexOf(savedMenu) > -1) {
         targetMenu = savedMenu;
       }
     }

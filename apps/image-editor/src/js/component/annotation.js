@@ -213,8 +213,8 @@ class Annotation extends Component {
       fill: this._color,
       originX: 'center',
       originY: 'center',
-      left: x,
-      top: y,
+      left: 0,
+      top: 0,
     };
 
     if (this._shape === 'circle') {
@@ -256,44 +256,37 @@ class Annotation extends Component {
       textAlign: 'center',
       originX: 'center',
       originY: 'center',
-      left: x,
-      top: y + textOffsetY,
+      left: 0,
+      top: textOffsetY,
     });
 
-    const setHandleStyle = (obj) => {
-      obj._preserveSelectionStyle = true;
-      obj.set({
-        cornerSize: 8,
-        borderScaleFactor: 1,
-        borderColor: '#007aff',
-        cornerColor: '#007aff',
-        cornerStrokeColor: '#ffffff',
-        transparentCorners: false,
-        hasRotatingPoint: false,
-      });
-    };
+    const annotationGroup = new fabric.Group([shapeObj, textObj], {
+      originX: 'center',
+      originY: 'center',
+      left: x,
+      top: y,
+      hasRotatingPoint: false,
+    });
+    annotationGroup.layerName = `#${currentStep}`;
+    annotationGroup._isAnnotation = true;
+    annotationGroup._annotationStep = currentStep;
 
-    setHandleStyle(shapeObj);
-    setHandleStyle(textObj);
+    const scaledStyle = this.graphics.getScaledSelectionStyle
+      ? this.graphics.getScaledSelectionStyle()
+      : {
+          cornerSize: 8,
+          borderColor: '#007aff',
+          cornerColor: '#007aff',
+          cornerStrokeColor: '#ffffff',
+          transparentCorners: false,
+        };
+    annotationGroup.set(Object.assign({}, scaledStyle, { hasRotatingPoint: false }));
 
-    shapeObj.relatedObj = textObj;
-    textObj.relatedObj = shapeObj;
+    // Add single atomic group to canvas (1 undo entry, unified move/scale/delete)
+    this.graphics.add(annotationGroup);
+    this.fire(events.ADD_OBJECT, this.graphics.createObjectProperties(annotationGroup));
 
-    // Add to canvas
-    this.graphics.add(shapeObj);
-    this.graphics.add(textObj);
-
-    // Save commands in undo stack
-    this.fire(events.ADD_OBJECT, this.graphics.createObjectProperties(shapeObj));
-    this.fire(events.ADD_OBJECT, this.graphics.createObjectProperties(textObj));
-
-    canvas.discardActiveObject();
     canvas.renderAll();
-
-    setTimeout(() => {
-      canvas.discardActiveObject();
-      canvas.renderAll();
-    }, 50);
   }
 }
 

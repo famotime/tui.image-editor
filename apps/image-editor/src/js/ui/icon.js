@@ -215,8 +215,10 @@ class Icon extends Submenu {
   _registerIconHandler(event) {
     let imgUrl;
 
-    if (!isSupportFileApi) {
+    if (!isSupportFileApi()) {
       alert('This browser does not support file-api');
+
+      return;
     }
 
     const [file] = event.target.files;
@@ -225,6 +227,7 @@ class Icon extends Submenu {
       imgUrl = URL.createObjectURL(file);
       this.actions.registerCustomIcon(imgUrl, file);
     }
+    event.target.value = '';
   }
 
   /**

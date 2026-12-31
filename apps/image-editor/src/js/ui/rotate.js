@@ -145,10 +145,12 @@ class Rotate extends Submenu {
           clockwise: CLOCKWISE,
           counterclockwise: COUNTERCLOCKWISE,
         }[rotateType];
-        const newAngle = parseInt(angle, 10) + rotateAngle;
-        const isRotatable = newAngle >= -360 && newAngle <= 360;
-        if (isRotatable) {
+        const rawNext = parseInt(angle, 10) + rotateAngle;
+        if (rawNext >= -360 && rawNext <= 360) {
           this.actions.rotate(rotateAngle);
+        } else {
+          const wrapped = ((rawNext % 360) + 360) % 360;
+          this.actions.setAngle(wrapped > 180 ? wrapped - 360 : wrapped);
         }
       }
     }

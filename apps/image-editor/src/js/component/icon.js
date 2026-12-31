@@ -308,13 +308,20 @@ class Icon extends Component {
       return;
     }
     const moveOriginPointer = canvas.getPointer(fEvent.e);
+    const dx = Math.abs(moveOriginPointer.x - this._startPoint.x);
+    const dy = Math.abs(moveOriginPointer.y - this._startPoint.y);
+    if (Math.max(dx, dy) < 3) {
+      return;
+    }
 
-    const scaleX = (moveOriginPointer.x - this._startPoint.x) / (this._icon.width || 1);
-    const scaleY = (moveOriginPointer.y - this._startPoint.y) / (this._icon.height || 1);
+    const scaleX = (dx * 2) / (this._icon.width || 1);
+    const scaleY = (dy * 2) / (this._icon.height || 1);
+    const isFreeStretch = Boolean(fEvent.e && fEvent.e.shiftKey);
+    const uniformScale = Math.max(scaleX, scaleY);
 
     this._icon.set({
-      scaleX: Math.abs(scaleX * 2),
-      scaleY: Math.abs(scaleY * 2),
+      scaleX: isFreeStretch ? scaleX : uniformScale,
+      scaleY: isFreeStretch ? scaleY : uniformScale,
     });
 
     this._icon.setCoords();

@@ -292,9 +292,12 @@ export const zoomModes = {
  * @type {Object.<string, number>}
  */
 export const keyCodes = {
+  A: 65,
   Z: 90,
   Y: 89,
   C: 67,
+  D: 68,
+  G: 71,
   V: 86,
   SHIFT: 16,
   BACKSPACE: 8,
@@ -308,10 +311,13 @@ export const keyCodes = {
   DIGIT_9: 57,
   NUMPAD_0: 96,
   NUMPAD_9: 105,
+  NUMPAD_ADD: 107,
   MINUS: 189,
+  EQUAL: 187,
   NUMPAD_MINUS: 109,
   DOT: 190,
   NUMPAD_DOT: 110,
+  F2: 113,
   ENTER: 13,
   ESCAPE: 27,
 };

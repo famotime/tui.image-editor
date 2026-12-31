@@ -31,6 +31,31 @@ class Flip extends Submenu {
    */
   changeStartMode() {
     this._updateScopeBadge();
+    this.syncFlipStatus();
+  }
+
+  /**
+   * Sync flip button active states with current target (layer or artboard)
+   * @param {Object} [flipStatus] - Optional explicit flip status
+   */
+  syncFlipStatus(flipStatus) {
+    const status =
+      flipStatus ||
+      (this._actions && this._actions.getFlipSetting ? this._actions.getFlipSetting() : null);
+    if (!status || !this._els || !this._els.flipButton) {
+      return;
+    }
+    const flipClassList = this._els.flipButton.classList;
+    this.flipStatus = false;
+    flipClassList.remove('resetFlip');
+    forEach(['flipX', 'flipY'], (type) => {
+      flipClassList.remove(type);
+      if (status[type]) {
+        flipClassList.add(type);
+        flipClassList.add('resetFlip');
+        this.flipStatus = true;
+      }
+    });
   }
 
   /**

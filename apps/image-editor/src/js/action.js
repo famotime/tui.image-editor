@@ -369,7 +369,11 @@ export default {
       if (!this._graphics) {
         return;
       }
-      attachArrowListeners(this._graphics.getCanvas(), () => this.ui.draw.arrowType);
+      attachArrowListeners(
+        this._graphics.getCanvas(),
+        () => this.ui.draw.arrowType,
+        () => !this.ui || !this.ui.submenu || this.ui.submenu === 'draw'
+      );
     };
 
     return extend(
@@ -545,10 +549,20 @@ export default {
             case 'preset-16-9':
               this.setCropzoneRect(16 / 9);
               break;
-            default:
-              this.setCropzoneRect();
-              this.ui.crop.changeApplyButtonStatus(false);
+            default: {
+              const cropper =
+                this._graphics && this._graphics.getComponent
+                  ? this._graphics.getComponent(componentNames.CROPPER)
+                  : null;
+              if (cropper && cropper._cropzone && cropper._cropzone.isValid()) {
+                cropper._cropzone.presetRatio = null;
+                this.ui.crop.changeApplyButtonStatus(true);
+              } else {
+                this.setCropzoneRect();
+                this.ui.crop.changeApplyButtonStatus(false);
+              }
               break;
+            }
           }
         },
       },
@@ -574,7 +588,12 @@ export default {
         getCurrentDimensions: () => this._graphics.getCurrentDimensions(),
         preview: (actor, value, lockState) => {
           const currentDimensions = this._graphics.getCurrentDimensions();
-          const aspectRatio = currentDimensions.width / currentDimensions.height;
+          const originalDimensions =
+            (this.ui && this.ui.resize && this.ui.resize._originalDimensions) || currentDimensions;
+          const aspectRatio =
+            originalDimensions && originalDimensions.height
+              ? originalDimensions.width / originalDimensions.height
+              : currentDimensions.width / currentDimensions.height;
 
           let dimensions = {};
           switch (actor) {
@@ -710,6 +729,13 @@ export default {
 
           return active && !active.__isLayerLocked ? active : null;
         },
+        getFlipSetting: () => {
+          if (!this._graphics) {
+            return null;
+          }
+
+          return this._graphics.getComponent(componentNames.FLIP).getCurrentSetting();
+        },
       },
       this._commonAction()
     );
@@ -792,12 +818,16 @@ export default {
           const fabricObj = this._graphics.getActiveObject();
           const isMosaicShape =
             (fabricObj && fabricObj._isMosaicShape) || getFillTypeFromOption(obj.fill) === 'filter';
+          const isLockedStayMenu = includes(
+            ['lasso', 'rotate', 'flip', 'filter', 'compress'],
+            this.ui.submenu
+          );
           if (isMosaicShape) {
             // 保持在马赛克菜单，不切换到形状工具
             if (this.ui.submenu !== 'mosaic') {
               this.ui.changeMenu('mosaic', false, false);
             }
-          } else if (this.ui.submenu !== 'lasso') {
+          } else if (!isLockedStayMenu) {
             if (this.getDrawingMode() !== 'SHAPE') {
               this.stopDrawingMode();
             }
@@ -824,9 +854,10 @@ export default {
               this.ui.changeMenu('mosaic', false, false);
             }
           } else if (
-            this.ui.submenu !== 'mosaic' &&
-            this.ui.submenu !== 'draw' &&
-            this.ui.submenu !== 'lasso'
+            !includes(
+              ['mosaic', 'draw', 'lasso', 'rotate', 'flip', 'filter', 'compress'],
+              this.ui.submenu
+            )
           ) {
             this.ui.changeMenu('draw', false, false);
             if (this.ui.draw) {
@@ -834,7 +865,12 @@ export default {
             }
           }
         } else if (['i-text', 'text'].indexOf(obj.type) > -1) {
-          if (this.ui.submenu !== 'text' && this.ui.submenu !== 'lasso') {
+          if (
+            !includes(
+              ['text', 'lasso', 'rotate', 'flip', 'filter', 'compress'],
+              this.ui.submenu
+            )
+          ) {
             this.ui.changeMenu('text', false, false);
           }
 
@@ -842,7 +878,9 @@ export default {
             this.ui.text.setTextStyleStateOnAction(obj);
           }
         } else if (obj.type === 'icon') {
-          if (this.ui.submenu !== 'lasso') {
+          if (
+            !includes(['lasso', 'rotate', 'flip', 'filter', 'compress'], this.ui.submenu)
+          ) {
             if (this.getDrawingMode() !== 'ICON') {
               this.stopDrawingMode();
             }
@@ -865,14 +903,26 @@ export default {
           fontStyle = 'normal',
           fontWeight = 'normal',
           underline = false,
+          align = 'tie-text-align-left',
         } = this.ui.text || {};
+        const textAlign = align ? align.replace('tie-text-align-', '') : 'left';
         const fontFamily = 'Noto Sans';
+        const defaultText =
+          this.ui && this.ui._locale ? this.ui._locale.localize('Text') : 'Double Click';
 
-        this.addText('Double Click', {
+        this.addText(defaultText, {
           position: pos.originPosition,
-          styles: { fill, fontSize, fontFamily, fontStyle, fontWeight, underline },
-        }).then(() => {
+          styles: { fill, fontSize, fontFamily, fontStyle, fontWeight, underline, textAlign },
+        }).then((textProps) => {
           this.changeCursor('default');
+          const fabricText =
+            textProps && this._graphics ? this._graphics.getObject(textProps.id) : null;
+          if (fabricText && fabricText.enterEditing) {
+            fabricText.enterEditing();
+            if (fabricText.selectAll) {
+              fabricText.selectAll();
+            }
+          }
         });
       },
       addObjectAfter: (obj) => {
@@ -1071,12 +1121,15 @@ export default {
           });
 
           if (this.activeObjectId) {
-            this.changeShape(this.activeObjectId, {
-              fill: {
-                type: 'filter',
-                filter: [{ pixelate: size }],
-              },
-            });
+            const activeObj = this._graphics ? this._graphics.getObject(this.activeObjectId) : null;
+            if (activeObj && activeObj._isMosaicShape) {
+              this.changeShape(this.activeObjectId, {
+                fill: {
+                  type: 'filter',
+                  filter: [{ pixelate: size }],
+                },
+              });
+            }
           }
 
           if (mode === 'brush') {

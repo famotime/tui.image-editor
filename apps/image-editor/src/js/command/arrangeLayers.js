@@ -1,3 +1,4 @@
+import { fabric } from 'fabric';
 import commandFactory from '@/factory/command';
 import { commandNames, rejectMessages } from '@/consts';
 import {
@@ -46,12 +47,13 @@ const command = {
     const isStitch = actionType === 'stitch';
     const targets = resolveArrangeTargets(canvas, options.targetIds, isStitch);
     if (targets.length === 0) {
-      return Promise.resolve();
+      return Promise.reject(rejectMessages.noObject);
     }
 
     // Discard ActiveSelection temporarily so object coordinates are in world canvas space
     const active = canvas.getActiveObject ? canvas.getActiveObject() : null;
-    if (active && active.type === 'activeSelection') {
+    const hadMultiSelection = Boolean(active && active.type === 'activeSelection');
+    if (hadMultiSelection) {
       canvas.discardActiveObject();
     }
 
@@ -102,6 +104,9 @@ const command = {
           obj.setCoords();
         }
       });
+      if (hadMultiSelection && targets.length > 1 && fabric && fabric.ActiveSelection) {
+        canvas.setActiveObject(new fabric.ActiveSelection(targets, { canvas }));
+      }
       canvas.renderAll();
 
       return Promise.resolve();

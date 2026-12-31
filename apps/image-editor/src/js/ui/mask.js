@@ -63,10 +63,22 @@ class Mask extends Submenu {
   }
 
   /**
+   * Returns the menu to its default state.
+   */
+  changeStandbyMode() {
+    if (this._els && this._els.applyButton) {
+      this._els.applyButton.classList.remove('active');
+    }
+  }
+
+  /**
    * Apply mask
    * @private
    */
   _applyMask() {
+    if (this._els.applyButton && !this._els.applyButton.classList.contains('active')) {
+      return;
+    }
     this.actions.applyFilter();
     this._els.applyButton.classList.remove('active');
   }
@@ -81,6 +93,8 @@ class Mask extends Submenu {
 
     if (!isSupportFileApi()) {
       alert('This browser does not support file-api');
+
+      return;
     }
 
     const [file] = event.target.files;
@@ -90,6 +104,7 @@ class Mask extends Submenu {
       this.actions.loadImageFromURL(imgUrl, file);
       this._els.applyButton.classList.add('active');
     }
+    event.target.value = '';
   }
 }
 

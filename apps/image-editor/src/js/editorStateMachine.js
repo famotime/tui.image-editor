@@ -13,6 +13,7 @@ const PERSISTENT_MODES = new Set([
   'lasso',
   'annotation',
   'eraser',
+  'compress',
   drawingModes.FREE_DRAWING,
   drawingModes.LINE_DRAWING,
   drawingModes.CROPPER,
@@ -22,6 +23,7 @@ const PERSISTENT_MODES = new Set([
   drawingModes.LASSO,
   drawingModes.ANNOTATION,
   drawingModes.ERASER,
+  drawingModes.COMPRESS,
 ]);
 
 /**

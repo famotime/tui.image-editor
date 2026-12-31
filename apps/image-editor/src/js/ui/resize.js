@@ -22,7 +22,7 @@ class Resize extends Submenu {
 
     this.status = 'active';
 
-    this._lockState = false;
+    this._lockState = true;
 
     /**
      * Original dimensions
@@ -51,6 +51,9 @@ class Resize extends Submenu {
       cancel: this.selector('.tie-resize-button .cancel'),
       scopeBadge: this.selector('.tie-resize-scope-badge'),
     };
+    if (this._els.lockAspectRatio) {
+      this._els.lockAspectRatio.checked = this._lockState;
+    }
   }
 
   /**
@@ -266,7 +269,7 @@ class Resize extends Submenu {
 
   _cancelEventHandler() {
     this.actions.reset();
-    this._els.cancel.classList.remove('active');
+    this._els.apply.classList.remove('active');
   }
 
   /**

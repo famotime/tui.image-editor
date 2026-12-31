@@ -101,6 +101,12 @@ class Mosaic extends Submenu {
     this.actions.changeSelectableAll(true);
     this._els.mosaicTypeSelectButton.classList.remove('rect');
     this._els.mosaicTypeSelectButton.classList.remove('brush');
+    if (this._els.brushPartition) {
+      this._els.brushPartition.style.display = 'none';
+    }
+    if (this._els.brushRangeWrap) {
+      this._els.brushRangeWrap.style.display = 'none';
+    }
   }
 
   /**
@@ -183,7 +189,9 @@ class Mosaic extends Submenu {
    */
   _changeMosaicBrushWidth(value) {
     this.brushWidth = value;
-    if (this.type === 'brush') {
+    if (this.type !== 'brush') {
+      this._changeMosaicType('brush');
+    } else {
       this.actions.changeMosaicBrushWidth(value);
     }
     this._fireConfigChanged();

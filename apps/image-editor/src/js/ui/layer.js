@@ -364,9 +364,11 @@ class Layer {
    */
   _attachDomEvents() {
     this._listenDom(this._addInput, 'change', (e) => {
-      const [file] = e.target.files;
-      if (file) {
-        this.actions.addImage(file);
+      const { files } = e.target;
+      if (files && files.length > 0 && this.actions.addImage) {
+        for (let i = 0; i < files.length; i += 1) {
+          this.actions.addImage(files[i]);
+        }
         e.target.value = '';
       }
     });

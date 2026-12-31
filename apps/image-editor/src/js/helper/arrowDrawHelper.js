@@ -257,7 +257,7 @@ export function decorateLineWithArrow(lineObj, arrowType) {
  * @param {fabric.Canvas} canvas - Fabric 画布实例
  * @param {Function} getArrowType - 获取当前箭头类型回调
  */
-export function attachArrowListeners(canvas, getArrowType) {
+export function attachArrowListeners(canvas, getArrowType, isDrawModeActive = () => true) {
   if (!canvas || attachedCanvases.has(canvas)) {
     return;
   }
@@ -265,7 +265,12 @@ export function attachArrowListeners(canvas, getArrowType) {
 
   canvas.on('path:created', (options) => {
     const originalPath = options ? options.path : null;
-    if (!originalPath || originalPath._isEraserPath || originalPath._isMosaicPath) {
+    if (
+      !isDrawModeActive() ||
+      !originalPath ||
+      originalPath._isEraserPath ||
+      originalPath._isMosaicPath
+    ) {
       return;
     }
 
@@ -293,7 +298,13 @@ export function attachArrowListeners(canvas, getArrowType) {
   canvas.on('object:added', (options) => {
     const obj = options ? options.target : null;
     const arrowType = getArrowType();
-    if (!obj || obj.type !== 'line' || obj._arrowProcessed || !isValidArrowType(arrowType)) {
+    if (
+      !isDrawModeActive() ||
+      !obj ||
+      obj.type !== 'line' ||
+      obj._arrowProcessed ||
+      !isValidArrowType(arrowType)
+    ) {
       return;
     }
 

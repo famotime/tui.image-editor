@@ -210,6 +210,9 @@ class Draw extends Submenu {
     const allBtns = this._els.arrowSelectButton.querySelectorAll('.tui-image-editor-button');
     allBtns.forEach((btn) => btn.classList.remove('active'));
     button.classList.add('active');
+    if (!this.type) {
+      this.changeStartMode();
+    }
     this._fireConfigChanged();
   }
 
