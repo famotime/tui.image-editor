@@ -9,6 +9,7 @@ import action from '@/action';
 import commandFactory from '@/factory/command';
 import Graphics from '@/graphics';
 import { bindEvents } from '@/eventBinder';
+import { calcLayersBoundingBox, isArtboardFittedToBox } from '@/helper/artboardClipHelper';
 import { makeSelectionUndoData, makeSelectionUndoDatum } from '@/helper/selectionModifyHelper';
 import { getObjectType, includes } from '@/util';
 import {
@@ -2201,6 +2202,20 @@ class ImageEditor {
    * @returns {Promise}
    */
   fitCanvasToLayers() {
+    const canvas = this._graphics ? this._graphics.getCanvas() : null;
+    const artboard = this.getArtboard();
+    const bbox = calcLayersBoundingBox(canvas, true);
+    if (!bbox) {
+      return Promise.resolve(artboard);
+    }
+    if (isArtboardFittedToBox(artboard, bbox)) {
+      if (this._graphics && this._graphics.getZoomLevel && this._graphics.getZoomLevel() !== 1.0) {
+        this.resetZoom();
+      }
+
+      return Promise.resolve(artboard);
+    }
+
     return this.updateArtboard('fitToLayers');
   }
 

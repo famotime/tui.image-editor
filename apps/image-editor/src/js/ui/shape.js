@@ -195,6 +195,9 @@ class Shape extends Submenu {
    */
   changeStandbyMode() {
     this.type = null;
+    if (this.actions && this.actions.stopDrawingMode) {
+      this.actions.stopDrawingMode();
+    }
     if (this.actions && this.actions.changeSelectableAll) {
       this.actions.changeSelectableAll(true);
     }

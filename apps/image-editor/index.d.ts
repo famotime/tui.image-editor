@@ -387,6 +387,27 @@ declare namespace tuiImageEditor {
     public toDataURL(options?: IToDataURLOptions): string;
     public resize(dimensions: ICanvasSize): Promise<void>;
     public compress(options?: { quality?: number; format?: string }): Promise<any>;
+    public fitCanvasToLayers(): Promise<ICanvasSize>;
+    public stitchLayers(options?: {
+      direction?: 'horizontal' | 'vertical';
+      gap?: number;
+      normalize?: 'none' | 'matchFirst' | 'matchMin' | 'matchMax';
+      crossAlign?: 'start' | 'center' | 'end';
+      fitArtboard?: boolean;
+      targetIds?: Array<string | number> | null;
+    }): Promise<ICanvasSize>;
+    public alignLayers(
+      alignType:
+        | 'left'
+        | 'centerX'
+        | 'right'
+        | 'top'
+        | 'centerY'
+        | 'bottom'
+        | 'distributeH'
+        | 'distributeV',
+      targetIds?: Array<string | number> | null
+    ): Promise<void>;
     public zoom(options: { x: number; y: number; zoomLevel?: number }): void;
     public resetZoom(): void;
     public undo(iterationCount?: number): Promise<any>;

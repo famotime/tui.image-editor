@@ -145,81 +145,16 @@ prefix = 'tui-image-editor'
             stroke: currentColor;
             stroke-width: 2;
             pointer-events: none;
-        &:hover
+        &:hover:not([aria-disabled='true'])
             color: #fff;
             background-color: #383838;
-
-    /* STITCH & ALIGN POPOVER */
-    .tie-layer-stitch-popover
-        padding: 9px 10px;
-        background-color: #1b1b1b;
-        border-bottom: 1px solid #2f2f2f;
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-
-    .tie-stitch-actions
-        display: flex;
-        gap: 6px;
-        margin-bottom: 6px;
-
-    .tie-stitch-action-btn
-        flex: 1;
-        padding: 5px 8px;
-        background-color: #294158;
-        border: 1px solid #356894;
-        border-radius: 4px;
-        color: #e6f2ff;
-        font-size: 11px;
-        cursor: pointer;
-        &:hover
-            background-color: #325475;
-
-    .tie-stitch-options
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        font-size: 11px;
-        color: #bbb;
-        margin-bottom: 6px;
-
-    .tie-stitch-opt-check
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        cursor: pointer;
-
-    .tie-stitch-opt-gap
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-
-    .tie-stitch-gap-input
-        width: 40px;
-        background: #282828;
-        border: 1px solid #444;
-        border-radius: 3px;
-        color: #fff;
-        padding: 2px 4px;
-        font-size: 11px;
-        text-align: center;
-
-    .tie-align-row
-        display: flex;
-        gap: 4px;
-
-    .tie-align-btn
-        flex: 1;
-        height: 24px;
-        background: #2a2a2a;
-        border: 1px solid #3a3a3a;
-        border-radius: 3px;
-        color: #ccc;
-        font-size: 10px;
-        cursor: pointer;
-        &:hover
-            background: #3a3a3a;
-            color: #fff;
+        &:focus-visible
+            outline: 2px solid #3b82f6;
+            outline-offset: 1px;
+        &[aria-disabled='true'],
+        &.disabled
+            opacity: 0.38;
+            cursor: not-allowed;
 
     /* BLEND & OPACITY BAR */
     .tie-layer-props-wrap

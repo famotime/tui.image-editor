@@ -1,3 +1,5 @@
+import { fabric } from 'fabric';
+
 /**
  * Artboard boundary calculation, background styling, and ghost overflow overlay helper
  */
@@ -31,6 +33,52 @@ export function isManageableLayerObject(obj) {
 }
 
 /**
+ * Compute axis-aligned bounding box of an object in canvas world coordinates,
+ * even when the object currently belongs to an ActiveSelection.
+ * @param {fabric.Object} obj - Fabric object
+ * @returns {{left: number, top: number, width: number, height: number}}
+ */
+export function getObjectWorldBounds(obj) {
+  if (obj.setCoords) {
+    obj.setCoords();
+  }
+
+  if (obj.group && obj.group.type === 'activeSelection' && obj.calcTransformMatrix && fabric) {
+    const matrix = obj.calcTransformMatrix();
+    const w = obj.width || 0;
+    const h = obj.height || 0;
+    const halfW = w / 2;
+    const halfH = h / 2;
+    const corners = [
+      { x: -halfW, y: -halfH },
+      { x: halfW, y: -halfH },
+      { x: halfW, y: halfH },
+      { x: -halfW, y: halfH },
+    ].map((pt) => fabric.util.transformPoint(new fabric.Point(pt.x, pt.y), matrix));
+    const xs = corners.map((c) => c.x);
+    const ys = corners.map((c) => c.y);
+    const minX = Math.min(...xs);
+    const minY = Math.min(...ys);
+
+    return {
+      left: minX,
+      top: minY,
+      width: Math.max(0, Math.max(...xs) - minX),
+      height: Math.max(0, Math.max(...ys) - minY),
+    };
+  }
+
+  return obj.getBoundingRect
+    ? obj.getBoundingRect(true, true)
+    : {
+        left: obj.left || 0,
+        top: obj.top || 0,
+        width: (obj.width || 0) * (obj.scaleX || 1),
+        height: (obj.height || 0) * (obj.scaleY || 1),
+      };
+}
+
+/**
  * Compute union bounding box of all visible manageable objects on canvas
  * @param {fabric.Canvas} canvas - Fabric canvas
  * @param {boolean} [visibleOnly=true] - Whether to ignore hidden layers
@@ -45,12 +93,13 @@ export function calcLayersBoundingBox(canvas, visibleOnly = true) {
     if (!isManageableLayerObject(obj)) {
       return false;
     }
-    if (obj.type === 'path' && !obj.isIcon && obj.visible === false) {
-      return false;
-    }
 
     return !visibleOnly || obj.visible !== false;
   });
+
+  if (canvas.backgroundImage && (!visibleOnly || canvas.backgroundImage.visible !== false)) {
+    objects.push(canvas.backgroundImage);
+  }
 
   if (objects.length === 0) {
     return null;
@@ -62,17 +111,7 @@ export function calcLayersBoundingBox(canvas, visibleOnly = true) {
   let maxY = -Infinity;
 
   objects.forEach((obj) => {
-    if (obj.setCoords) {
-      obj.setCoords();
-    }
-    const rect = obj.getBoundingRect
-      ? obj.getBoundingRect(true, true)
-      : {
-          left: obj.left || 0,
-          top: obj.top || 0,
-          width: (obj.width || 0) * (obj.scaleX || 1),
-          height: (obj.height || 0) * (obj.scaleY || 1),
-        };
+    const rect = getObjectWorldBounds(obj);
 
     minX = Math.min(minX, rect.left);
     minY = Math.min(minY, rect.top);
@@ -87,9 +126,30 @@ export function calcLayersBoundingBox(canvas, visibleOnly = true) {
   return {
     left: minX,
     top: minY,
-    width: Math.max(1, maxX - minX),
-    height: Math.max(1, maxY - minY),
+    width: Math.max(1, Math.ceil(maxX - minX)),
+    height: Math.max(1, Math.ceil(maxY - minY)),
   };
+}
+
+/**
+ * Check whether the artboard already tightly encloses the given bounding box
+ * @param {{width: number, height: number}|null} artboard - Current artboard dimensions
+ * @param {{left: number, top: number, width: number, height: number}|null} bbox - Target bbox
+ * @returns {boolean}
+ */
+export function isArtboardFittedToBox(artboard, bbox) {
+  if (!artboard || !bbox) {
+    return true;
+  }
+  const targetWidth = Math.max(1, Math.ceil(bbox.width));
+  const targetHeight = Math.max(1, Math.ceil(bbox.height));
+
+  return (
+    Math.abs(bbox.left) < 0.5 &&
+    Math.abs(bbox.top) < 0.5 &&
+    targetWidth === artboard.width &&
+    targetHeight === artboard.height
+  );
 }
 
 /**

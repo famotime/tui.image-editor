@@ -2,12 +2,7 @@ import { layerIcons } from '@/ui/icons/layerIcons';
 
 const LABEL_ENTRIES = [
   ['addImageText', 'Add Image', '添加图片'],
-  ['stitchText', 'Stitch', '拼图'],
   ['fitCanvasText', 'Fit Canvas', '贴合图层'],
-  ['horizontalStitchText', 'Horizontal Stitch', '横向拼接'],
-  ['verticalStitchText', 'Vertical Stitch', '纵向拼接'],
-  ['matchSizeText', 'Match Size', '等高/等宽对齐'],
-  ['gapText', 'Gap', '间距'],
   ['blendModeText', 'Blend Mode', '混合模式'],
   ['opacityText', 'Opacity', '不透明度'],
   ['bringToFrontText', 'Bring To Front', '置顶'],
@@ -27,12 +22,6 @@ const LABEL_ENTRIES = [
   ['whiteText', 'White', '白色'],
   ['blackText', 'Black', '黑色'],
   ['customBgText', 'Custom Background', '自定义背景色'],
-  ['alignLeftText', 'Align Left', '左对齐'],
-  ['alignCenterText', 'Align Center', '水平居中'],
-  ['alignRightText', 'Align Right', '右对齐'],
-  ['alignTopText', 'Align Top', '顶对齐'],
-  ['alignMiddleText', 'Align Middle', '垂直居中'],
-  ['alignBottomText', 'Align Bottom', '底对齐'],
   ['confirmText', 'OK', '确定'],
 ];
 
@@ -61,38 +50,9 @@ export default ({ locale }) => {
           <span class="tie-layer-add-text">${labels.addImageText}</span>
         </label>
         <div class="tie-layer-tools">
-          <button type="button" class="tie-layer-tool-btn tie-layer-stitch-btn" tooltip-content="${labels.stitchText}">
-            ${layerIcons.stitch}
-            <span>${labels.stitchText}</span>
-          </button>
           <button type="button" class="tie-layer-tool-btn tie-layer-fit-btn" tooltip-content="${labels.fitCanvasText}" aria-label="${labels.fitCanvasText}">
             ${layerIcons.fitCanvas}
           </button>
-        </div>
-      </div>
-
-      <div class="tie-layer-stitch-popover" style="display:none;">
-        <div class="tie-stitch-actions">
-          <button type="button" class="tie-stitch-action-btn" data-stitch="horizontal" tooltip-content="${labels.horizontalStitchText}">${labels.horizontalStitchText}</button>
-          <button type="button" class="tie-stitch-action-btn" data-stitch="vertical" tooltip-content="${labels.verticalStitchText}">${labels.verticalStitchText}</button>
-        </div>
-        <div class="tie-stitch-options">
-          <label class="tie-stitch-opt-check">
-            <input type="checkbox" class="tie-stitch-normalize-input" checked />
-            <span>${labels.matchSizeText}</span>
-          </label>
-          <label class="tie-stitch-opt-gap">
-            <span>${labels.gapText}</span>
-            <input type="number" class="tie-stitch-gap-input" min="0" max="200" value="0" />px
-          </label>
-        </div>
-        <div class="tie-align-row">
-          <button type="button" class="tie-align-btn" data-align="left" tooltip-content="${labels.alignLeftText}" aria-label="${labels.alignLeftText}">左</button>
-          <button type="button" class="tie-align-btn" data-align="centerX" tooltip-content="${labels.alignCenterText}" aria-label="${labels.alignCenterText}">中</button>
-          <button type="button" class="tie-align-btn" data-align="right" tooltip-content="${labels.alignRightText}" aria-label="${labels.alignRightText}">右</button>
-          <button type="button" class="tie-align-btn" data-align="top" tooltip-content="${labels.alignTopText}" aria-label="${labels.alignTopText}">顶</button>
-          <button type="button" class="tie-align-btn" data-align="centerY" tooltip-content="${labels.alignMiddleText}" aria-label="${labels.alignMiddleText}">垂</button>
-          <button type="button" class="tie-align-btn" data-align="bottom" tooltip-content="${labels.alignBottomText}" aria-label="${labels.alignBottomText}">底</button>
         </div>
       </div>
 

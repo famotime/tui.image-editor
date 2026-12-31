@@ -16,6 +16,7 @@ const DEFAULT_SCROLL_OPTION = {
   evented: false,
   selectable: false,
   hoverCursor: 'auto',
+  isGuideObject: true,
 };
 const DEFAULT_VERTICAL_SCROLL_RATIO = {
   SIZE: 0.0045,

@@ -8,7 +8,7 @@
  * 集成逻辑不受影响。
  *
  * 各开关控制的入口范围：
- *   menus.*     — 左侧主工具栏按钮及对应子面板（15 个工具）
+ *   menus.*     — 左侧主工具栏按钮及对应子面板（16 个工具）
  *   helpMenus.* — 顶部帮助栏按钮（14 个动作按钮），整组关闭时自动隐藏分隔符
  *   panels.layer — 右侧图层面板整块开关
  */
@@ -20,6 +20,7 @@ export const DEFAULT_MENUS = [
   'crop',
   'flip',
   'rotate',
+  'stitch',
   'draw',
   'eraser',
   'lasso',
@@ -41,6 +42,7 @@ export const FEATURE_FLAGS = {
     crop: true,
     flip: true,
     rotate: true,
+    stitch: true,
     draw: true,
     eraser: true,
     lasso: true,

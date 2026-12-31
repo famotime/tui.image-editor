@@ -25,7 +25,7 @@
         .{prefix}-submenu-style
             display: none !important;
 
-    for tool in crop resize compress flip rotate shape text mask icon draw filter zoom annotation mosaic lasso eraser
+    for tool in crop resize compress flip rotate stitch shape text mask icon draw filter zoom annotation mosaic lasso eraser
         &.{prefix}-menu-{tool} .{prefix}-submenu > div.{prefix}-menu-{tool},
         .{prefix}-menu-{tool} .{prefix}-submenu > div.{prefix}-menu-{tool},
         & .{prefix}-menu-{tool} .{prefix}-submenu > div.{prefix}-menu-{tool}
@@ -1072,3 +1072,95 @@
         border-color: rgba(59, 130, 246, 0.35) !important
     &:empty
         display: none !important
+
+/* STITCH SUBMENU */
+.{prefix}-container .{prefix}-submenu .tie-stitch-submenu
+    .tie-stitch-action-group,
+    .tie-stitch-options-group,
+    .tie-stitch-align-group
+        display: inline-flex !important
+        align-items: center !important
+        gap: 4px
+
+    .tie-stitch-action-btn,
+    .tie-align-btn
+        display: inline-flex !important
+        align-items: center !important
+        justify-content: center !important
+        gap: 4px
+        min-height: 26px
+        min-width: 26px
+        padding: 0 8px
+        background: transparent
+        border: 1px solid transparent
+        border-radius: 4px
+        color: #cfd4da
+        font-size: 11px
+        cursor: pointer
+        box-sizing: border-box
+        &:hover:not([aria-disabled='true'])
+            background-color: #323236
+            border-color: #45454a
+            color: #ffffff
+        &:focus-visible
+            outline: 2px solid #3b82f6
+            outline-offset: 1px
+        &[aria-disabled='true'],
+        &.disabled
+            opacity: 0.38
+            cursor: not-allowed
+        > div
+            display: inline-flex
+            align-items: center
+            justify-content: center
+            pointer-events: none
+        label
+            cursor: inherit
+            margin: 0
+            font-size: 11px
+            color: inherit
+            pointer-events: none
+
+    .tie-align-btn
+        padding: 0 5px
+
+    .tie-stitch-options-group
+        gap: 10px
+        font-size: 11px
+        color: #d1d1d6
+
+    .tie-stitch-opt-check
+        display: inline-flex
+        align-items: center
+        gap: 5px
+        cursor: pointer
+        user-select: none
+        input[type='checkbox']
+            margin: 0
+            accent-color: #2563eb
+            cursor: pointer
+
+    .tie-stitch-opt-gap
+        display: inline-flex
+        align-items: center
+        gap: 4px
+        user-select: none
+
+    .tie-stitch-gap-input
+        width: 44px
+        height: 22px
+        background: #1e1e20
+        border: 1px solid #3c3c3f
+        border-radius: 4px
+        color: #f2f2f7
+        padding: 0 4px
+        font-size: 11px
+        text-align: center
+        box-sizing: border-box
+        &:focus-visible
+            outline: 2px solid #3b82f6
+            outline-offset: 1px
+
+    .tie-stitch-gap-unit
+        color: #98989f
+

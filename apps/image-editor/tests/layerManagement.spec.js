@@ -287,9 +287,8 @@ describe('Layer Management & Multi-Image Addition', () => {
       expect(container.querySelector('.tie-layer-add-btn').getAttribute('tooltip-content')).toBe(
         'Add Image'
       );
-      expect(container.querySelector('.tie-layer-stitch-btn').getAttribute('tooltip-content')).toBe(
-        'Stitch'
-      );
+      expect(container.querySelector('.tie-layer-stitch-btn')).toBeNull();
+      expect(container.querySelector('.tie-layer-stitch-popover')).toBeNull();
       expect(container.querySelector('.tie-layer-fit-btn').getAttribute('tooltip-content')).toBe(
         'Fit Canvas'
       );
@@ -319,7 +318,6 @@ describe('Layer Management & Multi-Image Addition', () => {
 
       const zh = new Locale({
         'Add Image': '添加图片',
-        Stitch: '拼图',
         'Fit Canvas': '画布贴合图层',
         Canvas: '画板',
         Hide: '隐藏',
@@ -328,7 +326,6 @@ describe('Layer Management & Multi-Image Addition', () => {
       layer.destroy();
       layer = new Layer(container, { locale: zh }, actions);
       expect(container.querySelector('.tie-layer-add-btn').textContent).toContain('添加图片');
-      expect(container.querySelector('.tie-layer-stitch-btn').textContent).toContain('拼图');
       expect(container.querySelector('.tie-layer-artboard-label').textContent).toBe('画板');
       expect(container.querySelector('.tie-layer-fit-btn').getAttribute('tooltip-content')).toBe(
         '画布贴合图层'
@@ -340,10 +337,8 @@ describe('Layer Management & Multi-Image Addition', () => {
     });
 
     it('renders Lucide wireframe icons for V2 toolbar, thumbnails, and layer items', () => {
-      const stitchBtn = container.querySelector('.tie-layer-stitch-btn');
       const addBtn = container.querySelector('.tie-layer-add-btn');
       const fitBtn = container.querySelector('.tie-layer-fit-btn');
-      expect(stitchBtn.querySelector('svg.lucide-icon')).not.toBeNull();
       expect(addBtn.querySelector('svg.lucide-icon')).not.toBeNull();
       expect(fitBtn.querySelector('svg.lucide-icon')).not.toBeNull();
 
@@ -393,7 +388,7 @@ describe('Layer Management & Multi-Image Addition', () => {
       expect(container.querySelectorAll('.tie-layer-item').length).toBe(8);
     });
 
-    it('handles blend mode, opacity slider, stitch popover, artboard bar, and background unlock', () => {
+    it('handles blend mode, opacity slider, fit canvas, artboard bar, and background unlock', () => {
       canvas.setActiveObject(rect2);
 
       const blendSelect = container.querySelector('.tie-layer-blend-select');
@@ -408,14 +403,23 @@ describe('Layer Management & Multi-Image Addition', () => {
       opacityRange.dispatchEvent(new Event('change', { bubbles: true }));
       expect(actions.setLayerOpacity).toHaveBeenCalledWith(String(rect2.id), 0.45);
 
-      // Stitch popover & fit canvas
-      container.querySelector('.tie-layer-stitch-btn').click();
-      container.querySelector('[data-stitch="horizontal"]').click();
-      expect(actions.stitchLayers).toHaveBeenCalledWith(
-        expect.objectContaining({ direction: 'horizontal', normalize: 'matchFirst', gap: 0 })
-      );
+      // Fit canvas
       container.querySelector('.tie-layer-fit-btn').click();
       expect(actions.fitCanvasToLayers).toHaveBeenCalled();
+
+      // When all layers are hidden (including background), fit canvas button is disabled
+      actions.fitCanvasToLayers.mockClear();
+      const bgImg = graphics.getCanvasImage();
+      [rect1, rect2, imgObj, bgImg].forEach((o) => o && o.set('visible', false));
+      layer.refresh();
+      const fitBtn = container.querySelector('.tie-layer-fit-btn');
+      expect(fitBtn.getAttribute('aria-disabled')).toBe('true');
+      expect(fitBtn.classList.contains('disabled')).toBe(true);
+      fitBtn.click();
+      expect(actions.fitCanvasToLayers).not.toHaveBeenCalled();
+      rect1.set('visible', true);
+      layer.refresh();
+      expect(fitBtn.getAttribute('aria-disabled')).toBe('false');
 
       // Artboard bar size & background
       expect(container.querySelector('.tie-layer-artboard-size-text').textContent).toBe('400 × 300');

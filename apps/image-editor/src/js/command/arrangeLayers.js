@@ -27,6 +27,18 @@ function restoreLayerStates(states = []) {
   });
 }
 
+function restoreSelection(canvas, targets) {
+  if (!canvas || !canvas.setActiveObject || !Array.isArray(targets)) {
+    return;
+  }
+  const selectable = targets.filter((obj) => obj && obj.selectable !== false);
+  if (selectable.length === 1) {
+    canvas.setActiveObject(selectable[0]);
+  } else if (selectable.length > 1 && fabric && fabric.ActiveSelection) {
+    canvas.setActiveObject(new fabric.ActiveSelection(selectable, { canvas }));
+  }
+}
+
 const command = {
   name: commandNames.ARRANGE_LAYERS,
 
@@ -84,6 +96,7 @@ const command = {
         });
         graphics.adjustCanvasDimension();
       }
+      restoreSelection(canvas, targets);
       canvas.renderAll();
 
       return Promise.resolve({
@@ -104,8 +117,8 @@ const command = {
           obj.setCoords();
         }
       });
-      if (hadMultiSelection && targets.length > 1 && fabric && fabric.ActiveSelection) {
-        canvas.setActiveObject(new fabric.ActiveSelection(targets, { canvas }));
+      if (hadMultiSelection) {
+        restoreSelection(canvas, targets);
       }
       canvas.renderAll();
 

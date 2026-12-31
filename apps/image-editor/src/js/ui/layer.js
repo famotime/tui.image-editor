@@ -295,11 +295,7 @@ class Layer {
   _initElements() {
     const q = (sel) => this.container.querySelector(sel);
     this._addInput = q('.tie-layer-add-input');
-    this._btnStitchToggle = q('.tie-layer-stitch-btn');
     this._btnFitCanvas = q('.tie-layer-fit-btn');
-    this._stitchPopover = q('.tie-layer-stitch-popover');
-    this._stitchNormCheck = q('.tie-stitch-normalize-input');
-    this._stitchGapInput = q('.tie-stitch-gap-input');
     this._blendSelect = q('.tie-layer-blend-select');
     this._opacityRange = q('.tie-layer-opacity-range');
     this._opacityVal = q('.tie-layer-opacity-val');
@@ -373,7 +369,7 @@ class Layer {
       }
     });
 
-    this._bindStitchAndAlignEvents();
+    this._bindFitCanvasEvent();
     this._bindPropertyEvents();
     this._bindArtboardBarEvents();
     this._bindContextMenuEvents();
@@ -387,48 +383,32 @@ class Layer {
   }
 
   /**
-   * Bind quick stitch & align popover actions
+   * Bind fit canvas to layers action
    * @private
    */
-  _bindStitchAndAlignEvents() {
-    this._listenDom(this._btnStitchToggle, 'click', () => {
-      if (!this._stitchPopover) {
+  _bindFitCanvasEvent() {
+    this._listenDom(this._btnFitCanvas, 'click', () => {
+      if (this._btnFitCanvas && this._btnFitCanvas.getAttribute('aria-disabled') === 'true') {
         return;
       }
-      const isHidden = this._stitchPopover.style.display === 'none';
-      this._stitchPopover.style.display = isHidden ? 'block' : 'none';
-    });
-
-    this._listenDom(this._btnFitCanvas, 'click', () => {
       if (this.actions.fitCanvasToLayers) {
         this.actions.fitCanvasToLayers().then(() => this.refresh());
       }
     });
+  }
 
-    if (this._stitchPopover) {
-      this._listenDom(this._stitchPopover, 'click', (e) => {
-        const stitchBtn = e.target.closest('[data-stitch]');
-        if (stitchBtn && this.actions.stitchLayers) {
-          const direction = stitchBtn.getAttribute('data-stitch');
-          const normalize =
-            this._stitchNormCheck && this._stitchNormCheck.checked ? 'matchFirst' : 'none';
-          const gap = this._stitchGapInput ? parseInt(this._stitchGapInput.value, 10) || 0 : 0;
-          const targetIds = this._selectedIds.size >= 2 ? Array.from(this._selectedIds) : null;
-          this.actions
-            .stitchLayers({ direction, normalize, gap, targetIds })
-            .then(() => this.refresh());
-
-          return;
-        }
-
-        const alignBtn = e.target.closest('[data-align]');
-        if (alignBtn && this.actions.alignLayers) {
-          const alignType = alignBtn.getAttribute('data-align');
-          const targetIds = this._selectedIds.size > 0 ? Array.from(this._selectedIds) : null;
-          this.actions.alignLayers(alignType, targetIds).then(() => this.refresh());
-        }
-      });
+  /**
+   * Sync Fit Canvas button disabled state with visible layer availability
+   * @param {boolean} hasVisibleLayers - Whether at least one visible layer exists
+   * @private
+   */
+  _syncFitCanvasButton(hasVisibleLayers) {
+    if (!this._btnFitCanvas) {
+      return;
     }
+    const disabled = !hasVisibleLayers;
+    this._btnFitCanvas.setAttribute('aria-disabled', disabled ? 'true' : 'false');
+    this._btnFitCanvas.classList[disabled ? 'add' : 'remove']('disabled');
   }
 
   /**
@@ -474,9 +454,6 @@ class Layer {
         return;
       }
       const isHidden = this._artboardEditBox.style.display === 'none';
-      if (isHidden && this._stitchPopover) {
-        this._stitchPopover.style.display = 'none';
-      }
       this._artboardEditBox.style.display = isHidden ? 'flex' : 'none';
       if (isHidden && this.actions.getArtboard) {
         const ab = this.actions.getArtboard() || {};
@@ -566,14 +543,6 @@ class Layer {
           this._hideContextMenu();
         }
         if (
-          this._stitchPopover &&
-          this._stitchPopover.style.display !== 'none' &&
-          !this._stitchPopover.contains(e.target) &&
-          !e.target.closest('.tie-layer-stitch-btn')
-        ) {
-          this._stitchPopover.style.display = 'none';
-        }
-        if (
           this._artboardEditBox &&
           this._artboardEditBox.style.display !== 'none' &&
           !this._artboardEditBox.contains(e.target) &&
@@ -586,9 +555,6 @@ class Layer {
         if (e.key === 'Escape') {
           if (this._contextMenu && this._contextMenu.style.display !== 'none') {
             this._hideContextMenu();
-          }
-          if (this._stitchPopover && this._stitchPopover.style.display !== 'none') {
-            this._stitchPopover.style.display = 'none';
           }
           if (this._artboardEditBox && this._artboardEditBox.style.display !== 'none') {
             this._artboardEditBox.style.display = 'none';
@@ -1331,6 +1297,11 @@ class Layer {
         this._updatePropsFromTarget(firstId);
       }
     }
+    const hasVisibleEntries = this._entries.some((entry) =>
+      entry.objects.some((o) => o.visible !== false)
+    );
+    const hasVisibleBg = Boolean(bgImage && bgImage.visible !== false);
+    this._syncFitCanvasButton(hasVisibleEntries || hasVisibleBg);
     this._syncArtboardBar();
     this._setPropsBarEnabled(this._selectedIds.size > 0);
   }

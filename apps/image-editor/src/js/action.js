@@ -2,6 +2,8 @@ import { fabric } from 'fabric';
 import extend from 'tui-code-snippet/object/extend';
 import Imagetracer from '@/helper/imagetracer';
 import { attachArrowListeners } from '@/helper/arrowDrawHelper';
+import { isManageableLayerObject } from '@/helper/artboardClipHelper';
+import { getStitchableImageLayers } from '@/helper/stitchHelper';
 import {
   isSupportFileApi,
   base64ToBlob,
@@ -36,6 +38,7 @@ export default {
       compress: this._compressAction(),
       flip: this._flipAction(),
       rotate: this._rotateAction(),
+      stitch: this._stitchAction(),
       text: this._textAction(),
       mask: this._maskAction(),
       draw: this._drawAction(),
@@ -75,6 +78,9 @@ export default {
     const onEndUndoRedo = (result) => {
       setAngleRangeBarOnAction(result);
       setFilterStateRangeBarOnAction(result);
+      if (this.ui && this.ui.submenu === 'stitch' && this.ui.stitch) {
+        this.ui.stitch.syncState();
+      }
 
       return result;
     };
@@ -819,7 +825,7 @@ export default {
           const isMosaicShape =
             (fabricObj && fabricObj._isMosaicShape) || getFillTypeFromOption(obj.fill) === 'filter';
           const isLockedStayMenu = includes(
-            ['lasso', 'rotate', 'flip', 'filter', 'compress'],
+            ['lasso', 'rotate', 'flip', 'stitch', 'filter', 'compress'],
             this.ui.submenu
           );
           if (isMosaicShape) {
@@ -855,7 +861,7 @@ export default {
             }
           } else if (
             !includes(
-              ['mosaic', 'draw', 'lasso', 'rotate', 'flip', 'filter', 'compress'],
+              ['mosaic', 'draw', 'lasso', 'rotate', 'flip', 'stitch', 'filter', 'compress'],
               this.ui.submenu
             )
           ) {
@@ -867,7 +873,7 @@ export default {
         } else if (['i-text', 'text'].indexOf(obj.type) > -1) {
           if (
             !includes(
-              ['text', 'lasso', 'rotate', 'flip', 'filter', 'compress'],
+              ['text', 'lasso', 'rotate', 'flip', 'stitch', 'filter', 'compress'],
               this.ui.submenu
             )
           ) {
@@ -879,7 +885,7 @@ export default {
           }
         } else if (obj.type === 'icon') {
           if (
-            !includes(['lasso', 'rotate', 'flip', 'filter', 'compress'], this.ui.submenu)
+            !includes(['lasso', 'rotate', 'flip', 'stitch', 'filter', 'compress'], this.ui.submenu)
           ) {
             if (this.getDrawingMode() !== 'ICON') {
               this.stopDrawingMode();
@@ -1284,6 +1290,116 @@ export default {
   },
 
   /**
+   * Stitch Action
+   * @returns {Object} actions for ui stitch
+   * @private
+   */
+  _stitchAction() {
+    const refreshPanels = () => {
+      if (this.ui && this.ui.layer) {
+        this.ui.layer.refresh();
+      }
+    };
+
+    const getCanvas = () => (this._graphics ? this._graphics.getCanvas() : null);
+
+    const isStitchableImage = (obj) =>
+      isManageableLayerObject(obj) &&
+      obj.visible !== false &&
+      obj.selectable !== false &&
+      obj.type === 'image';
+
+    const hasMultiImageSelection = (canvas) => {
+      const active = canvas.getActiveObject ? canvas.getActiveObject() : null;
+      if (!active || active.type !== 'activeSelection' || !active.getObjects) {
+        return false;
+      }
+
+      return active.getObjects().filter(isStitchableImage).length >= 2;
+    };
+
+    const selectImageLayers = (canvas, images) => {
+      if (images.length >= 2 && fabric && fabric.ActiveSelection) {
+        canvas.setActiveObject(new fabric.ActiveSelection(images, { canvas }));
+      } else if (images.length === 1) {
+        canvas.setActiveObject(images[0]);
+      } else if (canvas.discardActiveObject) {
+        canvas.discardActiveObject();
+      }
+      canvas.renderAll();
+    };
+
+    const countSelectedManageable = (canvas) => {
+      const active = canvas.getActiveObject ? canvas.getActiveObject() : null;
+      if (!active) {
+        return 0;
+      }
+      if (active.type === 'activeSelection' && active.getObjects) {
+        return active.getObjects().filter(isManageableLayerObject).length;
+      }
+
+      return isManageableLayerObject(active) ? 1 : 0;
+    };
+
+    return extend(
+      {
+        getCanvas,
+        prepareSelection: () => {
+          const canvas = getCanvas();
+          if (!canvas) {
+            return;
+          }
+          this.stopDrawingMode();
+          canvas.selection = true;
+          if (this._graphics.isInImageCropEdit && this._graphics.isInImageCropEdit()) {
+            this._graphics.cancelImageCropEdit();
+          }
+          if (!hasMultiImageSelection(canvas)) {
+            selectImageLayers(canvas, getStitchableImageLayers(canvas));
+          }
+          refreshPanels();
+        },
+        getStitchContext: () => {
+          const canvas = getCanvas();
+          if (!canvas) {
+            return { selectedCount: 0, imageCount: 0, manageableCount: 0 };
+          }
+          const isVisibleUnlocked = (obj) =>
+            isManageableLayerObject(obj) && obj.visible !== false && obj.selectable !== false;
+
+          return {
+            selectedCount: countSelectedManageable(canvas),
+            imageCount: getStitchableImageLayers(canvas).length,
+            manageableCount: canvas.getObjects().filter(isVisibleUnlocked).length,
+          };
+        },
+        stitchLayers: (options) => {
+          this.stopDrawingMode();
+
+          return this.stitchLayers(options).then((res) => {
+            if (this.ui && this.ui.resizeEditor) {
+              this.ui.resizeEditor();
+            }
+            refreshPanels();
+
+            return res;
+          });
+        },
+        alignLayers: (alignType) => {
+          this.stopDrawingMode();
+
+          return this.alignLayers(alignType).then((res) => {
+            refreshPanels();
+
+            return res;
+          });
+        },
+      },
+      this._commonAction()
+    );
+  },
+
+  /**
    * Layer Action
    * @returns {Object} actions for ui layer
    * @private
@@ -1448,21 +1564,6 @@ export default {
         getCanvasImage: () => (this._graphics ? this._graphics.getCanvasImage() : null),
         getLegacyCanvasImage: () => (this._graphics ? this._graphics.canvasImage : null),
         getObject: (id) => (this._graphics ? this._graphics.getObject(id) : null),
-        stitchLayers: (options) =>
-          this.stitchLayers(options).then((res) => {
-            if (this.ui && this.ui.resizeEditor) {
-              this.ui.resizeEditor();
-            }
-            refreshLayerPanel();
-
-            return res;
-          }),
-        alignLayers: (alignType, targetIds) =>
-          this.alignLayers(alignType, targetIds).then((res) => {
-            refreshLayerPanel();
-
-            return res;
-          }),
         setLayerBlendMode: (id, blendMode) =>
           this.setLayerBlendMode(id, blendMode).then(refreshLayerPanel),
         groupLayers: (targetIds) => this.groupLayers(targetIds).then(refreshLayerPanel),
@@ -1471,13 +1572,41 @@ export default {
         mergeVisibleLayers: () => this.mergeVisibleLayers().then(refreshLayerPanel),
         enterImageCropEdit: (id) => this.enterImageCropEdit(id),
         getArtboard: () => (this._graphics ? this._graphics.getArtboard() : null),
-        fitCanvasToLayers: () =>
-          this.fitCanvasToLayers().then((res) => {
-            this.ui.resizeEditor();
+        fitCanvasToLayers: () => {
+          if (this._graphics) {
+            if (this._graphics.isInImageCropEdit && this._graphics.isInImageCropEdit()) {
+              this._graphics.cancelImageCropEdit();
+            }
+            const activeMode = this._graphics.getDrawingMode ? this._graphics.getDrawingMode() : '';
+            if (
+              activeMode === 'CROPPER' ||
+              activeMode === 'RESIZE' ||
+              activeMode === 'COMPRESS'
+            ) {
+              this.stopDrawingMode();
+              if (
+                this.ui &&
+                (this.ui.submenu === 'crop' ||
+                  this.ui.submenu === 'resize' ||
+                  this.ui.submenu === 'compress')
+              ) {
+                this.ui.changeMenu(this.ui.submenu);
+              }
+            }
+          }
+
+          return this.fitCanvasToLayers().then((res) => {
+            if (this.ui && this.ui.resizeEditor) {
+              this.ui.resizeEditor();
+            }
             refreshLayerPanel();
+            if (this.ui && this.ui.submenu === 'stitch' && this.ui.stitch) {
+              this.ui.stitch.syncState();
+            }
 
             return res;
-          }),
+          });
+        },
         setArtboardBackground: (background) =>
           this.setArtboardBackground(background).then(refreshLayerPanel),
         updateArtboardDimension: (dimension) =>

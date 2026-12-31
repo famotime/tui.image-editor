@@ -13,6 +13,7 @@ import Resize from '@/ui/resize';
 import Compress from '@/ui/compress';
 import Flip from '@/ui/flip';
 import Rotate from '@/ui/rotate';
+import Stitch from '@/ui/stitch';
 import Text from '@/ui/text';
 import Mask from '@/ui/mask';
 import Icon from '@/ui/icon';
@@ -43,6 +44,7 @@ const SUB_UI_COMPONENT = {
   Compress,
   Flip,
   Rotate,
+  Stitch,
   Text,
   Mask,
   Icon,
@@ -59,7 +61,7 @@ const HISTORY_MENU = 'history';
 const HISTORY_PANEL_CLASS_NAME = 'tie-panel-history';
 
 const CLASS_NAME_ON = 'on';
-const KEEP_SELECTION_MENUS = ['crop', 'resize', 'flip', 'rotate', 'filter'];
+const KEEP_SELECTION_MENUS = ['crop', 'resize', 'flip', 'rotate', 'stitch', 'filter'];
 const ZOOM_BUTTON_TYPE = {
   ZOOM_IN: 'zoomIn',
   HAND: 'hand',
@@ -67,7 +69,7 @@ const ZOOM_BUTTON_TYPE = {
 
 // 工具分组定义：构图与选区、绘制与修饰、矢量与标注、效果与蒙版
 const TOOL_GROUPS = [
-  ['crop', 'resize', 'compress', 'rotate', 'flip', 'lasso'],
+  ['crop', 'resize', 'compress', 'rotate', 'flip', 'stitch', 'lasso'],
   ['draw', 'eraser', 'mosaic'],
   ['text', 'shape', 'icon', 'annotation'],
   ['mask', 'filter'],
@@ -378,6 +380,7 @@ class Ui {
           'crop',
           'flip',
           'rotate',
+          'stitch',
           'draw',
           'eraser',
           'lasso',
@@ -1530,7 +1533,7 @@ class Ui {
       this.submenu = menuName;
       this._updateActiveToolBadge(menuName);
       this[this.submenu].changeStartMode(discardSelection);
-      if (['crop', 'resize', 'compress', 'lasso'].indexOf(menuName) === -1) {
+      if (['crop', 'resize', 'compress', 'lasso', 'stitch'].indexOf(menuName) === -1) {
         this._persistenceManager.saveActiveMenu(menuName);
       }
     }
@@ -1547,7 +1550,7 @@ class Ui {
     let targetMenu = this.options.initMenu;
     if (!targetMenu) {
       const savedMenu = this._persistenceManager.getActiveMenu();
-      const isModalMenu = ['crop', 'resize', 'compress', 'lasso'].indexOf(savedMenu) > -1;
+      const isModalMenu = ['crop', 'resize', 'compress', 'lasso', 'stitch'].indexOf(savedMenu) > -1;
       if (savedMenu && !isModalMenu && this.options.menu.indexOf(savedMenu) > -1) {
         targetMenu = savedMenu;
       }

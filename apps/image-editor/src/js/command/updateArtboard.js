@@ -1,6 +1,47 @@
+import { fabric } from 'fabric';
 import commandFactory from '@/factory/command';
 import { commandNames, rejectMessages } from '@/consts';
 import { calcLayersBoundingBox, isManageableLayerObject } from '@/helper/artboardClipHelper';
+
+function releaseSelectionForWorldOps(canvas) {
+  if (!canvas || !canvas.getActiveObject) {
+    return [];
+  }
+  const active = canvas.getActiveObject();
+  if (!active) {
+    return [];
+  }
+  if (active.type === 'activeSelection' && active.getObjects) {
+    const selected = active.getObjects().slice();
+    canvas.discardActiveObject();
+
+    return selected;
+  }
+
+  return isManageableLayerObject(active) ? [active] : [];
+}
+
+function restoreSelection(canvas, objects) {
+  if (!canvas || !canvas.setActiveObject || !Array.isArray(objects) || !objects.length) {
+    return;
+  }
+  const selectable = objects.filter(
+    (obj) => obj && obj.selectable !== false && (!canvas.contains || canvas.contains(obj))
+  );
+  if (selectable.length === 1) {
+    canvas.setActiveObject(selectable[0]);
+  } else if (selectable.length > 1 && fabric && fabric.ActiveSelection) {
+    canvas.setActiveObject(new fabric.ActiveSelection(selectable, { canvas }));
+  }
+}
+
+function resetZoomIfNeeded(graphics, canvas) {
+  if (graphics && graphics.getZoomLevel && graphics.resetZoom && graphics.getZoomLevel() !== 1.0) {
+    graphics.resetZoom();
+  } else if (canvas && canvas.setViewportTransform) {
+    canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
+  }
+}
 
 function shiftManageableObjects(canvas, offsetX, offsetY) {
   if (!canvas || (!offsetX && !offsetY)) {
@@ -69,6 +110,8 @@ const command = {
     };
 
     if (action === 'dimension') {
+      const selected = releaseSelectionForWorldOps(canvas);
+      this.undoData.prevPositions = captureObjectPositions(canvas);
       const width = Math.max(1, Math.round(payload.width || prevArtboard.width || 1));
       const height = Math.max(1, Math.round(payload.height || prevArtboard.height || 1));
       const offsetX = payload.offsetX || 0;
@@ -77,6 +120,7 @@ const command = {
       shiftManageableObjects(canvas, offsetX, offsetY);
       graphics.setArtboardDimension({ width, height });
       graphics.adjustCanvasDimension();
+      restoreSelection(canvas, selected);
       if (canvas) {
         canvas.renderAll();
       }
@@ -95,16 +139,22 @@ const command = {
     }
 
     if (action === 'fitToLayers') {
+      const selected = releaseSelectionForWorldOps(canvas);
+      this.undoData.prevPositions = captureObjectPositions(canvas);
       const bbox = calcLayersBoundingBox(canvas, true);
       if (!bbox) {
+        restoreSelection(canvas, selected);
+
         return Promise.resolve(prevArtboard);
       }
 
-      const width = Math.max(1, Math.round(bbox.width));
-      const height = Math.max(1, Math.round(bbox.height));
+      const width = Math.max(1, Math.ceil(bbox.width));
+      const height = Math.max(1, Math.ceil(bbox.height));
       shiftManageableObjects(canvas, -bbox.left, -bbox.top);
       graphics.setArtboardDimension({ width, height });
+      resetZoomIfNeeded(graphics, canvas);
       graphics.adjustCanvasDimension();
+      restoreSelection(canvas, selected);
       if (canvas) {
         canvas.renderAll();
       }
@@ -136,12 +186,14 @@ const command = {
       return Promise.resolve();
     }
 
+    const selected = releaseSelectionForWorldOps(canvas);
     restoreObjectPositions(prevPositions);
     graphics.setArtboardDimension({
       width: prevArtboard.width,
       height: prevArtboard.height,
     });
     graphics.adjustCanvasDimension();
+    restoreSelection(canvas, selected);
     if (canvas) {
       canvas.renderAll();
     }

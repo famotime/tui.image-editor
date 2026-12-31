@@ -3,10 +3,32 @@ import { isManageableLayerObject } from '@/helper/artboardClipHelper';
 import { getObjectSnapBounds } from '@/helper/snapGuideHelper';
 
 /**
+ * Collect all visible, unlocked image layers ordered top-to-bottom as shown in the layer panel
+ * @param {fabric.Canvas} canvas - Fabric canvas
+ * @returns {Array.<fabric.Object>}
+ */
+export function getStitchableImageLayers(canvas) {
+  if (!canvas || !canvas.getObjects) {
+    return [];
+  }
+
+  return canvas
+    .getObjects()
+    .filter(
+      (obj) =>
+        isManageableLayerObject(obj) &&
+        obj.visible !== false &&
+        obj.selectable !== false &&
+        obj.type === 'image'
+    )
+    .reverse();
+}
+
+/**
  * Resolve target objects on canvas by explicit ids, active selection, or default layer filter
  * @param {fabric.Canvas} canvas - Fabric canvas
  * @param {Array.<string|number>|null} [targetIds=null] - Optional layer ids
- * @param {boolean} [imagesOnly=false] - Whether to default to visible image layers
+ * @param {boolean} [imagesOnly=false] - Whether to resolve stitch targets (panel top-to-bottom order)
  * @returns {Array.<fabric.Object>}
  */
 export function resolveArrangeTargets(canvas, targetIds = null, imagesOnly = false) {
@@ -15,22 +37,32 @@ export function resolveArrangeTargets(canvas, targetIds = null, imagesOnly = fal
   }
 
   const all = canvas.getObjects().filter(isManageableLayerObject);
+  const ordered = imagesOnly ? all.slice().reverse() : all;
 
   if (Array.isArray(targetIds) && targetIds.length > 0) {
     const idSet = new Set(targetIds.map((id) => String(id)));
 
-    return all.filter((obj) => idSet.has(String(obj.id || obj.__fe_id)));
+    return ordered.filter((obj) => idSet.has(String(obj.id || obj.__fe_id)));
   }
 
   const active = canvas.getActiveObject ? canvas.getActiveObject() : null;
   if (active && active.type === 'activeSelection' && active.getObjects) {
-    return active.getObjects().filter(isManageableLayerObject);
+    const selectedSet = new Set(active.getObjects().filter(isManageableLayerObject));
+    const selected = ordered.filter((obj) => selectedSet.has(obj));
+
+    if (!imagesOnly || selected.length >= 2) {
+      return selected;
+    }
   }
   if (!imagesOnly && active && isManageableLayerObject(active)) {
     return [active];
   }
 
-  return all.filter((obj) => obj.visible !== false && (!imagesOnly || obj.type === 'image'));
+  if (imagesOnly) {
+    return getStitchableImageLayers(canvas);
+  }
+
+  return ordered.filter((obj) => obj.visible !== false && obj.selectable !== false);
 }
 
 /**
