@@ -1,43 +1,59 @@
 import commandFactory from '@/factory/command';
 import { commandNames, rejectMessages } from '@/consts';
-import { findLayerTarget } from '@/helper/layerCommandHelper';
+import { findLayerTargets } from '@/helper/layerCommandHelper';
 
 const command = {
   name: commandNames.CHANGE_LAYER_ORDER,
 
   /**
-   * Change layer order
+   * Change layer order (supports single object or strokeGroup)
    * @param {Graphics} graphics - Graphics instance
-   * @param {number|string} objectId - Object id
+   * @param {number|string} objectId - Object id or layerGroupId
    * @param {number} toIndex - Target z-index
    * @returns {Promise}
    */
   execute(graphics, objectId, toIndex) {
     const canvas = graphics.getCanvas();
-    const object = findLayerTarget(graphics, objectId, false);
+    const targets = findLayerTargets(graphics, objectId, false);
 
-    if (!object) {
+    if (!targets.length) {
       return Promise.reject(rejectMessages.noObject);
     }
 
-    const fromIndex = canvas.getObjects().indexOf(object);
-    if (fromIndex === -1) {
+    const allObjects = canvas.getObjects();
+    const captured = targets
+      .map((obj) => ({ obj, fromIndex: allObjects.indexOf(obj) }))
+      .filter((item) => item.fromIndex !== -1)
+      .sort((a, b) => a.fromIndex - b.fromIndex);
+
+    if (!captured.length) {
       return Promise.reject(rejectMessages.noObject);
     }
 
-    canvas.moveTo(object, toIndex);
+    const primaryFromIndex = captured[0].fromIndex;
+    const clampedTo = Math.max(0, Math.min(allObjects.length - 1, toIndex));
+
+    if (captured.length === 1 && primaryFromIndex === clampedTo) {
+      return Promise.reject(rejectMessages.invalidParameters);
+    }
+
+    captured.forEach(({ obj }, offset) => {
+      const targetIdx = Math.max(0, Math.min(allObjects.length - 1, clampedTo + offset));
+      canvas.moveTo(obj, targetIdx);
+    });
     canvas.renderAll();
 
     this.undoData = {
       objectId,
-      fromIndex,
-      toIndex,
+      captured,
+      fromIndex: primaryFromIndex,
+      toIndex: clampedTo,
     };
 
     return Promise.resolve({
       objectId,
-      fromIndex,
-      toIndex,
+      fromIndex: primaryFromIndex,
+      toIndex: clampedTo,
     });
   },
 
@@ -48,10 +64,15 @@ const command = {
    */
   undo(graphics) {
     const canvas = graphics.getCanvas();
-    const object = findLayerTarget(graphics, this.undoData.objectId, false);
+    const captured = this.undoData && this.undoData.captured;
 
-    if (object) {
-      canvas.moveTo(object, this.undoData.fromIndex);
+    if (Array.isArray(captured) && captured.length) {
+      captured
+        .slice()
+        .sort((a, b) => a.fromIndex - b.fromIndex)
+        .forEach(({ obj, fromIndex }) => {
+          canvas.moveTo(obj, fromIndex);
+        });
       canvas.renderAll();
     }
 

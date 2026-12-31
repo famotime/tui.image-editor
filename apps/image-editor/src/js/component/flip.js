@@ -2,6 +2,7 @@ import { fabric } from 'fabric';
 import extend from 'tui-code-snippet/object/extend';
 import Component from '@/interface/component';
 import { componentNames, rejectMessages } from '@/consts';
+import { isManageableLayerObject } from '@/helper/artboardClipHelper';
 
 /**
  * Flip
@@ -191,9 +192,13 @@ class Flip extends Component {
    */
   _flipObjects(isChangingFlipX, isChangingFlipY) {
     const canvas = this.getCanvas();
+    const legacyCanvasImage = this.graphics ? this.graphics.canvasImage : null;
 
     if (isChangingFlipX) {
       canvas.forEachObject((obj) => {
+        if (obj !== legacyCanvasImage && !isManageableLayerObject(obj)) {
+          return;
+        }
         const center = obj.getCenterPoint();
         obj.set({
           angle: parseFloat(obj.angle * -1),
@@ -209,6 +214,9 @@ class Flip extends Component {
     }
     if (isChangingFlipY) {
       canvas.forEachObject((obj) => {
+        if (obj !== legacyCanvasImage && !isManageableLayerObject(obj)) {
+          return;
+        }
         const center = obj.getCenterPoint();
         obj.set({
           angle: parseFloat(obj.angle * -1),

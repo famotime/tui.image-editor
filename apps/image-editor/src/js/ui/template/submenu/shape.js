@@ -36,8 +36,8 @@ export default ({ locale }) => `
         </li>
         <!-- 填充色与描边色 -->
         <li class="tie-shape-color-button">
-            <div class="tie-color-fill" tooltip-content="${locale.localize('Fill')}"></div>
-            <div class="tie-color-stroke" tooltip-content="${locale.localize('Stroke')}"></div>
+            <div class="tie-color-fill" data-label="${locale.localize('Fill')}" tooltip-content="${locale.localize('Fill')}"></div>
+            <div class="tie-color-stroke" data-label="${locale.localize('Stroke')}" tooltip-content="${locale.localize('Stroke')}"></div>
         </li>
         <li class="tui-image-editor-partition">
             <div></div>

@@ -1,6 +1,6 @@
 import commandFactory from '@/factory/command';
 import { commandNames, rejectMessages } from '@/consts';
-import { findLayerTarget } from '@/helper/layerCommandHelper';
+import { findLayerTargets } from '@/helper/layerCommandHelper';
 
 const LOCK_PROPS = [
   'locked',
@@ -36,22 +36,34 @@ function buildLockState(locked) {
   };
 }
 
-function discardIfActive(canvas, target) {
-  if (canvas.getActiveObject() === target) {
+function discardIfActive(canvas, targets) {
+  const active = canvas.getActiveObject ? canvas.getActiveObject() : null;
+  if (!active) {
+    return;
+  }
+  if (targets.indexOf(active) !== -1) {
     canvas.discardActiveObject();
+
+    return;
+  }
+  if (active.type === 'activeSelection' && active.getObjects) {
+    const activeObjs = active.getObjects();
+    if (targets.some((t) => activeObjs.indexOf(t) !== -1)) {
+      canvas.discardActiveObject();
+    }
   }
 }
 
 function executeVisibility(graphics, objectId, { visible }, undoData) {
-  const target = findLayerTarget(graphics, objectId);
-  if (!target) {
+  const targets = findLayerTargets(graphics, objectId);
+  if (!targets.length) {
     return Promise.reject(rejectMessages.noObject);
   }
   const canvas = graphics.getCanvas();
-  undoData.prevVisible = target.visible;
-  target.set('visible', visible);
+  undoData.prevVisibleMap = targets.map((t) => ({ target: t, visible: t.visible }));
+  targets.forEach((t) => t.set('visible', visible));
   if (!visible) {
-    discardIfActive(canvas, target);
+    discardIfActive(canvas, targets);
   }
   canvas.renderAll();
 
@@ -59,15 +71,16 @@ function executeVisibility(graphics, objectId, { visible }, undoData) {
 }
 
 function executeLock(graphics, objectId, { locked }, undoData) {
-  const target = findLayerTarget(graphics, objectId, false);
-  if (!target) {
+  const targets = findLayerTargets(graphics, objectId, false);
+  if (!targets.length) {
     return Promise.reject(rejectMessages.noObject);
   }
   const canvas = graphics.getCanvas();
-  undoData.prevLockState = captureLockState(target);
-  target.set(buildLockState(Boolean(locked)));
+  undoData.prevLockMap = targets.map((t) => ({ target: t, lockState: captureLockState(t) }));
+  const nextState = buildLockState(Boolean(locked));
+  targets.forEach((t) => t.set(nextState));
   if (locked) {
-    discardIfActive(canvas, target);
+    discardIfActive(canvas, targets);
   }
   canvas.renderAll();
 
@@ -75,23 +88,39 @@ function executeLock(graphics, objectId, { locked }, undoData) {
 }
 
 function executeRename(graphics, objectId, { name }, undoData) {
-  const target = findLayerTarget(graphics, objectId);
-  if (!target) {
+  const targets = findLayerTargets(graphics, objectId);
+  if (!targets.length) {
     return Promise.reject(rejectMessages.noObject);
   }
-  undoData.prevName = target.layerName;
-  target.layerName = name;
+  const isStrokeGroup =
+    targets.length > 0 &&
+    targets.every((t) => t.layerGroupId && String(t.layerGroupId) === String(objectId));
+  undoData.isStrokeGroup = isStrokeGroup;
+  undoData.prevNames = targets.map((t) => ({
+    target: t,
+    name: isStrokeGroup ? t.layerGroupLabel : t.layerName,
+  }));
+  targets.forEach((t) => {
+    if (isStrokeGroup) {
+      t.layerGroupLabel = name;
+    } else {
+      t.layerName = name;
+    }
+  });
 
   return Promise.resolve();
 }
 
 function executeBlendMode(graphics, objectId, { blendMode }, undoData) {
-  const target = findLayerTarget(graphics, objectId);
-  if (!target) {
+  const targets = findLayerTargets(graphics, objectId);
+  if (!targets.length) {
     return Promise.reject(rejectMessages.noObject);
   }
-  undoData.prevBlendMode = target.globalCompositeOperation || 'source-over';
-  target.set('globalCompositeOperation', blendMode || 'source-over');
+  undoData.prevBlendModes = targets.map((t) => ({
+    target: t,
+    blendMode: t.globalCompositeOperation || 'source-over',
+  }));
+  targets.forEach((t) => t.set('globalCompositeOperation', blendMode || 'source-over'));
   graphics.getCanvas().renderAll();
 
   return Promise.resolve();
@@ -117,7 +146,7 @@ function executeUnlockBackground(graphics, payload, undoData) {
   canvas.backgroundImage = null;
   bgObj.set({ selectable: true, evented: true, lockMovementX: false, lockMovementY: false });
   bgObj.layerName = payload.defaultName || prevImageName || 'Background';
-  graphics.setCanvasImage('', null);
+  graphics.setCanvasImage(prevImageName, null);
   canvas.add(bgObj);
   canvas.moveTo(bgObj, 0);
   graphics.createObjectProperties(bgObj);
@@ -131,7 +160,7 @@ function executeRemoveBackground(graphics, undoData) {
   const canvas = graphics.getCanvas();
   const bgObj = canvas.backgroundImage || graphics.getCanvasImage();
   if (!bgObj) {
-    return Promise.resolve();
+    return Promise.reject(rejectMessages.loadImage);
   }
   undoData.bgObj = bgObj;
   undoData.prevImageName = graphics.getImageName();
@@ -143,38 +172,66 @@ function executeRemoveBackground(graphics, undoData) {
 }
 
 function executeClone(graphics, objectId, undoData) {
-  const target = findLayerTarget(graphics, objectId);
-  if (!target) {
+  const targets = findLayerTargets(graphics, objectId);
+  if (!targets.length) {
     return Promise.reject(rejectMessages.noObject);
   }
   const canvas = graphics.getCanvas();
 
-  if (undoData.cloned) {
-    if (!graphics.contains(undoData.cloned)) {
-      canvas.add(undoData.cloned);
-      canvas.setActiveObject(undoData.cloned);
-      canvas.renderAll();
-    }
+  if (undoData.clonedList && undoData.clonedList.length) {
+    undoData.clonedList.forEach((cloned) => {
+      if (!graphics.contains(cloned)) {
+        canvas.add(cloned);
+      }
+    });
+    canvas.setActiveObject(undoData.clonedList[undoData.clonedList.length - 1]);
+    canvas.renderAll();
 
-    return Promise.resolve(graphics.createObjectProperties(undoData.cloned));
+    return Promise.resolve(graphics.createObjectProperties(undoData.clonedList[0]));
   }
 
-  return new Promise((resolve) => {
-    target.clone((cloned) => {
-      cloned.set({
-        left: target.left + 20,
-        top: target.top + 20,
-        evented: true,
-        selectable: true,
-      });
-      cloned.layerName = `${target.layerName || target.type || 'Object'} Copy`;
-      undoData.cloned = cloned;
+  const isStrokeGroup = targets.every(
+    (t) => t.layerGroupId && String(t.layerGroupId) === String(objectId)
+  );
+  const newGroupId = isStrokeGroup
+    ? `stroke-clone-${Date.now()}-${Math.floor(Math.random() * 10000)}`
+    : null;
+
+  return Promise.all(
+    targets.map(
+      (target) =>
+        new Promise((resolve) => {
+          target.clone((cloned) => {
+            cloned.set({
+              left: target.left + 20,
+              top: target.top + 20,
+              evented: true,
+              selectable: true,
+            });
+            if (isStrokeGroup) {
+              cloned.layerGroupId = newGroupId;
+              cloned.layerGroupLabel = `${target.layerGroupLabel || '涂鸦图层'} Copy`;
+              if (target._isMosaicPath) {
+                cloned._isMosaicPath = true;
+              }
+            } else {
+              cloned.layerName = `${target.layerName || target.type || 'Object'} Copy`;
+            }
+            resolve(cloned);
+          });
+        })
+    )
+  ).then((clonedList) => {
+    undoData.clonedList = clonedList;
+    undoData.cloned = clonedList[0];
+    clonedList.forEach((cloned) => {
       canvas.add(cloned);
-      const props = graphics.createObjectProperties(cloned);
-      canvas.setActiveObject(cloned);
-      canvas.renderAll();
-      resolve(props);
+      graphics.createObjectProperties(cloned);
     });
+    canvas.setActiveObject(clonedList[clonedList.length - 1]);
+    canvas.renderAll();
+
+    return graphics.createObjectProperties(clonedList[0]);
   });
 }
 
@@ -221,32 +278,29 @@ const command = {
    */
   // eslint-disable-next-line complexity
   undo(graphics) {
-    const { action, objectId } = this.undoData;
+    const { action } = this.undoData;
     const canvas = graphics.getCanvas();
 
-    if (action === 'visibility') {
-      const target = findLayerTarget(graphics, objectId);
-      if (target) {
-        target.set('visible', this.undoData.prevVisible);
-        canvas.renderAll();
-      }
-    } else if (action === 'lock') {
-      const target = findLayerTarget(graphics, objectId, false);
-      if (target) {
-        target.set(this.undoData.prevLockState);
-        canvas.renderAll();
-      }
-    } else if (action === 'rename') {
-      const target = findLayerTarget(graphics, objectId);
-      if (target) {
-        target.layerName = this.undoData.prevName;
-      }
-    } else if (action === 'blendMode') {
-      const target = findLayerTarget(graphics, objectId);
-      if (target) {
-        target.set('globalCompositeOperation', this.undoData.prevBlendMode);
-        canvas.renderAll();
-      }
+    if (action === 'visibility' && this.undoData.prevVisibleMap) {
+      this.undoData.prevVisibleMap.forEach(({ target, visible }) => {
+        target.set('visible', visible);
+      });
+      canvas.renderAll();
+    } else if (action === 'lock' && this.undoData.prevLockMap) {
+      this.undoData.prevLockMap.forEach(({ target, lockState }) => {
+        target.set(lockState);
+      });
+      canvas.renderAll();
+    } else if (action === 'rename' && this.undoData.prevNames) {
+      const propKey = this.undoData.isStrokeGroup ? 'layerGroupLabel' : 'layerName';
+      this.undoData.prevNames.forEach(({ target, name }) => {
+        target[propKey] = name;
+      });
+    } else if (action === 'blendMode' && this.undoData.prevBlendModes) {
+      this.undoData.prevBlendModes.forEach(({ target, blendMode }) => {
+        target.set('globalCompositeOperation', blendMode);
+      });
+      canvas.renderAll();
     } else if (action === 'unlockBackground' && this.undoData.bgObj) {
       const { bgObj, prevImageName, prevState } = this.undoData;
       canvas.remove(bgObj);
@@ -259,8 +313,9 @@ const command = {
       canvas.backgroundImage = bgObj;
       graphics.setCanvasImage(prevImageName, bgObj);
       canvas.renderAll();
-    } else if (action === 'clone' && this.undoData.cloned) {
-      graphics.remove(this.undoData.cloned);
+    } else if (action === 'clone') {
+      const list = this.undoData.clonedList || (this.undoData.cloned ? [this.undoData.cloned] : []);
+      list.forEach((cloned) => graphics.remove(cloned));
       canvas.renderAll();
     }
 

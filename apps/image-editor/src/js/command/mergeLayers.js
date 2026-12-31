@@ -36,6 +36,33 @@ function getBoundingUnion(objects) {
   };
 }
 
+function renderSingleObject(obj, ctx) {
+  if (obj.visible === false || !obj.render) {
+    return;
+  }
+  try {
+    obj.render(ctx);
+  } catch (err) {
+    if (err && err.name === 'SecurityError') {
+      throw err;
+    }
+    // Ignore mock element draw errors in headless tests
+  }
+}
+
+function assertCanvasReadable(canvasEl) {
+  if (!canvasEl || !canvasEl.toDataURL) {
+    return;
+  }
+  try {
+    canvasEl.toDataURL('image/png');
+  } catch (err) {
+    if (err && err.name === 'SecurityError') {
+      throw err;
+    }
+  }
+}
+
 function renderObjectsToImage(objects, layerName) {
   const union = getBoundingUnion(objects);
   let canvasEl = null;
@@ -48,17 +75,9 @@ function renderObjectsToImage(objects, layerName) {
     if (ctx) {
       ctx.save();
       ctx.translate(-union.left, -union.top);
-      objects.forEach((obj) => {
-        if (obj.visible === false || !obj.render) {
-          return;
-        }
-        try {
-          obj.render(ctx);
-        } catch (err) {
-          // Ignore mock element draw errors in headless tests
-        }
-      });
+      objects.forEach((obj) => renderSingleObject(obj, ctx));
       ctx.restore();
+      assertCanvasReadable(canvasEl);
     }
   }
 
@@ -123,7 +142,12 @@ const command = {
 
     const captured = targets.map((obj) => ({ obj, index: allObjects.indexOf(obj) }));
     const insertIndex = Math.max(0, Math.min(...captured.map((c) => c.index)));
-    const mergedImg = renderObjectsToImage(targets, label);
+    let mergedImg;
+    try {
+      mergedImg = renderObjectsToImage(targets, label);
+    } catch (err) {
+      return Promise.reject(err);
+    }
 
     this.undoData = {
       captured,

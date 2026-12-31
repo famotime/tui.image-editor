@@ -572,9 +572,16 @@ class Layer {
     this._contextTargetId = id;
     const entry = this._findEntry(id);
     const obj = entry ? entry.obj : this.actions.getObject(id);
-    const isImage = Boolean(obj && obj.type === 'image');
+    const isStrokeGroup = Boolean(entry && entry.kind === 'strokeGroup');
+    const isImage = Boolean(!isStrokeGroup && obj && obj.type === 'image');
     const isGroup = Boolean(obj && obj.type === 'group');
     const canGroup = this._selectedIds.size >= 2;
+    const entryIndex = this._entries.findIndex((e) => e.id === id);
+    const isTop = entryIndex === 0;
+    const isBottom = entryIndex === this._entries.length - 1;
+    const visibleCount = this._entries.filter((e) =>
+      e.objects.some((o) => o.visible !== false)
+    ).length;
 
     const setVis = (key, visible) => {
       const el = this._contextMenu.querySelector(`[data-ctx="${key}"]`);
@@ -583,8 +590,16 @@ class Layer {
       }
     };
     setVis('cropContent', isImage);
+    setVis('top', !isTop);
+    setVis('up', !isTop);
+    setVis('down', !isBottom);
+    setVis('bottom', !isBottom);
     setVis('group', canGroup);
     setVis('ungroup', isGroup);
+    setVis('mergeDown', !isStrokeGroup && !isBottom && this._entries.length >= 2);
+    setVis('mergeVisible', visibleCount >= 2);
+
+    this._collapseContextMenuDividers();
 
     this._contextMenu.style.display = 'block';
     if (typeof this._contextMenu.showPopover === 'function') {
@@ -618,6 +633,39 @@ class Layer {
 
     this._contextMenu.style.left = `${Math.round(left)}px`;
     this._contextMenu.style.top = `${Math.round(top)}px`;
+  }
+
+  /**
+   * Collapse leading, trailing, or consecutive dividers in context menu
+   * @private
+   */
+  _collapseContextMenuDividers() {
+    if (!this._contextMenu) {
+      return;
+    }
+    const items = Array.from(this._contextMenu.children);
+    let lastVisibleWasDivider = true;
+    let lastDivider = null;
+
+    items.forEach((el) => {
+      const isDivider = el.classList.contains('tie-ctx-divider');
+      if (isDivider) {
+        if (lastVisibleWasDivider) {
+          el.style.display = 'none';
+        } else {
+          el.style.display = 'block';
+          lastVisibleWasDivider = true;
+          lastDivider = el;
+        }
+      } else if (el.style.display !== 'none') {
+        lastVisibleWasDivider = false;
+        lastDivider = null;
+      }
+    });
+
+    if (lastVisibleWasDivider && lastDivider) {
+      lastDivider.style.display = 'none';
+    }
   }
 
   _hideContextMenu() {
@@ -706,7 +754,11 @@ class Layer {
 
   _stepLayer(direction, explicitId = null) {
     const activeId = explicitId || this._getActiveLayerId();
-    const obj = activeId && activeId !== 'background' ? this.actions.getObject(activeId) : null;
+    if (!activeId || activeId === 'background') {
+      return;
+    }
+    const entry = this._findEntry(activeId);
+    const obj = entry ? entry.obj : this.actions.getObject(activeId);
     if (!obj) {
       return;
     }
@@ -723,9 +775,7 @@ class Layer {
     const entry = this._findEntry(id);
     if (entry && entry.kind === 'strokeGroup') {
       const nextVis = !entry.objects.some((o) => o.visible !== false);
-      Promise.all(
-        entry.objects.map((o) => this.actions.setLayerVisibility(getObjectId(o), nextVis))
-      ).then(() => this.refresh());
+      Promise.resolve(this.actions.setLayerVisibility(id, nextVis)).then(() => this.refresh());
 
       return;
     }
@@ -746,9 +796,7 @@ class Layer {
     const entry = this._findEntry(id);
     if (entry && entry.kind === 'strokeGroup') {
       const nextLock = !entry.objects.every((o) => o.selectable === false);
-      Promise.all(
-        entry.objects.map((o) => this.actions.setLayerLock(getObjectId(o), nextLock))
-      ).then(() => this.refresh());
+      Promise.resolve(this.actions.setLayerLock(id, nextLock)).then(() => this.refresh());
 
       return;
     }
@@ -763,14 +811,8 @@ class Layer {
     if (!id) {
       return Promise.resolve();
     }
-    const entry = this._findEntry(id);
-    if (entry && entry.kind === 'strokeGroup') {
-      return Promise.all(entry.objects.map((o) => this.actions.removeLayer(getObjectId(o)))).then(
-        () => this.refresh()
-      );
-    }
 
-    return this.actions.removeLayer(id).then(() => this.refresh());
+    return Promise.resolve(this.actions.removeLayer(id)).then(() => this.refresh());
   }
 
   /**
@@ -1053,6 +1095,25 @@ class Layer {
     } else if (!editContext) {
       this._selectedIds.clear();
       this._highlightItems(this._selectedIds);
+      this._setPropsBarEnabled(false);
+    }
+  }
+
+  /**
+   * Toggle blend/opacity property bar availability based on active selection
+   * @param {boolean} enabled - Whether a layer is selected
+   * @private
+   */
+  _setPropsBarEnabled(enabled) {
+    if (this._opacityRange) {
+      this._opacityRange.disabled = !enabled;
+    }
+    if (this._blendSelect) {
+      this._blendSelect.disabled = !enabled;
+    }
+    const propsBar = this.container ? this.container.querySelector('.tie-layer-props-bar') : null;
+    if (propsBar) {
+      propsBar.classList.toggle('is-disabled', !enabled);
     }
   }
 
@@ -1074,8 +1135,11 @@ class Layer {
       target = id === 'background' ? this.actions.getCanvasImage() : this.actions.getObject(id);
     }
     if (!target) {
+      this._setPropsBarEnabled(false);
+
       return;
     }
+    this._setPropsBarEnabled(true);
     if (this._opacityRange) {
       const opacity = typeof target.opacity === 'number' ? target.opacity : 1;
       const pct = Math.round(opacity * 100);
@@ -1214,6 +1278,7 @@ class Layer {
       }
     }
     this._syncArtboardBar();
+    this._setPropsBarEnabled(this._selectedIds.size > 0);
   }
 
   destroy() {

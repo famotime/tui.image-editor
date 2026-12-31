@@ -12,8 +12,14 @@ const command = {
    */
   execute(graphics, id) {
     return new Promise((resolve, reject) => {
-      this.undoData.objects = graphics.removeObjectById(id);
-      if (this.undoData.objects.length) {
+      const canvas = graphics.getCanvas ? graphics.getCanvas() : null;
+      const beforeObjects = canvas && canvas.getObjects ? canvas.getObjects().slice() : [];
+      const removed = graphics.removeObjectById(id);
+
+      this.undoData.objects = removed;
+      this.undoData.indices = removed.map((obj) => beforeObjects.indexOf(obj));
+
+      if (removed.length) {
         resolve();
       } else {
         reject(rejectMessages.noObject);
@@ -26,7 +32,23 @@ const command = {
    * @returns {Promise}
    */
   undo(graphics) {
-    graphics.add(this.undoData.objects);
+    const { objects = [], indices = [] } = this.undoData;
+    const canvas = graphics.getCanvas ? graphics.getCanvas() : null;
+    const pairs = objects
+      .map((obj, idx) => ({ obj, index: typeof indices[idx] === 'number' ? indices[idx] : -1 }))
+      .sort((a, b) => a.index - b.index);
+
+    graphics.add(pairs.map((p) => p.obj));
+    if (canvas && canvas.moveTo) {
+      pairs.forEach(({ obj, index }) => {
+        if (index >= 0) {
+          canvas.moveTo(obj, index);
+        }
+      });
+      if (canvas.renderAll) {
+        canvas.renderAll();
+      }
+    }
 
     return Promise.resolve();
   },

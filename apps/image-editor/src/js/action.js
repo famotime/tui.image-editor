@@ -129,13 +129,18 @@ export default {
           }
         },
         reset: () => {
+          if (!this.ui.initializeImgUrl) {
+            return Promise.resolve();
+          }
           exitCropOnAction();
-          this.loadImageFromURL(this.ui.initializeImgUrl, 'resetImage').then((sizeValue) => {
+
+          return this.loadImageFromURL(this.ui.initializeImgUrl, 'resetImage').then((sizeValue) => {
             exitCropOnAction();
             initFilterState();
             this.ui.resizeEditor({ imageSize: sizeValue });
-            this.clearUndoStack();
-            this._initHistory();
+            if (this.ui && this.ui.layer) {
+              this.ui.layer.refresh();
+            }
           });
         },
         delete: () => {
@@ -157,10 +162,15 @@ export default {
             return Promise.reject(new Error('File API not supported'));
           }
 
-          this.ui.initializeImgUrl = URL.createObjectURL(file);
+          const prevUrl = this.ui.initializeImgUrl;
+          const nextUrl = URL.createObjectURL(file);
 
           return this.loadImageFromFile(file)
             .then((sizeValue) => {
+              if (prevUrl && typeof prevUrl === 'string' && prevUrl.indexOf('blob:') === 0) {
+                URL.revokeObjectURL(prevUrl);
+              }
+              this.ui.initializeImgUrl = nextUrl;
               exitCropOnAction();
               initFilterState();
               this.clearUndoStack();
@@ -173,7 +183,13 @@ export default {
               }
               this._invoker.fire(eventNames.EXECUTE_COMMAND, historyNames.LOAD_IMAGE);
             })
-            ['catch']((message) => Promise.reject(message));
+            ['catch']((message) => {
+              if (nextUrl && typeof nextUrl === 'string' && nextUrl.indexOf('blob:') === 0) {
+                URL.revokeObjectURL(nextUrl);
+              }
+
+              return Promise.reject(message);
+            });
         },
         addImage: (file) => {
           if (!isSupportFileApi()) {
@@ -212,18 +228,39 @@ export default {
         },
         download: () => {
           const dataURL = this.toDataURL();
-          let imageName = this.getImageName();
-          let blob, type, w;
+          let imageName = this.getImageName() || 'image';
+          let blob, type;
 
-          if (isSupportFileApi() && window.saveAs) {
+          if (isSupportFileApi()) {
             blob = base64ToBlob(dataURL);
-            type = blob.type.split('/')[1];
+            type = (blob.type && blob.type.split('/')[1]) || 'png';
             if (imageName.split('.').pop() !== type) {
               imageName += `.${type}`;
             }
-            saveAs(blob, imageName); // eslint-disable-line
-          } else {
-            w = window.open();
+            if (window.saveAs) {
+              saveAs(blob, imageName); // eslint-disable-line
+
+              return;
+            }
+            if (
+              typeof URL !== 'undefined' &&
+              URL.createObjectURL &&
+              typeof document !== 'undefined'
+            ) {
+              const link = document.createElement('a');
+              const objectUrl = URL.createObjectURL(blob);
+              link.href = objectUrl;
+              link.download = imageName;
+              document.body.appendChild(link);
+              link.click();
+              document.body.removeChild(link);
+              setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+
+              return;
+            }
+          }
+          const w = window.open();
+          if (w && w.document && w.document.body) {
             w.document.body.innerHTML = `<img src='${dataURL}'>`;
           }
         },
@@ -941,7 +978,9 @@ export default {
    */
   _getMosaicPatternCanvas(mosaicSize) {
     const canvas = this._graphics.getCanvas();
-    const canvasImage = this._graphics.canvasImage;
+    const canvasImage =
+      this._graphics.canvasImage ||
+      (this._graphics.getPrimaryImageObject ? this._graphics.getPrimaryImageObject() : null);
     if (!canvasImage) {
       return null;
     }
@@ -1201,8 +1240,20 @@ export default {
       if (!this._graphics) {
         return null;
       }
+      if (id === 'background') {
+        return this._graphics.getCanvasImage();
+      }
+      const direct = this._graphics.getObject(id);
+      if (direct) {
+        return direct;
+      }
+      const canvas = this._graphics.getCanvas();
 
-      return id === 'background' ? this._graphics.getCanvasImage() : this._graphics.getObject(id);
+      return (
+        (canvas &&
+          canvas.getObjects().find((obj) => obj && obj.layerGroupId === String(id))) ||
+        null
+      );
     };
 
     const refreshLayerPanel = () => {
@@ -1271,6 +1322,19 @@ export default {
           if (target && target.selectable) {
             canvas.setActiveObject(target);
             canvas.renderAll();
+
+            return;
+          }
+          const groupObjs = canvas
+            .getObjects()
+            .filter((obj) => obj && obj.layerGroupId === String(id) && obj.selectable !== false);
+          if (groupObjs.length === 1) {
+            canvas.setActiveObject(groupObjs[0]);
+            canvas.renderAll();
+          } else if (groupObjs.length > 1 && fabric && fabric.ActiveSelection) {
+            const sel = new fabric.ActiveSelection(groupObjs, { canvas });
+            canvas.setActiveObject(sel);
+            canvas.renderAll();
           }
         },
         selectLayers: (ids) => {
@@ -1288,9 +1352,21 @@ export default {
             }
           }
           const canvas = this._graphics.getCanvas();
-          const objs = ids
-            .map((id) => this._graphics.getObject(id))
-            .filter((obj) => obj && obj.selectable !== false);
+          const allObjects = canvas.getObjects();
+          const objs = [];
+          ids.forEach((id) => {
+            const direct = this._graphics.getObject(id);
+            if (direct && direct.selectable !== false) {
+              objs.push(direct);
+
+              return;
+            }
+            allObjects.forEach((obj) => {
+              if (obj && obj.layerGroupId === String(id) && obj.selectable !== false) {
+                objs.push(obj);
+              }
+            });
+          });
           if (objs.length === 0) {
             canvas.discardActiveObject();
           } else if (objs.length === 1) {
@@ -1315,21 +1391,25 @@ export default {
             this._graphics.off('editContextChanged', handler);
           }
         },
-        updateArtboardDimension: (dim) =>
-          this.updateArtboard('dimension', dim).then(() => {
-            if (this.ui && this.ui.resizeEditor) {
-              this.ui.resizeEditor();
-            }
-          }),
         getCanvas: () => (this._graphics ? this._graphics.getCanvas() : null),
         getCanvasImage: () => (this._graphics ? this._graphics.getCanvasImage() : null),
         getLegacyCanvasImage: () => (this._graphics ? this._graphics.canvasImage : null),
         getObject: (id) => (this._graphics ? this._graphics.getObject(id) : null),
-        fitCanvasToLayers: () => this.fitCanvasToLayers(),
-        setArtboardBackground: (background) => this.setArtboardBackground(background),
-        getArtboard: () => (this._graphics ? this._graphics.getArtboard() : null),
-        stitchLayers: (options) => this.stitchLayers(options),
-        alignLayers: (alignType, targetIds) => this.alignLayers(alignType, targetIds),
+        stitchLayers: (options) =>
+          this.stitchLayers(options).then((res) => {
+            if (this.ui && this.ui.resizeEditor) {
+              this.ui.resizeEditor();
+            }
+            refreshLayerPanel();
+
+            return res;
+          }),
+        alignLayers: (alignType, targetIds) =>
+          this.alignLayers(alignType, targetIds).then((res) => {
+            refreshLayerPanel();
+
+            return res;
+          }),
         setLayerBlendMode: (id, blendMode) =>
           this.setLayerBlendMode(id, blendMode).then(refreshLayerPanel),
         groupLayers: (targetIds) => this.groupLayers(targetIds).then(refreshLayerPanel),

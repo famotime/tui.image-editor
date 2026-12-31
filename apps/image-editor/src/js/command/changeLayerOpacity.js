@@ -1,6 +1,6 @@
 import commandFactory from '@/factory/command';
 import { commandNames, rejectMessages } from '@/consts';
-import { findLayerTarget } from '@/helper/layerCommandHelper';
+import { findLayerTargets } from '@/helper/layerCommandHelper';
 
 const command = {
   name: commandNames.CHANGE_LAYER_OPACITY,
@@ -8,25 +8,29 @@ const command = {
   /**
    * Change layer opacity
    * @param {Graphics} graphics - Graphics instance
-   * @param {number|string} objectId - Object id or 'background'
+   * @param {number|string} objectId - Object id, layerGroupId, or 'background'
    * @param {number} opacity - Target opacity (0 to 1)
    * @returns {Promise}
    */
   execute(graphics, objectId, opacity) {
     const canvas = graphics.getCanvas();
-    const target = findLayerTarget(graphics, objectId, true);
+    const targets = findLayerTargets(graphics, objectId, true);
 
-    if (!target) {
+    if (!targets.length) {
       return Promise.reject(rejectMessages.noObject);
     }
 
-    const prevOpacity = typeof target.opacity === 'number' ? target.opacity : 1;
-    target.set('opacity', opacity);
+    const prevOpacities = targets.map((target) => ({
+      target,
+      opacity: typeof target.opacity === 'number' ? target.opacity : 1,
+    }));
+    targets.forEach((target) => target.set('opacity', opacity));
     canvas.renderAll();
 
     this.undoData = {
       objectId,
-      prevOpacity,
+      prevOpacities,
+      prevOpacity: prevOpacities[0].opacity,
       nextOpacity: opacity,
     };
 
@@ -43,10 +47,12 @@ const command = {
    */
   undo(graphics) {
     const canvas = graphics.getCanvas();
-    const target = findLayerTarget(graphics, this.undoData.objectId, true);
+    const list = this.undoData && this.undoData.prevOpacities;
 
-    if (target) {
-      target.set('opacity', this.undoData.prevOpacity);
+    if (Array.isArray(list) && list.length) {
+      list.forEach(({ target, opacity }) => {
+        target.set('opacity', opacity);
+      });
       canvas.renderAll();
     }
 

@@ -29,7 +29,7 @@ const PICKER_COLOR = [
 class Colorpicker {
   constructor(
     colorpickerElement,
-    { defaultColor = '#7e7e7e', toggleDirection = 'down', usageStatistics } = {}
+    { defaultColor = '#7e7e7e', toggleDirection = 'down', usageStatistics, label } = {}
   ) {
     this.colorpickerElement = colorpickerElement;
     this.usageStatistics = usageStatistics;
@@ -39,7 +39,13 @@ class Colorpicker {
     this._colorpickerElement = colorpickerElement;
     this._toggleDirection = toggleDirection;
     this._makePickerButtonElement(defaultColor);
-    this._makePickerLayerElement(colorpickerElement, colorpickerElement.getAttribute('title'));
+    const resolvedLabel =
+      typeof label === 'string'
+        ? label
+        : colorpickerElement.getAttribute('data-label') ||
+          colorpickerElement.getAttribute('title') ||
+          '';
+    this._makePickerLayerElement(colorpickerElement, resolvedLabel);
     this._color = defaultColor;
 
     // Create hidden native color input for eyedropper & spectrum

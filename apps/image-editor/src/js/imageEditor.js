@@ -409,6 +409,40 @@ class ImageEditor {
   }
 
   /**
+   * Execute undo/redo from keyboard shortcut with consistent UI state sync
+   * @param {'undo'|'redo'} direction - History direction
+   * @private
+   */
+  _triggerUndoRedoShortcut(direction) {
+    if (this.ui && this.ui.submenu === 'crop') {
+      this.stopDrawingMode();
+      this.ui.changeMenu('crop');
+    }
+    this.deactivateAll();
+
+    const syncUi = (result) => {
+      if (this.ui) {
+        if (this.ui.submenu === 'rotate' && this.ui.rotate) {
+          this.ui.rotate.setRangeBarAngle('setAngle', result);
+        }
+        if (this.ui.submenu === 'filter' && this.ui.filter && result && result.type) {
+          this.ui.filter.setFilterState(result);
+        }
+        if (this.ui.layer) {
+          this.ui.layer.refresh();
+        }
+      }
+
+      return result;
+    };
+
+    const promise = direction === 'redo' ? this.redo() : this.undo();
+    if (promise && promise.then) {
+      promise.then(syncUi)['catch'](() => {});
+    }
+  }
+
+  /**
    * Dispatch Ctrl/Cmd modifier shortcuts
    * @param {number} keyCode - Key code
    * @param {KeyboardEvent} e - Event object
@@ -416,7 +450,12 @@ class ImageEditor {
    */
   _handleModifierShortcut(keyCode, e) {
     const shortcutMap = {
-      [keyCodes.C]: () => this._graphics.resetTargetObjectForCopyPaste(),
+      [keyCodes.C]: () => {
+        if (e.preventDefault) {
+          e.preventDefault();
+        }
+        this._graphics.resetTargetObjectForCopyPaste();
+      },
       [keyCodes.V]: () => {
         if (!this._graphics.hasTargetObjectForCopyPaste()) {
           return;
@@ -427,8 +466,18 @@ class ImageEditor {
         this._graphics.pasteObject();
         this.clearRedoStack();
       },
-      [keyCodes.Z]: () => this.undo()['catch'](() => {}),
-      [keyCodes.Y]: () => this.redo()['catch'](() => {}),
+      [keyCodes.Z]: () => {
+        if (e.preventDefault) {
+          e.preventDefault();
+        }
+        this._triggerUndoRedoShortcut(e.shiftKey ? 'redo' : 'undo');
+      },
+      [keyCodes.Y]: () => {
+        if (e.preventDefault) {
+          e.preventDefault();
+        }
+        this._triggerUndoRedoShortcut('redo');
+      },
     };
 
     if (shortcutMap[keyCode]) {
@@ -649,6 +698,7 @@ class ImageEditor {
   _pushAddObjectCommand(obj) {
     const command = commandFactory.create(commands.ADD_OBJECT, this._graphics, obj);
     this._invoker.pushUndoStack(command);
+    this.clearRedoStack();
   }
 
   /**
@@ -665,6 +715,7 @@ class ImageEditor {
     if (command) {
       command.execute(this._graphics, props);
       this._invoker.pushUndoStack(command);
+      this.clearRedoStack();
     }
   }
 

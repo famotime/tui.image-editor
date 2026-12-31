@@ -242,6 +242,17 @@ class Compress extends Component {
     const newUrl = this._compressedUrl || prevUrl;
     const newSize = this._compressedSize || this._originalSize;
     const newMime = this._format === 'auto' ? this._originalMimeType : this._format;
+    const targetImage = this.getCanvasImage();
+    const prevProps = targetImage
+      ? {
+          filters: Array.isArray(targetImage.filters) ? targetImage.filters.slice() : [],
+          cropX: targetImage.cropX || 0,
+          cropY: targetImage.cropY || 0,
+          flipX: Boolean(targetImage.flipX),
+          flipY: Boolean(targetImage.flipY),
+          angle: targetImage.angle || 0,
+        }
+      : null;
 
     return this._replaceBackgroundImage(newUrl).then((newImage) => {
       if (newImage) {
@@ -258,6 +269,7 @@ class Compress extends Component {
         prevUrl,
         newUrl,
         prevSize: this._originalSize,
+        prevProps,
         quality: this._quality,
         format: this._format,
         newImage,
@@ -276,15 +288,44 @@ class Compress extends Component {
     }
 
     return this._replaceBackgroundImage(undoData.prevUrl).then((restoredImage) => {
-      if (restoredImage && undoData.prevSize) {
-        restoredImage.__originalFileSize = undoData.prevSize;
-      }
+      this._restoreImageProps(restoredImage, undoData);
       if (this.graphics && undoData.prevSize) {
         this.graphics.__originalFileSize = undoData.prevSize;
       }
 
       return restoredImage;
     });
+  }
+
+  /**
+   * Restore visual properties (filters, crop, flip, angle) onto a restored image
+   * @param {?fabric.Image} restoredImage - Restored fabric image
+   * @param {Object} undoData - Undo snapshot
+   * @private
+   */
+  _restoreImageProps(restoredImage, undoData) {
+    if (!restoredImage) {
+      return;
+    }
+    if (undoData.prevSize) {
+      restoredImage.__originalFileSize = undoData.prevSize;
+    }
+    if (!undoData.prevProps) {
+      return;
+    }
+    const { filters, cropX, cropY, flipX, flipY, angle } = undoData.prevProps;
+    restoredImage.set({ cropX, cropY, flipX, flipY, angle });
+    if (Array.isArray(filters)) {
+      restoredImage.filters = filters.slice();
+      if (filters.length && restoredImage.applyFilters) {
+        restoredImage.applyFilters();
+      }
+    }
+    restoredImage.setCoords();
+    const canvas = this.getCanvas();
+    if (canvas && canvas.renderAll) {
+      canvas.renderAll();
+    }
   }
 
   /**
@@ -611,13 +652,21 @@ class Compress extends Component {
         try {
           ctx.drawImage(canvasImage.toCanvasElement(), 0, 0, width, height);
         } catch (e) {
-          // Cross-origin fallback
+          if (e && e.name === 'SecurityError') {
+            resolve({ dataUrl: this._originalUrl, size: this._originalSize, securityError: true });
+
+            return;
+          }
         }
       } else if (imgEl && (imgEl instanceof HTMLElement || imgEl.nodeType)) {
         try {
           ctx.drawImage(imgEl, 0, 0, width, height);
         } catch (e) {
-          // Cross-origin fallback
+          if (e && e.name === 'SecurityError') {
+            resolve({ dataUrl: this._originalUrl, size: this._originalSize, securityError: true });
+
+            return;
+          }
         }
       }
 
@@ -631,6 +680,11 @@ class Compress extends Component {
       try {
         dataUrl = offscreen.toDataURL(mimeType, q);
       } catch (e) {
+        if (e && e.name === 'SecurityError') {
+          resolve({ dataUrl: this._originalUrl, size: this._originalSize, securityError: true });
+
+          return;
+        }
         dataUrl = this._originalUrl;
       }
 

@@ -22,9 +22,12 @@ function resolveGroupTargets(canvas, graphics, targetIds) {
   return [];
 }
 
-function executeGroup(graphics, payload, undoData) {
+function executeGroup(graphics, payload, undoData, isRedo) {
   const canvas = graphics.getCanvas();
-  const targets = resolveGroupTargets(canvas, graphics, payload.targetIds);
+  const targets =
+    isRedo && Array.isArray(undoData.items) && undoData.items.length >= 2
+      ? undoData.items.map(({ obj }) => obj).filter((obj) => canvas.contains(obj))
+      : resolveGroupTargets(canvas, graphics, payload.targetIds);
   if (targets.length < 2) {
     return Promise.reject(rejectMessages.invalidParameters);
   }
@@ -42,7 +45,7 @@ function executeGroup(graphics, payload, undoData) {
     selectable: true,
     evented: true,
   });
-  group.layerName = payload.layerName || 'Group';
+  group.layerName = payload.layerName || (undoData.group && undoData.group.layerName) || 'Group';
   undoData.group = group;
 
   canvas.add(group);
@@ -55,9 +58,11 @@ function executeGroup(graphics, payload, undoData) {
   return Promise.resolve(graphics.createObjectProperties(group));
 }
 
-function executeUngroup(graphics, payload, undoData) {
+function executeUngroup(graphics, payload, undoData, isRedo) {
   const canvas = graphics.getCanvas();
-  const group = payload.targetId ? graphics.getObject(payload.targetId) : canvas.getActiveObject();
+  const group =
+    (isRedo && undoData.group && canvas.contains(undoData.group) ? undoData.group : null) ||
+    (payload.targetId ? graphics.getObject(payload.targetId) : canvas.getActiveObject());
 
   if (!group || group.type !== 'group' || !group.getObjects) {
     return Promise.reject(rejectMessages.invalidParameters);
@@ -104,13 +109,17 @@ const command = {
     if (!graphics || !graphics.getCanvas()) {
       return Promise.reject(rejectMessages.invalidParameters);
     }
-    this.undoData = { actionType };
+    if (!this.isRedo || !this.undoData) {
+      this.undoData = { actionType };
+    } else {
+      this.undoData.actionType = actionType;
+    }
 
     if (actionType === 'group') {
-      return executeGroup(graphics, payload, this.undoData);
+      return executeGroup(graphics, payload, this.undoData, Boolean(this.isRedo));
     }
     if (actionType === 'ungroup') {
-      return executeUngroup(graphics, payload, this.undoData);
+      return executeUngroup(graphics, payload, this.undoData, Boolean(this.isRedo));
     }
 
     return Promise.reject(rejectMessages.invalidParameters);
@@ -154,9 +163,11 @@ const command = {
         evented: true,
       });
       restored.layerName = group.layerName || 'Group';
+      this.undoData.group = restored;
       canvas.add(restored);
       canvas.moveTo(restored, groupIndex || 0);
       graphics._addFabricObject(restored);
+      graphics.createObjectProperties(restored);
       canvas.setActiveObject(restored);
       canvas.renderAll();
     }

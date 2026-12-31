@@ -378,9 +378,14 @@ class Graphics {
     const objects = [];
     const canvas = this._canvas;
     const target = this.getObject(id);
-    const isValidGroup = target && target.isType('group') && !target.isEmpty();
+    const hasChildrenOnCanvas =
+      target &&
+      target.isType('group') &&
+      !target.isEmpty() &&
+      (target.type === 'activeSelection' ||
+        target.getObjects().some((child) => canvas.contains(child)));
 
-    if (isValidGroup) {
+    if (hasChildrenOnCanvas) {
       canvas.discardActiveObject(); // restore states for each objects
       target.forEachObject((obj) => {
         objects.push(obj);
@@ -389,6 +394,15 @@ class Graphics {
     } else if (canvas.contains(target)) {
       objects.push(target);
       canvas.remove(target);
+    } else if (id !== null && typeof id !== 'undefined') {
+      const groupObjs = canvas.getObjects().filter((obj) => obj && obj.layerGroupId === String(id));
+      if (groupObjs.length > 0) {
+        canvas.discardActiveObject();
+        groupObjs.forEach((obj) => {
+          objects.push(obj);
+          canvas.remove(obj);
+        });
+      }
     }
 
     return objects;
@@ -768,6 +782,7 @@ class Graphics {
    *   @param {Number} [options.height] Cropping height. Introduced in fabric v1.2.14
    * @returns {string} A DOMString containing the requested data URI.
    */
+  // eslint-disable-next-line complexity
   toDataURL(options) {
     const cropper = this.getComponent(components.CROPPER);
     cropper.changeVisibility(false);
@@ -778,13 +793,55 @@ class Graphics {
       this._snapController.setSuspended(true);
     }
 
-    const dataUrl = this._canvas && this._canvas.toDataURL(options);
-    cropper.changeVisibility(true);
-    if (this._ghostOverlay) {
-      this._ghostOverlay.setSuspended(false);
+    const canvas = this._canvas;
+    const hiddenHelpers = [];
+    let prevVpt = null;
+
+    if (canvas && canvas.getObjects) {
+      canvas.getObjects().forEach((obj) => {
+        if (
+          obj &&
+          obj.visible !== false &&
+          !isManageableLayerObject(obj) &&
+          obj !== this.canvasImage
+        ) {
+          hiddenHelpers.push({ obj, visible: obj.visible });
+          obj.visible = false;
+        }
+      });
     }
-    if (this._snapController) {
-      this._snapController.setSuspended(false);
+    if (canvas && Array.isArray(canvas.viewportTransform)) {
+      const vpt = canvas.viewportTransform;
+      const isIdentity =
+        vpt[0] === 1 &&
+        vpt[1] === 0 &&
+        vpt[2] === 0 &&
+        vpt[3] === 1 &&
+        vpt[4] === 0 &&
+        vpt[5] === 0;
+      if (!isIdentity && canvas.setViewportTransform) {
+        prevVpt = vpt.slice();
+        canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
+      }
+    }
+
+    let dataUrl;
+    try {
+      dataUrl = canvas && canvas.toDataURL(options);
+    } finally {
+      if (prevVpt && canvas && canvas.setViewportTransform) {
+        canvas.setViewportTransform(prevVpt);
+      }
+      hiddenHelpers.forEach(({ obj, visible }) => {
+        obj.visible = visible;
+      });
+      cropper.changeVisibility(true);
+      if (this._ghostOverlay) {
+        this._ghostOverlay.setSuspended(false);
+      }
+      if (this._snapController) {
+        this._snapController.setSuspended(false);
+      }
     }
 
     return dataUrl;

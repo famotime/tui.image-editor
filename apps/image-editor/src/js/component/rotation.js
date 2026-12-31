@@ -1,6 +1,7 @@
 import { fabric } from 'fabric';
 import Component from '@/interface/component';
 import { componentNames } from '@/consts';
+import { isManageableLayerObject } from '@/helper/artboardClipHelper';
 
 /**
  * Image Rotation component
@@ -119,7 +120,11 @@ class Rotation extends Component {
       y: oldImageCenter.y - newImageCenter.y,
     };
 
+    const legacyCanvasImage = this.graphics ? this.graphics.canvasImage : null;
     canvas.forEachObject((obj) => {
+      if (obj !== legacyCanvasImage && !isManageableLayerObject(obj)) {
+        return;
+      }
       const objCenter = obj.getCenterPoint();
       const radian = fabric.util.degreesToRadians(angleDiff);
       const newObjCenter = fabric.util.rotatePoint(objCenter, oldImageCenter, radian);

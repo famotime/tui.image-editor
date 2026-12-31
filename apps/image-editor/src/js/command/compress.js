@@ -20,6 +20,7 @@ const command = {
         prevUrl: result.prevUrl,
         newUrl: result.newUrl,
         prevSize: result.prevSize,
+        prevProps: result.prevProps || null,
       };
 
       return result;
