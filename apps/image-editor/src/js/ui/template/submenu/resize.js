@@ -38,13 +38,17 @@ export default ({ locale, makeSvgIcon }) => `
         </li>
         <li class="tui-image-editor-partition tui-image-editor-newline"></li>
         <li class="tie-resize-button action">
-            <div class="tui-image-editor-button apply">
+            <div class="tui-image-editor-button apply" tooltip-content="${locale.localize(
+              'Apply'
+            )} (Enter)">
                 ${makeSvgIcon(['normal', 'active'], 'apply')}
                 <label>
                     ${locale.localize('Apply')}
                 </label>
             </div>
-            <div class="tui-image-editor-button cancel">
+            <div class="tui-image-editor-button cancel" tooltip-content="${locale.localize(
+              'Cancel'
+            )} (Esc)">
                 ${makeSvgIcon(['normal', 'active'], 'cancel')}
                 <label>
                     ${locale.localize('Cancel')}

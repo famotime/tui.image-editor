@@ -269,10 +269,12 @@ class Text extends Component {
     return new Promise((resolve) => {
       const nextStyleObj = extend({}, styleObj);
 
+      const toggleableKeys = { fontWeight: true, fontStyle: true, textDecoration: true };
+
       forEach(
         nextStyleObj,
         (val, key) => {
-          if (activeObj[key] === val && key !== 'fontSize') {
+          if (toggleableKeys[key] && activeObj[key] === val) {
             nextStyleObj[key] = resetStyles[key] || '';
           }
         },

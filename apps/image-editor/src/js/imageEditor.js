@@ -400,6 +400,7 @@ class ImageEditor {
     const isInputTarget =
       targetNodeName === 'INPUT' ||
       targetNodeName === 'TEXTAREA' ||
+      targetNodeName === 'SELECT' ||
       Boolean(target && target.isContentEditable);
     const activeObject = this._graphics.getActiveObject();
     const isTextEditing = Boolean(activeObject && activeObject.isEditing);
@@ -464,6 +465,56 @@ class ImageEditor {
   }
 
   /**
+   * Handle Enter/Escape shortcuts for confirmable submenus (crop, resize, compress)
+   * @param {number} keyCode - Key code
+   * @param {KeyboardEvent} e - Event object
+   * @returns {boolean} True if handled
+   * @private
+   */
+  _handleConfirmableSubmenuKey(keyCode, e) {
+    if (keyCode !== keyCodes.ENTER && keyCode !== keyCodes.ESCAPE) {
+      return false;
+    }
+    if (this._graphics.isInImageCropEdit && this._graphics.isInImageCropEdit()) {
+      return false;
+    }
+    const activeMenu = this.ui && this.ui.submenu;
+    if (activeMenu !== 'crop' && activeMenu !== 'resize' && activeMenu !== 'compress') {
+      return false;
+    }
+    const submenuUi = this.ui[activeMenu];
+    if (!submenuUi || !submenuUi._els) {
+      return false;
+    }
+
+    if (keyCode === keyCodes.ENTER) {
+      const applyBtn = submenuUi._els.apply;
+      if (applyBtn && (activeMenu === 'compress' || applyBtn.classList.contains('active'))) {
+        if (e.preventDefault) {
+          e.preventDefault();
+        }
+        applyBtn.click();
+
+        return true;
+      }
+
+      return false;
+    }
+
+    const cancelBtn = submenuUi._els.cancel;
+    if (cancelBtn) {
+      if (e.preventDefault) {
+        e.preventDefault();
+      }
+      cancelBtn.click();
+
+      return true;
+    }
+
+    return false;
+  }
+
+  /**
    * Keydown event handler
    * @param {KeyboardEvent} e - Event object
    * @private
@@ -476,6 +527,12 @@ class ImageEditor {
     const { ctrlKey, keyCode, metaKey } = e;
     if (ctrlKey || metaKey) {
       this._handleModifierShortcut(keyCode, e);
+
+      return;
+    }
+
+    if (this._handleConfirmableSubmenuKey(keyCode, e)) {
+      return;
     }
 
     this._handleActiveObjectKey(keyCode, e);

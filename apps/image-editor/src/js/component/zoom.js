@@ -126,6 +126,8 @@ class Zoom extends Component {
 
     canvas.on(ZOOM_CHANGED, this._listeners.zoomChanged);
     canvas.on('mouse:wheel', this._listeners.mouseWheel);
+    canvas.on('text:editing:exited', this._listeners.stopTextEditing);
+    canvas.on('selection:cleared', this._listeners.stopTextEditing);
 
     this.graphics.on(ADD_TEXT, this._listeners.startTextEditing);
     this.graphics.on(TEXT_EDITING, this._listeners.startTextEditing);
@@ -145,6 +147,8 @@ class Zoom extends Component {
     if (canvas && canvas.off) {
       canvas.off(ZOOM_CHANGED, this._listeners.zoomChanged);
       canvas.off('mouse:wheel', this._listeners.mouseWheel);
+      canvas.off('text:editing:exited', this._listeners.stopTextEditing);
+      canvas.off('selection:cleared', this._listeners.stopTextEditing);
     }
     if (this.graphics && this.graphics.off) {
       this.graphics.off(ADD_TEXT, this._listeners.startTextEditing);
@@ -186,16 +190,40 @@ class Zoom extends Component {
   }
 
   /**
+   * Check if keyboard event target is an editable DOM element
+   * @param {EventTarget|null} target - Event target
+   * @returns {boolean}
+   * @private
+   */
+  _isEditableDomTarget(target) {
+    const tag = target && target.nodeName ? target.nodeName.toUpperCase() : '';
+
+    return (
+      tag === 'INPUT' ||
+      tag === 'TEXTAREA' ||
+      tag === 'SELECT' ||
+      Boolean(target && target.isContentEditable)
+    );
+  }
+
+  /**
    * Handler who turns on hand mode when the space bar is down
    * @param {KeyboardEvent} e - Event object
    * @private
    */
   _startHandModeWithSpaceBar(e) {
-    if (this.withSpace || this.isTextEditing) {
+    const canvas = this.getCanvas();
+    const activeObj = canvas && canvas.getActiveObject ? canvas.getActiveObject() : null;
+    const isEditingText = this.isTextEditing || Boolean(activeObj && activeObj.isEditing);
+
+    if (this.withSpace || isEditingText || this._isEditableDomTarget(e.target)) {
       return;
     }
 
     if (e.keyCode === keyCodes.SPACE) {
+      if (e.preventDefault) {
+        e.preventDefault();
+      }
       this.withSpace = true;
       this.startHandMode();
     }
@@ -207,7 +235,7 @@ class Zoom extends Component {
    * @private
    */
   _endHandModeWithSpaceBar(e) {
-    if (e.keyCode === keyCodes.SPACE) {
+    if (e.keyCode === keyCodes.SPACE && this.withSpace) {
       this.withSpace = false;
       this.endHandMode();
     }
@@ -687,6 +715,10 @@ class Zoom extends Component {
     }
 
     canvas.selection = false;
+    canvas.defaultCursor = 'grabbing';
+    if (canvas.setCursor) {
+      canvas.setCursor('grabbing');
+    }
 
     this._startHandPoint = this._getEventPointer(e);
 
@@ -731,6 +763,12 @@ class Zoom extends Component {
     });
 
     this._startHandPoint = null;
+    if (this.zoomMode === zoomModes.HAND) {
+      canvas.defaultCursor = 'grab';
+      if (canvas.setCursor) {
+        canvas.setCursor('grab');
+      }
+    }
   }
 
   /**

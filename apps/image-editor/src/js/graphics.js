@@ -2246,7 +2246,7 @@ class Graphics {
    * @returns {{mode: string, scope: string, targetId: string|null}|null}
    */
   getActiveEditContext() {
-    if (this.isImageCropEditing && this.isImageCropEditing()) {
+    if (this.isInImageCropEdit && this.isInImageCropEdit()) {
       const target = this._imageCropSession ? this._imageCropSession.getTarget() : null;
 
       return {

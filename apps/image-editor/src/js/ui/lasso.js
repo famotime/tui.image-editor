@@ -106,6 +106,8 @@ class Lasso extends Submenu {
       allButtons.forEach((btn) => btn.classList.remove('active'));
 
       if (this.type === type) {
+        this.changeStandbyMode();
+
         return;
       }
 

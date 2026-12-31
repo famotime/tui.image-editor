@@ -82,7 +82,7 @@ class Panel {
     for (let i = start; i < end; i += 1) {
       this.listElement.removeChild(items[i]);
     }
-    items.splice(start, end - start + 1);
+    items.splice(start, end - start);
   }
 
   /**

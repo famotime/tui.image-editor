@@ -213,6 +213,10 @@ class Filter extends Submenu {
     const filterName = this._getFilterNameFromOptions(type, options);
     const isRemove = action === 'remove';
 
+    if (!filterName || !this.checkedMap[filterName]) {
+      return;
+    }
+
     if (!isRemove) {
       this._setFilterState(filterName, options);
     }
@@ -272,6 +276,9 @@ class Filter extends Submenu {
       this._els.filterTintColor.color = options.color;
     } else if (filterName === 'blend') {
       this._els.filterBlendColor.color = options.color;
+      if (this._els.blendType && options && options.mode) {
+        this._els.blendType.value = options.mode;
+      }
     } else if (filterName === 'multiply') {
       this._els.filterMultiplyColor.color = options.color;
     }
@@ -290,11 +297,14 @@ class Filter extends Submenu {
     if (type === 'removeColor') {
       filterName = isExisty(options.useAlpha) ? 'removeWhite' : 'colorFilter';
     } else if (type === 'blendColor') {
-      filterName = {
-        add: 'blend',
-        multiply: 'multiply',
-        tint: 'tint',
-      }[options.mode];
+      const mode = options && options.mode;
+      if (mode === 'multiply') {
+        filterName = 'multiply';
+      } else if (mode === 'tint') {
+        filterName = 'tint';
+      } else {
+        filterName = 'blend';
+      }
     }
 
     return filterName;

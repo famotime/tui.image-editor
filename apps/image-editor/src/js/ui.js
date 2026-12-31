@@ -745,8 +745,23 @@ class Ui {
     };
 
     this._onPaste = (e) => {
-      const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
-      if (activeTag === 'input' || activeTag === 'textarea') {
+      const activeEl = document.activeElement;
+      const activeTag = activeEl && activeEl.tagName ? activeEl.tagName.toLowerCase() : '';
+      if (
+        activeTag === 'input' ||
+        activeTag === 'textarea' ||
+        activeTag === 'select' ||
+        (activeEl && activeEl.isContentEditable)
+      ) {
+        return;
+      }
+      if (
+        activeEl &&
+        activeEl !== document.body &&
+        activeEl !== document.documentElement &&
+        this._editorElement &&
+        !this._editorElement.contains(activeEl)
+      ) {
         return;
       }
       const items = e.clipboardData ? e.clipboardData.items : null;
@@ -810,14 +825,44 @@ class Ui {
   _attachHistoryOutsideClick() {
     this._onDocumentClickForHistory = (event) => {
       const historyBtn = this._buttonElements[HISTORY_MENU];
+      const historyPanel = this._historyMenu ? this._historyMenu.panelElement : null;
       if (!historyBtn || !historyBtn.classList.contains('opened')) {
         return;
       }
-      if (!historyBtn.contains(event.target)) {
-        historyBtn.classList.remove('opened');
+      const inBtn = historyBtn.contains(event.target);
+      const inPanel = historyPanel && historyPanel.contains(event.target);
+      if (!inBtn && !inPanel) {
+        this._closeHistoryMenu();
+      }
+    };
+    this._onKeyDownForHistory = (event) => {
+      if (event.key === 'Escape' || event.keyCode === 27) {
+        const historyBtn = this._buttonElements[HISTORY_MENU];
+        if (historyBtn && historyBtn.classList.contains('opened')) {
+          this._closeHistoryMenu();
+        }
       }
     };
     document.addEventListener('click', this._onDocumentClickForHistory);
+    document.addEventListener('keydown', this._onKeyDownForHistory);
+  }
+
+  /**
+   * Close history menu and restore panel element if floated from overflow
+   * @private
+   */
+  _closeHistoryMenu() {
+    const historyBtn = this._buttonElements[HISTORY_MENU];
+    if (historyBtn) {
+      historyBtn.classList.remove('opened');
+    }
+    const historyPanel = this._historyMenu ? this._historyMenu.panelElement : null;
+    if (historyPanel && historyPanel.classList.contains('tie-panel-history-floating')) {
+      historyPanel.classList.remove('tie-panel-history-floating');
+      if (historyBtn && historyPanel.parentNode !== historyBtn) {
+        historyBtn.appendChild(historyPanel);
+      }
+    }
   }
 
   /**
@@ -1065,8 +1110,8 @@ class Ui {
    * @param {object} event - event object
    */
   toggleHistoryMenu(event) {
-    const { target } = event;
-    const item = target.closest(`.${HISTORY_PANEL_CLASS_NAME}`);
+    const target = event && event.target;
+    const item = target && target.closest ? target.closest(`.${HISTORY_PANEL_CLASS_NAME}`) : null;
 
     if (item) {
       return;
@@ -1076,9 +1121,23 @@ class Ui {
     if (!historyButton) {
       return;
     }
-    const historyButtonClassList = historyButton.classList;
+    const isOpening = !historyButton.classList.contains('opened');
+    if (!isOpening) {
+      this._closeHistoryMenu();
 
-    historyButtonClassList.toggle('opened');
+      return;
+    }
+
+    historyButton.classList.add('opened');
+
+    const historyPanel = this._historyMenu ? this._historyMenu.panelElement : null;
+    const topBar = this._editorElement
+      ? this._editorElement.querySelector('.tui-image-editor-top-bar')
+      : null;
+    if (historyButton.classList.contains('tie-overflow-hidden') && historyPanel && topBar) {
+      topBar.appendChild(historyPanel);
+      historyPanel.classList.add('tie-panel-history-floating');
+    }
   }
 
   /**
@@ -1289,6 +1348,9 @@ class Ui {
     }
     if (this._onDocumentClickForHistory) {
       document.removeEventListener('click', this._onDocumentClickForHistory);
+    }
+    if (this._onKeyDownForHistory) {
+      document.removeEventListener('keydown', this._onKeyDownForHistory);
     }
     if (this._subMenuElement && this._onSubmenuWheel) {
       this._subMenuElement.removeEventListener('wheel', this._onSubmenuWheel);

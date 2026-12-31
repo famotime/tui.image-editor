@@ -189,6 +189,10 @@ function buildLayerItemHtml({ entry, isActive, isEditing, thumbUrl, localize }) 
   const lockTitle = isLocked ? localize('Unlock', '解锁') : localize('Lock', '锁定');
   const moreTitle = localize('More', '更多');
   const countBadge = kind === 'strokeGroup' && objects.length > 1 ? ` (${objects.length})` : '';
+  const countBadgeHtml =
+    kind === 'strokeGroup' && objects.length > 1
+      ? `<span class="tie-layer-item-count"> (${objects.length})</span>`
+      : '';
   const thumbInner = thumbUrl
     ? `<img class="tie-layer-thumb-img" src="${thumbUrl}" alt="" />`
     : getLayerTypeIcon(obj.type);
@@ -201,7 +205,7 @@ function buildLayerItemHtml({ entry, isActive, isEditing, thumbUrl, localize }) 
     layerIcons.gripVertical
   }</div>
           <div class="tie-layer-item-thumb">${thumbInner}</div>
-          <span class="tie-layer-item-name" title="${label}${countBadge}">${label}${countBadge}</span>
+          <span class="tie-layer-item-name" data-raw-name="${label}" title="${label}${countBadge}">${label}${countBadgeHtml}</span>
           <button type="button" class="tie-layer-item-vis-btn" tooltip-content="${visTitle}" aria-label="${visTitle}">
             ${isVisible ? layerIcons.eye : layerIcons.eyeOff}
           </button>
@@ -874,27 +878,42 @@ class Layer {
     }
     const item = nameSpan.closest('.tie-layer-item');
     const id = item.getAttribute('data-id');
-    const currentName = nameSpan.textContent;
+    if (!id || id === 'background') {
+      return;
+    }
+    const currentName = nameSpan.getAttribute('data-raw-name') || nameSpan.textContent;
 
     const input = document.createElement('input');
     input.type = 'text';
     input.className = 'tie-layer-rename-input';
     input.value = currentName;
 
-    const finishRename = () => {
-      const newName = input.value.trim();
-      if (newName && newName !== currentName) {
-        this.actions.renameLayer(id, newName);
+    let settled = false;
+    const finishRename = (commit) => {
+      if (settled) {
+        return;
       }
+      settled = true;
+      if (commit) {
+        const newName = input.value.trim();
+        if (newName && newName !== currentName) {
+          this.actions.renameLayer(id, newName);
+        }
+      }
+      this._lastRenderedHtml = null;
       this.refresh();
     };
 
-    input.addEventListener('blur', finishRename);
+    input.addEventListener('click', (ce) => ce.stopPropagation());
+    input.addEventListener('dblclick', (ce) => ce.stopPropagation());
+    input.addEventListener('blur', () => finishRename(true));
     input.addEventListener('keydown', (ke) => {
       if (ke.key === 'Enter') {
-        finishRename();
+        ke.preventDefault();
+        finishRename(true);
       } else if (ke.key === 'Escape') {
-        this.refresh();
+        ke.preventDefault();
+        finishRename(false);
       }
     });
 

@@ -46,6 +46,9 @@ class Text extends Submenu {
     this.colorPickerInputBox = this._els.textColorpicker.colorpickerElement.querySelector(
       selectorNames.COLOR_PICKER_INPUT_BOX
     );
+    if (this._els.textAlignButton) {
+      this._els.textAlignButton.classList.add(this.align);
+    }
   }
 
   /**
@@ -232,10 +235,14 @@ class Text extends Submenu {
       const styleType = this.getButtonType(button, ['left', 'center', 'right']);
       const styleTypeAlias = `tie-text-align-${styleType}`;
 
-      event.currentTarget.classList.remove(this.align);
-      if (this.align !== styleTypeAlias) {
+      if (this.align === styleTypeAlias) {
         event.currentTarget.classList.add(styleTypeAlias);
+
+        return;
       }
+
+      event.currentTarget.classList.remove(this.align);
+      event.currentTarget.classList.add(styleTypeAlias);
       this.actions.changeTextStyle({ textAlign: styleType });
 
       this.align = styleTypeAlias;

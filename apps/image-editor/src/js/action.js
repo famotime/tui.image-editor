@@ -191,7 +191,9 @@ export default {
               if (obj && file.name) {
                 obj.layerName = file.name;
               }
-              this._invoker.fire(eventNames.EXECUTE_COMMAND, historyNames.ADD_IMAGE || 'AddImage');
+              if (this.ui && this.ui.activeMenuEvent) {
+                this.ui.activeMenuEvent();
+              }
               if (this.ui && this.ui.layer) {
                 this.ui.layer.refresh();
               }
@@ -1248,7 +1250,7 @@ export default {
           if (!this._graphics) {
             return;
           }
-          if (this._graphics.isImageCropEditing && this._graphics.isImageCropEditing()) {
+          if (this._graphics.isInImageCropEdit && this._graphics.isInImageCropEdit()) {
             this._graphics.cancelImageCropEdit();
           }
           const activeMode = this._graphics.getDrawingMode ? this._graphics.getDrawingMode() : '';
@@ -1275,7 +1277,7 @@ export default {
           if (!this._graphics || !Array.isArray(ids)) {
             return;
           }
-          if (this._graphics.isImageCropEditing && this._graphics.isImageCropEditing()) {
+          if (this._graphics.isInImageCropEdit && this._graphics.isInImageCropEdit()) {
             this._graphics.cancelImageCropEdit();
           }
           const activeMode = this._graphics.getDrawingMode ? this._graphics.getDrawingMode() : '';

@@ -473,6 +473,61 @@
 
 /* Help menu bar history popover */
 .{prefix}-container
+    .{prefix}-top-bar > .tie-panel-history.tie-panel-history-floating
+        display: block;
+        background-color: #222;
+        color: #ddd;
+        position: absolute;
+        width: 200px;
+        max-height: 280px;
+        padding: 6px;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+        border: 1px solid #383838;
+        border-radius: 4px;
+        cursor: auto;
+        top: 38px;
+        right: 12px;
+        z-index: 1015;
+        .history-list
+            max-height: 260px;
+            padding: 0;
+            margin: 0;
+            overflow-y: auto;
+            list-style: none;
+            .history-item
+                height: 24px;
+                font-size: 11px;
+                line-height: 24px;
+                border-radius: 2px;
+                padding: 0 6px;
+                color: #bbb;
+                cursor: pointer;
+                &:hover
+                    background-color: #333;
+                    color: #fff;
+                &.selected-item
+                    background-color: #007aff;
+                    color: #fff;
+                &.disabled-item
+                    opacity: 0.35;
+                    cursor: not-allowed;
+                .{prefix}-history-item
+                    position: relative;
+                    height: 24px;
+                    display: flex;
+                    align-items: center;
+                    svg
+                        width: 14px;
+                        height: 14px;
+                    span
+                        display: inline-block;
+                        margin-left: 6px;
+                        font-size: 11px;
+                        white-space: nowrap;
+                        overflow: hidden;
+                        text-overflow: ellipsis;
+                    .history-item-checkbox
+                        display: none;
     .{prefix}-help-menu
         .tie-panel-history
             display: none;

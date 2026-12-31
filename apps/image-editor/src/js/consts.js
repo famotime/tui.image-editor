@@ -198,6 +198,7 @@ export const eventNames = {
   FOCUS: 'focus',
   BLUR: 'blur',
   IMAGE_RESIZED: 'imageResized',
+  ARTBOARD_CHANGED: 'artboardChanged',
 };
 
 /**
@@ -312,6 +313,7 @@ export const keyCodes = {
   DOT: 190,
   NUMPAD_DOT: 110,
   ENTER: 13,
+  ESCAPE: 27,
 };
 
 /**

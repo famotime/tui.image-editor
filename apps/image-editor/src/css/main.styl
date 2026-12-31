@@ -27,7 +27,7 @@
         opacity: 1
         transform: translate(0, -50%)
 
-body > textarea
+body > textarea[data-fabric-hiddentextarea]
     position: fixed !important;
 
 +prefix-classes(prefix)
@@ -46,7 +46,7 @@ body > textarea
     flex-direction: column;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   
-    div, ul, label, input, li
+    div, ul, label, li
       box-sizing: border-box;
       margin: 0;
       padding: 0;
@@ -55,6 +55,13 @@ body > textarea
       -khtml-user-select: none;
       -webkit-user-select: none;
       user-select: none;
+
+    input, textarea
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: text;
+      -webkit-user-select: text;
   
     /* TOP BAR 1 (全局操作栏) */
     .-top-bar
@@ -66,7 +73,8 @@ body > textarea
         background-color: var(--tie-surface-panel, #1c1c1e);
         border-bottom: 1px solid var(--tie-border-subtle, #2e2e30);
         padding: 0 12px;
-        z-index: 10;
+        z-index: 50;
+        position: relative;
         width: 100%;
 
     .-top-left
@@ -104,7 +112,8 @@ body > textarea
         background-color: var(--tie-surface-subbar, #242426);
         border-bottom: 1px solid var(--tie-border-subtle, #2e2e30);
         padding: 0 12px;
-        z-index: 9;
+        z-index: 40;
+        position: relative;
         width: 100%;
 
     .-active-tool-badge
@@ -171,6 +180,7 @@ body > textarea
     /* WORKSPACE AREA */
     .-main-container
         position: relative;
+        z-index: 1;
         flex: 1;
         width: 100%;
         height: calc(100% - 74px);
