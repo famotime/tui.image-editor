@@ -129,5 +129,6 @@ describe('ImageEditor.vue', () => {
     expect(editorInstance.off).toHaveBeenCalledWith('mousedown', expect.any(Function));
     expect(editorInstance.destroy).toHaveBeenCalledTimes(1);
     expect(wrapper.getInstance()).toBeNull();
+    expect(wrapper.invoke('flipX')).toBeNull();
   });
 });

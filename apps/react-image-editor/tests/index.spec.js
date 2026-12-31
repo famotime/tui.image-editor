@@ -132,4 +132,21 @@ describe('ImageEditor Component', () => {
     expect(ref.current.getInstance()).toBe(TuiImageEditor.mock.results[0].value);
     expect(ref.current.getRootElement()).toBeInstanceOf(HTMLElement);
   });
+
+  it('applies DOM props (className, style, id) to root div without leaking into editor options', () => {
+    const { container } = render(
+      <ImageEditor
+        id="editor-host"
+        className="custom-editor"
+        style={{ height: '600px' }}
+        cssMaxWidth={800}
+      />
+    );
+
+    const root = container.firstChild;
+    expect(root.id).toBe('editor-host');
+    expect(root.className).toBe('custom-editor');
+    expect(root.style.height).toBe('600px');
+    expect(TuiImageEditor).toHaveBeenCalledWith(expect.any(HTMLElement), { cssMaxWidth: 800 });
+  });
 });

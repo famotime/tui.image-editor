@@ -255,6 +255,9 @@ class Range {
       keyCodes.NUMPAD_DOT,
       keyCodes.BACKSPACE,
       keyCodes.DEL,
+      9, // TAB
+      35, // END
+      36, // HOME
       37, // ARROW_LEFT
       39, // ARROW_RIGHT
     ];
@@ -263,6 +266,9 @@ class Range {
   }
 
   _changeInput(event) {
+    if (event.ctrlKey || event.metaKey) {
+      return;
+    }
     if (event.keyCode === keyCodes.ENTER) {
       event.target.blur();
 
@@ -301,6 +307,8 @@ class Range {
 
     if (!waitForChange) {
       this._inputSetValue(stringValue);
+    } else if (isLast) {
+      target.value = this._value;
     }
   }
 
@@ -365,9 +373,17 @@ class Range {
   }
 
   _changeSlideFinally(event) {
+    if (this._wasDragging) {
+      this._wasDragging = false;
+
+      return;
+    }
     event.stopPropagation();
 
     const rect = this.rangeElement.getBoundingClientRect();
+    if (!rect.width) {
+      return;
+    }
     let ratio = (event.clientX - rect.left) / rect.width;
     ratio = clamp(ratio, 0, 1);
 
@@ -378,6 +394,13 @@ class Range {
   }
 
   _startChangingSlide(event) {
+    const rect = this.rangeElement.getBoundingClientRect
+      ? this.rangeElement.getBoundingClientRect()
+      : null;
+    if (rect && rect.width > 0) {
+      this.rangeWidth = rect.width;
+    }
+    this._wasDragging = false;
     this.firstPosition = event.screenX;
     this.firstLeft = toInteger(this.pointer.style.left) || 0;
 
@@ -390,6 +413,7 @@ class Range {
    * @private
    */
   _stopChangingSlide() {
+    this._wasDragging = true;
     this.fire('change', this._value, true);
 
     document.removeEventListener('mousemove', this.eventHandler.changeSlide);

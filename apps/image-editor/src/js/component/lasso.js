@@ -196,8 +196,14 @@ class Lasso extends Component {
 
     if (polygon.length >= 3) {
       allObjects.forEach((obj) => {
-        // 过滤掉背景图和我们自己的临时辅助图形
-        if (obj === canvas.backgroundImage || obj === this._selectionHelper) {
+        // 过滤掉背景图、辅助参考对象与临时选区图形
+        if (
+          obj === canvas.backgroundImage ||
+          obj === this._selectionHelper ||
+          obj.isGuideObject ||
+          obj.isResizezone ||
+          obj.isCropzone
+        ) {
           return;
         }
         // 只有 selectable !== false 的对象可被选中
@@ -205,9 +211,7 @@ class Lasso extends Component {
           return;
         }
 
-        // 判定对象的中心点是否在多边形内部
-        const center = obj.getCenterPoint();
-        if (this._isPointInPolygon(center, polygon)) {
+        if (this._isObjectIntersectingPolygon(obj, polygon)) {
           selectedObjects.push(obj);
         }
       });
@@ -230,6 +234,41 @@ class Lasso extends Component {
     }
 
     canvas.requestRenderAll();
+  }
+
+  /**
+   * Check whether object intersects lasso polygon (center, bounding corners, or polygon vertices)
+   * @param {fabric.Object} obj - Target object
+   * @param {Array.<{x: number, y: number}>} polygon - Lasso polygon points
+   * @returns {boolean}
+   * @private
+   */
+  _isObjectIntersectingPolygon(obj, polygon) {
+    const center = obj.getCenterPoint();
+    if (this._isPointInPolygon(center, polygon)) {
+      return true;
+    }
+    if (!obj.getBoundingRect) {
+      return false;
+    }
+    const rect = obj.getBoundingRect(true, true);
+    const corners = [
+      { x: rect.left, y: rect.top },
+      { x: rect.left + rect.width, y: rect.top },
+      { x: rect.left + rect.width, y: rect.top + rect.height },
+      { x: rect.left, y: rect.top + rect.height },
+    ];
+    if (corners.some((pt) => this._isPointInPolygon(pt, polygon))) {
+      return true;
+    }
+
+    return polygon.some(
+      (pt) =>
+        pt.x >= rect.left &&
+        pt.x <= rect.left + rect.width &&
+        pt.y >= rect.top &&
+        pt.y <= rect.top + rect.height
+    );
   }
 
   /**

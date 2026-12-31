@@ -45,6 +45,14 @@ const Resizezone = fabric.util.createClass(
       this.callSuper('initialize', options);
       this.isResizezone = true;
       this.canvas = canvas;
+      if (this.setControlsVisibility) {
+        this.setControlsVisibility({
+          tl: false,
+          ml: false,
+          mt: false,
+          mtr: false,
+        });
+      }
       this._onResizingCallback = options.onResizing || null;
       this._onModifiedCallback = options.onModified || null;
       this._fixedLeft = typeof options.left === 'number' ? options.left : 0;

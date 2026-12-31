@@ -474,6 +474,9 @@ class Layer {
         return;
       }
       const isHidden = this._artboardEditBox.style.display === 'none';
+      if (isHidden && this._stitchPopover) {
+        this._stitchPopover.style.display = 'none';
+      }
       this._artboardEditBox.style.display = isHidden ? 'flex' : 'none';
       if (isHidden && this.actions.getArtboard) {
         const ab = this.actions.getArtboard() || {};
@@ -486,7 +489,7 @@ class Layer {
       }
     });
 
-    this._listenDom(this._artboardApplyBtn, 'click', () => {
+    const submitArtboardSize = () => {
       const width = this._artboardWInput ? parseInt(this._artboardWInput.value, 10) : 0;
       const height = this._artboardHInput ? parseInt(this._artboardHInput.value, 10) : 0;
       if (width > 0 && height > 0 && this.actions.updateArtboardDimension) {
@@ -497,7 +500,26 @@ class Layer {
           this.refresh();
         });
       }
-    });
+    };
+
+    const onArtboardInputKeydown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        submitArtboardSize();
+      } else if (e.key === 'Escape' && this._artboardEditBox) {
+        e.preventDefault();
+        this._artboardEditBox.style.display = 'none';
+      }
+    };
+
+    if (this._artboardWInput) {
+      this._listenDom(this._artboardWInput, 'keydown', onArtboardInputKeydown);
+    }
+    if (this._artboardHInput) {
+      this._listenDom(this._artboardHInput, 'keydown', onArtboardInputKeydown);
+    }
+
+    this._listenDom(this._artboardApplyBtn, 'click', submitArtboardSize);
 
     this.container.querySelectorAll('.tie-artboard-bg-btn').forEach((btn) => {
       this._listenDom(btn, 'click', () => {
@@ -543,10 +565,34 @@ class Layer {
         ) {
           this._hideContextMenu();
         }
+        if (
+          this._stitchPopover &&
+          this._stitchPopover.style.display !== 'none' &&
+          !this._stitchPopover.contains(e.target) &&
+          !e.target.closest('.tie-layer-stitch-btn')
+        ) {
+          this._stitchPopover.style.display = 'none';
+        }
+        if (
+          this._artboardEditBox &&
+          this._artboardEditBox.style.display !== 'none' &&
+          !this._artboardEditBox.contains(e.target) &&
+          !e.target.closest('.tie-layer-artboard-size-btn')
+        ) {
+          this._artboardEditBox.style.display = 'none';
+        }
       });
       this._listenDom(document, 'keydown', (e) => {
-        if (e.key === 'Escape' && this._contextMenu && this._contextMenu.style.display !== 'none') {
-          this._hideContextMenu();
+        if (e.key === 'Escape') {
+          if (this._contextMenu && this._contextMenu.style.display !== 'none') {
+            this._hideContextMenu();
+          }
+          if (this._stitchPopover && this._stitchPopover.style.display !== 'none') {
+            this._stitchPopover.style.display = 'none';
+          }
+          if (this._artboardEditBox && this._artboardEditBox.style.display !== 'none') {
+            this._artboardEditBox.style.display = 'none';
+          }
         }
       });
     }
@@ -988,7 +1034,7 @@ class Layer {
         item.classList.remove('dragging');
       }
       this._list.querySelectorAll('.tie-layer-item').forEach((el) => {
-        el.classList.remove('drag-over');
+        el.classList.remove('drag-over', 'drag-over-bottom');
       });
       draggedId = null;
     });
@@ -998,14 +1044,17 @@ class Layer {
       e.dataTransfer.dropEffect = 'move';
       const item = e.target.closest('.tie-layer-item');
       if (item && item.getAttribute('data-id') !== draggedId) {
-        item.classList.add('drag-over');
+        const rect = item.getBoundingClientRect ? item.getBoundingClientRect() : null;
+        const isBottomHalf = rect && rect.height > 0 && e.clientY > rect.top + rect.height / 2;
+        item.classList.toggle('drag-over', !isBottomHalf);
+        item.classList.toggle('drag-over-bottom', Boolean(isBottomHalf));
       }
     });
 
     this._listenDom(this._list, 'dragleave', (e) => {
       const item = e.target.closest('.tie-layer-item');
-      if (item) {
-        item.classList.remove('drag-over');
+      if (item && (!e.relatedTarget || !item.contains(e.relatedTarget))) {
+        item.classList.remove('drag-over', 'drag-over-bottom');
       }
     });
 
@@ -1015,7 +1064,8 @@ class Layer {
       if (!targetItem || !draggedId) {
         return;
       }
-      targetItem.classList.remove('drag-over');
+      const isBottomHalf = targetItem.classList.contains('drag-over-bottom');
+      targetItem.classList.remove('drag-over', 'drag-over-bottom');
       const targetId = targetItem.getAttribute('data-id');
       if (targetId === draggedId) {
         return;
@@ -1025,8 +1075,10 @@ class Layer {
       let targetIndex = 0;
 
       if (targetId !== 'background') {
-        const targetObj = this.actions.getObject(targetId);
-        targetIndex = targetObj ? objects.indexOf(targetObj) : 0;
+        const targetEntry = this._findEntry(targetId);
+        const targetObj = targetEntry ? targetEntry.obj : this.actions.getObject(targetId);
+        const baseIndex = targetObj ? objects.indexOf(targetObj) : 0;
+        targetIndex = isBottomHalf ? Math.max(0, baseIndex - 1) : baseIndex;
       }
 
       this.actions.reorderLayer(draggedId, targetIndex).then(() => this.refresh());

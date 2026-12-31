@@ -7,11 +7,28 @@ const getEventName = (key) => key[2].toLowerCase() + key.slice(3);
 
 const getEventHandlerKeys = (props) => Object.keys(props).filter(isEventHandlerKeys);
 
+const DOM_PROP_KEYS = new Set(['className', 'style', 'id', 'role', 'tabIndex']);
+
+const isDomPropKey = (key) =>
+  DOM_PROP_KEYS.has(key) || key.indexOf('data-') === 0 || key.indexOf('aria-') === 0;
+
+const getDomProps = (props) => {
+  const domProps = {};
+
+  Object.keys(props).forEach((key) => {
+    if (isDomPropKey(key)) {
+      domProps[key] = props[key];
+    }
+  });
+
+  return domProps;
+};
+
 const getEditorOptions = (props) => {
   const options = {};
 
   Object.keys(props).forEach((key) => {
-    if (!isEventHandlerKeys(key)) {
+    if (!isEventHandlerKeys(key) && !isDomPropKey(key)) {
       options[key] = props[key];
     }
   });
@@ -44,15 +61,42 @@ const ImageEditorComponent = forwardRef((props, ref) => {
   const prevProps = useRef({});
 
   useEffect(() => {
+    let resizeObserver = null;
+    let resizeTimer = null;
+
     if (!imageEditorInst.current && rootEl.current) {
       imageEditorInst.current = new TuiImageEditor(rootEl.current, getEditorOptions(props));
 
       syncEventHandlers(imageEditorInst.current, props);
 
       prevProps.current = { ...props };
+
+      if (typeof ResizeObserver !== 'undefined') {
+        resizeObserver = new ResizeObserver(() => {
+          if (resizeTimer) {
+            clearTimeout(resizeTimer);
+          }
+          resizeTimer = setTimeout(() => {
+            resizeTimer = null;
+            const inst = imageEditorInst.current;
+            if (inst && inst.ui && typeof inst.ui.resizeEditor === 'function') {
+              inst.ui.resizeEditor();
+            }
+          }, 80);
+        });
+        resizeObserver.observe(rootEl.current);
+      }
     }
 
     return () => {
+      if (resizeTimer) {
+        clearTimeout(resizeTimer);
+        resizeTimer = null;
+      }
+      if (resizeObserver) {
+        resizeObserver.disconnect();
+        resizeObserver = null;
+      }
       if (imageEditorInst.current) {
         const latestProps = prevProps.current;
         getEventHandlerKeys(latestProps).forEach((key) => {
@@ -81,7 +125,7 @@ const ImageEditorComponent = forwardRef((props, ref) => {
     getRootElement: () => rootEl.current,
   }));
 
-  return <div ref={rootEl} />;
+  return <div ref={rootEl} {...getDomProps(props)} />;
 });
 
 // For backwards compatibility with static properties or class-based identification

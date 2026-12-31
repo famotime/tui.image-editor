@@ -252,6 +252,13 @@ class PaletteManager {
       document.removeEventListener('mouseup', onPointerUp);
       document.removeEventListener('touchmove', onPointerMove);
       document.removeEventListener('touchend', onPointerUp);
+      document.removeEventListener('touchcancel', onPointerUp);
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('blur', onPointerUp);
+      }
+      if (document.body) {
+        document.body.style.userSelect = '';
+      }
     };
 
     function onPointerUp() {
@@ -279,32 +286,52 @@ class PaletteManager {
       dragState.startLeft = palette.offsetLeft;
       dragState.startTop = palette.offsetTop;
       header.style.cursor = 'grabbing';
+      if (document.body) {
+        document.body.style.userSelect = 'none';
+      }
 
       document.addEventListener('mousemove', onPointerMove);
       document.addEventListener('mouseup', onPointerUp);
       document.addEventListener('touchmove', onPointerMove, { passive: false });
       document.addEventListener('touchend', onPointerUp);
+      document.addEventListener('touchcancel', onPointerUp);
+      if (typeof window !== 'undefined') {
+        window.addEventListener('blur', onPointerUp);
+      }
+    };
+
+    const onHeaderDblClick = (e) => {
+      if (this._shouldIgnoreDragStart(e.target)) {
+        return;
+      }
+      const toggleBtn = palette.querySelector('.tui-image-editor-palette-toggle-btn');
+      if (toggleBtn) {
+        toggleBtn.click();
+      }
     };
 
     header.addEventListener('mousedown', onPointerDown);
     header.addEventListener('touchstart', onPointerDown, { passive: true });
+    header.addEventListener('dblclick', onHeaderDblClick);
     this._cleanups.push(() => {
       header.removeEventListener('mousedown', onPointerDown);
       header.removeEventListener('touchstart', onPointerDown);
+      header.removeEventListener('dblclick', onHeaderDblClick);
       unbindMoveListeners();
     });
   }
 
   /**
-   * 判断是否应忽略拖拽起始（如点击折叠按钮或按钮元素）
+   * 判断是否应忽略拖拽起始（如点击折叠按钮或交互控件）
    * @param {HTMLElement} target - 事件目标元素
    * @returns {boolean}
    * @private
    */
   _shouldIgnoreDragStart(target) {
     return Boolean(
-      (target.closest && target.closest('.tui-image-editor-palette-toggle-btn')) ||
-        target.tagName === 'BUTTON'
+      target &&
+        target.closest &&
+        target.closest('button, input, select, a, .tui-image-editor-palette-toggle-btn')
     );
   }
 
@@ -327,6 +354,7 @@ class PaletteManager {
         this.setCollapsed(kind, true);
       }
     });
+    this.clamp();
   }
 
   /**

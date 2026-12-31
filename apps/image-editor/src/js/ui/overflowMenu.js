@@ -18,8 +18,10 @@ function isPartitionElement(el) {
   );
 }
 
+const cachedHelpWidths = new WeakMap();
+
 /**
- * 计算帮助栏单个元素的显示宽度
+ * 计算帮助栏单个元素的显示宽度（首次可见时缓存真实宽度，避免隐藏态抖动）
  * @param {HTMLElement} el - DOM 元素
  * @returns {number}
  */
@@ -29,10 +31,19 @@ function getHelpItemWidth(el) {
   }
   const rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
   if (rect && rect.width > 0) {
-    return rect.width + 4;
+    const measured = rect.width + 4;
+    cachedHelpWidths.set(el, measured);
+
+    return measured;
+  }
+  if (el.offsetWidth > 0) {
+    const measured = el.offsetWidth + 4;
+    cachedHelpWidths.set(el, measured);
+
+    return measured;
   }
 
-  return el.offsetWidth > 0 ? el.offsetWidth + 4 : MORE_BTN_WIDTH;
+  return cachedHelpWidths.get(el) || MORE_BTN_WIDTH;
 }
 
 /**
@@ -149,8 +160,21 @@ class OverflowMenu {
         container.classList.remove('opened');
       }
     };
+    const onDocKeyDown = (event) => {
+      if (
+        (event.key === 'Escape' || event.keyCode === 27) &&
+        container &&
+        container.classList.contains('opened')
+      ) {
+        container.classList.remove('opened');
+      }
+    };
     document.addEventListener('click', onDocClick);
-    this._cleanups.push(() => document.removeEventListener('click', onDocClick));
+    document.addEventListener('keydown', onDocKeyDown);
+    this._cleanups.push(() => {
+      document.removeEventListener('click', onDocClick);
+      document.removeEventListener('keydown', onDocKeyDown);
+    });
   }
 
   /**
@@ -417,8 +441,13 @@ class OverflowMenu {
     }
 
     const titleKey = HELP_MENU_TITLE_KEYS[menuName] || menuName;
-    const title =
-      this._locale.localize(titleKey) || item.getAttribute('tooltip-content') || menuName;
+    let title = this._locale.localize(titleKey) || item.getAttribute('tooltip-content') || menuName;
+    if (menuName === 'zoomReset') {
+      const zoomText = (item.textContent || '').trim();
+      if (zoomText) {
+        title = `${title} (${zoomText})`;
+      }
+    }
     const svg = item.querySelector('svg');
     const iconHtml = svg ? svg.outerHTML : '';
     const { isEnabled, isActive } = readButtonStatus(item);

@@ -29,11 +29,41 @@ export default {
     this._boundListeners = {};
     this.editorInstance = new ImageEditor(this.$refs.tuiImageEditor, options);
     this.syncEventListeners();
+
+    if (typeof ResizeObserver !== 'undefined' && this.$refs.tuiImageEditor) {
+      this._resizeTimer = null;
+      this._resizeObserver = new ResizeObserver(() => {
+        if (this._resizeTimer) {
+          clearTimeout(this._resizeTimer);
+        }
+        this._resizeTimer = setTimeout(() => {
+          this._resizeTimer = null;
+          if (
+            this.editorInstance &&
+            this.editorInstance.ui &&
+            typeof this.editorInstance.ui.resizeEditor === 'function'
+          ) {
+            this.editorInstance.ui.resizeEditor();
+          }
+        }, 80);
+      });
+      this._resizeObserver.observe(this.$refs.tuiImageEditor);
+    }
   },
   destroyed() {
+    if (this._resizeTimer) {
+      clearTimeout(this._resizeTimer);
+      this._resizeTimer = null;
+    }
+    if (this._resizeObserver) {
+      this._resizeObserver.disconnect();
+      this._resizeObserver = null;
+    }
     this.removeEventListeners();
-    this.editorInstance.destroy();
-    this.editorInstance = null;
+    if (this.editorInstance) {
+      this.editorInstance.destroy();
+      this.editorInstance = null;
+    }
   },
   methods: {
     addEventListener() {
@@ -77,6 +107,9 @@ export default {
     },
     invoke(methodName, ...args) {
       let result = null;
+      if (!this.editorInstance) {
+        return result;
+      }
       if (this.editorInstance[methodName]) {
         result = this.editorInstance[methodName](...args);
       } else if (methodName.indexOf('.') > -1) {

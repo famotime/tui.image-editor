@@ -58,7 +58,7 @@ class Colorpicker {
     this._hiddenColorInput.style.pointerEvents = 'none';
     this.colorpickerElement.appendChild(this._hiddenColorInput);
 
-    const handleNativeColorChange = (e) => {
+    this._handleNativeColorChange = (e) => {
       const { value } = e.target;
       if (this._color !== value) {
         this.color = value;
@@ -66,8 +66,8 @@ class Colorpicker {
         this.fire('change', value);
       }
     };
-    this._hiddenColorInput.addEventListener('input', handleNativeColorChange);
-    this._hiddenColorInput.addEventListener('change', handleNativeColorChange);
+    this._hiddenColorInput.addEventListener('input', this._handleNativeColorChange);
+    this._hiddenColorInput.addEventListener('change', this._handleNativeColorChange);
 
     this.picker = tuiColorPicker.create({
       container: this.pickerElement,
@@ -227,10 +227,16 @@ class Colorpicker {
     this.eventHandler = {
       pickerToggle: this._pickerToggleEventHandler.bind(this),
       pickerHide: () => this.hide(),
+      pickerKeydown: (event) => {
+        if (this._show && (event.key === 'Escape' || event.keyCode === 27)) {
+          this.hide();
+        }
+      },
     };
 
     this.colorpickerElement.addEventListener('click', this.eventHandler.pickerToggle);
     document.body.addEventListener('click', this.eventHandler.pickerHide);
+    document.addEventListener('keydown', this.eventHandler.pickerKeydown);
 
     // Click bottom preview to open native color picker via event delegation on pickerElement
     this._onPickerClick = (event) => {
@@ -238,7 +244,9 @@ class Colorpicker {
       const previewEl = target.closest('.tui-colorpicker-palette-preview');
       if (previewEl) {
         event.stopPropagation();
-        this._hiddenColorInput.value = this._color || '#ffffff';
+        const validHex =
+          this._color && /^#[0-9a-fA-F]{6}$/.test(this._color) ? this._color : '#00a9ff';
+        this._hiddenColorInput.value = validHex;
         this._hiddenColorInput.click();
       }
     };
@@ -260,6 +268,12 @@ class Colorpicker {
   _removeEvent() {
     this.colorpickerElement.removeEventListener('click', this.eventHandler.pickerToggle);
     document.body.removeEventListener('click', this.eventHandler.pickerHide);
+    document.removeEventListener('keydown', this.eventHandler.pickerKeydown);
+
+    if (this._hiddenColorInput && this._handleNativeColorChange) {
+      this._hiddenColorInput.removeEventListener('input', this._handleNativeColorChange);
+      this._hiddenColorInput.removeEventListener('change', this._handleNativeColorChange);
+    }
 
     if (this._onPickerClick) {
       this.pickerElement.removeEventListener('click', this._onPickerClick);
@@ -353,13 +367,21 @@ class Colorpicker {
    * @private
    */
   _calculatePickerLeft(halfPickerWidth) {
-    let left = this.pickerControl.offsetWidth / 2 - halfPickerWidth;
+    const pickerW = this.pickerControl.offsetWidth || 0;
+    let left = pickerW / 2 - halfPickerWidth;
     const el = this._colorpickerElement;
 
     if (el && typeof el.getBoundingClientRect === 'function') {
       const rect = el.getBoundingClientRect();
       if (rect && rect.left > 0 && rect.left < left) {
         left = Math.max(0, rect.left - 8);
+      }
+      const vw = typeof window !== 'undefined' ? window.innerWidth : 0;
+      if (rect && vw > 0 && pickerW > 0) {
+        const rightOverflow = rect.left - left + pickerW - (vw - 8);
+        if (rightOverflow > 0) {
+          left += rightOverflow;
+        }
       }
     }
 
