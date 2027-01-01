@@ -20,6 +20,26 @@ export function isTrimmableImage(obj) {
   return normalizedAngle <= ANGLE_EPSILON || Math.abs(360 - normalizedAngle) <= ANGLE_EPSILON;
 }
 
+export function getSelectedImageLayers(canvas) {
+  if (!canvas || !canvas.getActiveObject) {
+    return [];
+  }
+  const active = canvas.getActiveObject();
+  if (!active) {
+    return [];
+  }
+  if (active.type === 'activeSelection' && active.getObjects) {
+    return active
+      .getObjects()
+      .filter((obj) => isManageableLayerObject(obj) && obj.type === 'image');
+  }
+  if (isManageableLayerObject(active) && active.type === 'image') {
+    return [active];
+  }
+
+  return [];
+}
+
 /**
  * Collect all visible, unlocked image layers ordered top-to-bottom as shown in the layer panel
  * @param {fabric.Canvas} canvas - Fabric canvas

@@ -387,7 +387,13 @@ describe('Smart Snapping & Quick Stitching Engine (Phase 3)', () => {
       gapInput.value = '16';
       gapInput.dispatchEvent(new Event('change', { bubbles: true }));
       const persisted = editor.getPersistentConfig();
-      expect(persisted.tools.stitch).toEqual({ sizeMode: 'matchFirst', normalize: true, gap: 16 });
+      expect(persisted.tools.stitch).toEqual({
+        sizeMode: 'matchFirst',
+        normalize: true,
+        gap: 16,
+        borderWidth: 0,
+        borderColor: '#ffbb3b',
+      });
       expect(persisted.activeMenu).not.toBe('stitch');
     });
 
@@ -509,6 +515,100 @@ describe('Smart Snapping & Quick Stitching Engine (Phase 3)', () => {
       await editor.undo();
       expect(tallImg.cropY).toBe(0);
       expect(tallImg.height).toBe(200);
+    });
+
+    it('applies gap immediately when pressing Enter in gap input using last stitch direction', async () => {
+      const canvas = editor._graphics.getCanvas();
+      const img1 = new fabric.Image(null, { width: 100, height: 100 });
+      const img2 = new fabric.Image(null, { width: 100, height: 100 });
+      await editor.loadImageFromURL(img1, 'one.png');
+      canvas.add(img2);
+      editor._graphics.createObjectProperties(img2);
+
+      editorEl.querySelector('.tie-btn-stitch').click();
+      editorEl.querySelector('[data-stitch="vertical"]').click();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(editor.getArtboard()).toMatchObject({ width: 100, height: 200 });
+
+      const gapInput = editorEl.querySelector('.tie-stitch-gap-input');
+      gapInput.value = '24';
+      gapInput.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true })
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(editor.getArtboard()).toMatchObject({ width: 100, height: 224 });
+      expect(editor.getPersistentConfig().tools.stitch.gap).toBe(24);
+    });
+
+    it('uniformly adjusts border width and color on selected image layers with palette and undo support', async () => {
+      const canvas = editor._graphics.getCanvas();
+      const img1 = new fabric.Image(null, { width: 120, height: 100 });
+      const img2 = new fabric.Image(null, { width: 120, height: 100 });
+      const rect = new fabric.Rect({ width: 50, height: 50, strokeWidth: 2, stroke: '#111111' });
+      await editor.loadImageFromURL(img1, 'b1.png');
+      canvas.add(img2);
+      editor._graphics.createObjectProperties(img2);
+      canvas.add(rect);
+      editor._graphics.createObjectProperties(rect);
+
+      editorEl.querySelector('.tie-btn-stitch').click();
+      expect(editorEl.querySelector('[data-stitch="horizontal"] label').textContent).toBe('横拼');
+      expect(editorEl.querySelector('[data-stitch="vertical"] label').textContent).toBe('纵拼');
+
+      const borderGroup = editorEl.querySelector('.tie-stitch-border-group');
+      expect(borderGroup.getAttribute('aria-disabled')).toBe('false');
+      expect(borderGroup.querySelector('.tie-stitch-border-label').textContent).toBe('边框');
+      expect(borderGroup.querySelector('.tie-stitch-border-color label').textContent).toBe('');
+      expect(borderGroup.querySelector('.tie-stitch-border-range')).toBeNull();
+      expect(
+        editorEl.querySelector('.tie-stitch-border-color .color-picker-control')
+      ).not.toBeNull();
+      expect(editorEl.querySelector('.tie-stitch-border-color .tie-colorpicker-custom-btn')).not.toBeNull();
+
+      // Typing (silent preview) then pressing Enter / change (committed)
+      const borderWidthInput = editorEl.querySelector('.tie-stitch-border-width-input');
+      borderWidthInput.value = '8';
+      borderWidthInput.dispatchEvent(new Event('input', { bubbles: true }));
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(img1.strokeWidth).toBe(8);
+      expect(img2.strokeWidth).toBe(8);
+      expect(img1.strokeUniform).toBe(true);
+      expect(rect.strokeWidth).toBe(2);
+
+      borderWidthInput.value = '12';
+      borderWidthInput.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true })
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(img1.strokeWidth).toBe(12);
+      expect(img2.strokeWidth).toBe(12);
+      expect(img1.stroke).toBe('#ffbb3b');
+      expect(img2.stroke).toBe('#ffbb3b');
+
+      // Change color via colorpicker
+      editor.ui.stitch._els.borderColorpicker.fire('change', '#ff4040');
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(img1.stroke).toBe('#ff4040');
+      expect(img2.stroke).toBe('#ff4040');
+
+      // Undo color, then undo width back to pre-drag 0
+      await editor.undo();
+      expect(img1.stroke).toBe('#ffbb3b');
+      await editor.undo();
+      expect(img1.strokeWidth).toBe(0);
+      expect(img2.strokeWidth).toBe(0);
+
+      // Clearing selection disables border controls
+      canvas.discardActiveObject();
+      canvas.fire('selection:cleared');
+      expect(borderGroup.getAttribute('aria-disabled')).toBe('true');
     });
   });
 });

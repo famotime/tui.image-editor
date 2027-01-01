@@ -7,6 +7,7 @@ import {
   computeAlignDeltas,
   computeStitchLayout,
   computeTrimOverlapPlan,
+  getSelectedImageLayers,
   moveObjectBoundingTopLeft,
   resolveArrangeTargets,
 } from '@/helper/stitchHelper';
@@ -25,6 +26,9 @@ function captureLayerStates(objects) {
       state.cropY = obj.cropY || 0;
       state.width = obj.width;
       state.height = obj.height;
+      state.stroke = obj.stroke || null;
+      state.strokeWidth = obj.strokeWidth || 0;
+      state.strokeUniform = Boolean(obj.strokeUniform);
     }
 
     return state;
@@ -40,6 +44,9 @@ function restoreLayerStates(states = []) {
       props.cropY = state.cropY;
       props.width = state.width;
       props.height = state.height;
+      props.stroke = state.stroke;
+      props.strokeWidth = state.strokeWidth;
+      props.strokeUniform = state.strokeUniform;
     }
     obj.set(props);
     if (obj.setCoords) {
@@ -197,18 +204,37 @@ function executeTrimOverlap({
   });
 }
 
+function resolveCommandTargets(canvas, actionType, options) {
+  if (actionType === 'border') {
+    if (Array.isArray(options.targetIds) && options.targetIds.length > 0) {
+      return resolveArrangeTargets(canvas, options.targetIds, true).filter(
+        (obj) => obj.type === 'image'
+      );
+    }
+
+    return getSelectedImageLayers(canvas);
+  }
+
+  return resolveArrangeTargets(
+    canvas,
+    options.targetIds,
+    actionType === 'stitch' || actionType === 'trimOverlap'
+  );
+}
+
 const command = {
   name: commandNames.ARRANGE_LAYERS,
 
   /**
-   * Execute stitch, align, or trimOverlap arrangement with full undo support
+   * Execute stitch, align, trimOverlap, or border arrangement with full undo support
    * @param {Graphics} graphics - Graphics instance
-   * @param {string} actionType - 'stitch' | 'align' | 'trimOverlap'
+   * @param {string} actionType - 'stitch' | 'align' | 'trimOverlap' | 'border'
    * @param {Object} [options] - Arrangement options
+   * @param {boolean} [isSilent=false] - Whether command is silent (preview)
    * @returns {Promise}
    */
   // eslint-disable-next-line complexity
-  execute(graphics, actionType, options = {}) {
+  execute(graphics, actionType, options = {}, isSilent = false) {
     const canvas = graphics ? graphics.getCanvas() : null;
     if (!canvas) {
       return Promise.reject(rejectMessages.invalidParameters);
@@ -216,7 +242,8 @@ const command = {
 
     const isStitch = actionType === 'stitch';
     const isTrimOverlap = actionType === 'trimOverlap';
-    const targets = resolveArrangeTargets(canvas, options.targetIds, isStitch || isTrimOverlap);
+    const isBorder = actionType === 'border';
+    const targets = resolveCommandTargets(canvas, actionType, options);
     if (targets.length === 0) {
       return Promise.reject(rejectMessages.noObject);
     }
@@ -225,10 +252,13 @@ const command = {
     const { selected, hadMultiSelection } = releaseSelection(canvas);
 
     const prevArtboard = graphics.getArtboard ? graphics.getArtboard() : graphics.getCanvasSize();
-    this.undoData = {
-      prevStates: captureLayerStates(targets),
-      prevArtboard: { ...prevArtboard },
-    };
+    if (!this.isRedo) {
+      const undoData = {
+        prevStates: captureLayerStates(targets),
+        prevArtboard: { ...prevArtboard },
+      };
+      this.setUndoDataForGraphics(graphics, `${command.name}:${actionType}`, undoData, isSilent);
+    }
 
     if (isStitch) {
       return executeStitch(graphics, canvas, targets, options);
@@ -244,6 +274,28 @@ const command = {
         prevArtboard,
         undoData: this.undoData,
       });
+    }
+
+    if (isBorder) {
+      const strokeProps = { strokeUniform: true };
+      if (typeof options.strokeWidth === 'number') {
+        strokeProps.strokeWidth = Math.max(0, options.strokeWidth);
+      }
+      if (typeof options.stroke === 'string') {
+        strokeProps.stroke = options.stroke;
+      }
+      targets.forEach((obj) => {
+        obj.set(strokeProps);
+        if (obj.setCoords) {
+          obj.setCoords();
+        }
+      });
+      if (hadMultiSelection) {
+        restoreSelection(canvas, targets);
+      }
+      canvas.renderAll();
+
+      return Promise.resolve();
     }
 
     if (actionType === 'align') {

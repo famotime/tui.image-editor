@@ -5,6 +5,7 @@ import { attachArrowListeners } from '@/helper/arrowDrawHelper';
 import { isManageableLayerObject } from '@/helper/artboardClipHelper';
 import {
   computeTrimOverlapPlan,
+  getSelectedImageLayers,
   getStitchableImageLayers,
   resolveArrangeTargets,
 } from '@/helper/stitchHelper';
@@ -1372,16 +1373,45 @@ export default {
         getStitchContext: () => {
           const canvas = getCanvas();
           if (!canvas) {
-            return { selectedCount: 0, imageCount: 0, manageableCount: 0 };
+            return {
+              selectedCount: 0,
+              selectedImageCount: 0,
+              imageCount: 0,
+              manageableCount: 0,
+              borderStatus: null,
+            };
           }
           const isVisibleUnlocked = (obj) =>
             isManageableLayerObject(obj) && obj.visible !== false && obj.selectable !== false;
+          const selectedImages = getSelectedImageLayers(canvas);
+          let borderStatus = null;
+          if (selectedImages.length > 0) {
+            const firstImage = selectedImages[0];
+            borderStatus = {
+              strokeWidth: typeof firstImage.strokeWidth === 'number' ? firstImage.strokeWidth : 0,
+              stroke: firstImage.stroke || null,
+            };
+          }
 
           return {
             selectedCount: countSelectedManageable(canvas),
+            selectedImageCount: selectedImages.length,
             imageCount: getStitchableImageLayers(canvas).length,
             manageableCount: canvas.getObjects().filter(isVisibleUnlocked).length,
+            borderStatus,
           };
+        },
+        setImageBorder: (options, isSilent) => {
+          const canvas = getCanvas();
+          if (getSelectedImageLayers(canvas).length === 0) {
+            return Promise.resolve();
+          }
+
+          return this.setImageBorder(options, isSilent).then((res) => {
+            refreshPanels();
+
+            return res;
+          });
         },
         stitchLayers: (options) => {
           this.stopDrawingMode();

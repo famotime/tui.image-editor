@@ -22,8 +22,11 @@ export default ({ locale, makeSvgIcon }) => {
   const scaleToFitLabel = locale.localize('Scale to Fit');
   const cropShortEdgeLabel = locale.localize('Crop Short Edge');
   const keepOriginalLabel = locale.localize('Keep Original');
+  const trimButtonLabel = locale.localize('Trim');
   const trimShortEdgeLabel = locale.localize('Trim to Short Edge');
   const gapLabel = locale.localize('Gap');
+  const borderLabel = locale.localize('Border');
+  const borderColorLabel = locale.localize('Border Color');
 
   const alignButtonsHtml = ALIGN_ITEMS.map(([type, labelKey, iconName]) => {
     const label = locale.localize(labelKey);
@@ -73,6 +76,16 @@ export default ({ locale, makeSvgIcon }) => {
           )}</div>
           <label>${verticalLabel}</label>
         </button>
+        <button
+          type="button"
+          class="tui-image-editor-button tie-trim-overlap-btn"
+          data-trim-overlap="true"
+          tooltip-content="${trimShortEdgeLabel}"
+          aria-label="${trimShortEdgeLabel}"
+        >
+          <div aria-hidden="true">${makeSvgIcon(['normal', 'active'], 'trim-overlap', true)}</div>
+          <label>${trimButtonLabel}</label>
+        </button>
       </li>
       <li class="tui-image-editor-partition" role="separator" aria-orientation="vertical">
         <div></div>
@@ -97,16 +110,28 @@ export default ({ locale, makeSvgIcon }) => {
       </li>
       <li class="tie-stitch-align-group" role="group" aria-label="${alignLabel}">
         ${alignButtonsHtml}
-        <button
-          type="button"
-          class="tui-image-editor-button tie-trim-overlap-btn"
-          data-trim-overlap="true"
-          tooltip-content="${trimShortEdgeLabel}"
-          aria-label="${trimShortEdgeLabel}"
-        >
-          <div aria-hidden="true">${makeSvgIcon(['normal', 'active'], 'trim-overlap', true)}</div>
-          <label>${trimShortEdgeLabel}</label>
-        </button>
+      </li>
+      <li class="tui-image-editor-partition" role="separator" aria-orientation="vertical">
+        <div></div>
+      </li>
+      <li class="tie-stitch-border-group" role="group" aria-label="${borderLabel}">
+        <span class="tie-stitch-border-label">${borderLabel}</span>
+        <div
+          class="tie-stitch-border-color"
+          tooltip-content="${borderColorLabel}"
+          aria-label="${borderColorLabel}"
+        ></div>
+        <label class="tie-stitch-opt-border-width">
+          <input
+            type="number"
+            class="tie-stitch-border-width-input"
+            min="0"
+            max="300"
+            value="0"
+            aria-label="${borderLabel}"
+          />
+          <span class="tie-stitch-gap-unit">px</span>
+        </label>
       </li>
     </ul>
   `;

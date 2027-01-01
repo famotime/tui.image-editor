@@ -2270,6 +2270,18 @@ class ImageEditor {
   }
 
   /**
+   * Set border stroke width and color on selected or specified image layers
+   * @param {Object} [options] - { strokeWidth?: number, stroke?: string, targetIds?: Array }
+   * @param {boolean} [isSilent=false] - Whether execution is silent (preview while dragging)
+   * @returns {Promise}
+   */
+  setImageBorder(options = {}, isSilent = false) {
+    const executeMethodName = isSilent ? 'executeSilent' : 'execute';
+
+    return this[executeMethodName](commands.ARRANGE_LAYERS, 'border', options);
+  }
+
+  /**
    * Enable or disable smart snapping guidelines
    * @param {boolean} enabled - Snap enabled
    */

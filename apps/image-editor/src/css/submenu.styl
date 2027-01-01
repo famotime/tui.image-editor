@@ -330,6 +330,7 @@
         .{prefix}-button.tie-draw-color,
         .{prefix}-button.tie-color-fill,
         .{prefix}-button.tie-color-stroke,
+        .{prefix}-button.tie-stitch-border-color,
         .{prefix}-button.tie-text-color,
         .{prefix}-button.tie-icon-color
             height: 26px !important;
@@ -1075,12 +1076,31 @@
 
 /* STITCH SUBMENU */
 .{prefix}-container .{prefix}-submenu .tie-stitch-submenu
+    .tui-image-editor-partition
+        margin: 0 4px !important
+
     .tie-stitch-action-group,
     .tie-stitch-options-group,
-    .tie-stitch-align-group
+    .tie-stitch-align-group,
+    .tie-stitch-border-group
         display: inline-flex !important
         align-items: center !important
-        gap: 4px
+        gap: 3px
+
+    .tie-stitch-border-group
+        &[aria-disabled='true'],
+        &.disabled
+            opacity: 0.38
+            pointer-events: none
+
+    .tie-stitch-border-label
+        font-size: 11px
+        color: #d1d1d6
+        white-space: nowrap
+        user-select: none
+
+    .tie-stitch-border-color label
+        display: none !important
 
     .tie-stitch-action-btn,
     .tie-align-btn,
@@ -1088,10 +1108,10 @@
         display: inline-flex !important
         align-items: center !important
         justify-content: center !important
-        gap: 4px
-        min-height: 26px
-        min-width: 26px
-        padding: 0 8px
+        gap: 3px
+        min-height: 24px
+        min-width: 24px
+        padding: 0 6px
         background: transparent
         border: 1px solid transparent
         border-radius: 4px
@@ -1123,23 +1143,22 @@
             pointer-events: none
 
     .tie-align-btn
-        padding: 0 5px
+        padding: 0 4px
 
     .tie-trim-overlap-btn
-        margin-left: 4px
-        padding: 0 8px
+        padding: 0 6px
         border-color: #3c3c3f
         background-color: #242426
 
     .tie-stitch-options-group
-        gap: 10px
+        gap: 6px
         font-size: 11px
         color: #d1d1d6
 
     .tie-stitch-opt-mode
         display: inline-flex
         align-items: center
-        gap: 5px
+        gap: 3px
         user-select: none
 
     .tie-stitch-size-mode-select
@@ -1148,7 +1167,7 @@
         border: 1px solid #3c3c3f
         border-radius: 4px
         color: #f2f2f7
-        padding: 0 6px
+        padding: 0 5px
         font-size: 11px
         cursor: pointer
         box-sizing: border-box
@@ -1156,14 +1175,16 @@
             outline: 2px solid #3b82f6
             outline-offset: 1px
 
-    .tie-stitch-opt-gap
+    .tie-stitch-opt-gap,
+    .tie-stitch-opt-border-width
         display: inline-flex
         align-items: center
-        gap: 4px
+        gap: 3px
         user-select: none
 
-    .tie-stitch-gap-input
-        width: 44px
+    .tie-stitch-gap-input,
+    .tie-stitch-border-width-input
+        width: 40px
         height: 22px
         background: #1e1e20
         border: 1px solid #3c3c3f
