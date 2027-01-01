@@ -1194,6 +1194,49 @@ class ImageEditor {
   }
 
   /**
+   * Load multiple images as independent, equal layers onto the artboard
+   * @param {Array.<Object>} layerItems - Layer descriptors
+   * @param {Object} [options] - Optional settings ({ artboardWidth?, artboardHeight?, reset? })
+   * @returns {Promise.<Object>}
+   */
+  loadImageLayers(layerItems, options = {}) {
+    if (!Array.isArray(layerItems) || layerItems.length === 0) {
+      return Promise.reject(rejectMessages.invalidParameters);
+    }
+
+    const loader = this._graphics.getComponent(components.IMAGE_LOADER);
+    if (!loader || typeof loader.loadLayers !== 'function') {
+      return Promise.reject(rejectMessages.unsupportedOperation);
+    }
+
+    this.stopDrawingMode();
+
+    return loader.loadLayers(layerItems, options).then((result) => {
+      if (options.reset !== false) {
+        this.clearUndoStack();
+        this.clearRedoStack();
+      }
+      if (this.ui) {
+        if (typeof this.ui.activeMenuEvent === 'function') {
+          this.ui.activeMenuEvent();
+        }
+        if (typeof this.ui.resizeEditor === 'function') {
+          this.ui.resizeEditor({
+            imageSize: {
+              oldWidth: 0,
+              oldHeight: 0,
+              newWidth: result.width,
+              newHeight: result.height,
+            },
+          });
+        }
+      }
+
+      return result;
+    });
+  }
+
+  /**
    * Add image object on canvas
    * @param {string} imgUrl - Image url to make object
    * @returns {Promise<ObjectProps, ErrorMsg>}

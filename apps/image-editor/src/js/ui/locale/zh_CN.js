@@ -68,7 +68,7 @@ const zhCN = {
   'Scale to Fit': '等比缩放',
   'Crop Short Edge': '裁切短边',
   'Keep Original': '保持原尺寸',
-  'Trim': '裁切',
+  Trim: '裁切',
   'Trim to Short Edge': '按短边裁切',
   'Trim excess width to {size}px': '按短边裁切（裁切多余宽度至 {size}px）',
   'Trim excess height to {size}px': '按短边裁切（裁切多余高度至 {size}px）',

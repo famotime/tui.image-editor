@@ -7,6 +7,48 @@ const imageOption = {
   crossOrigin: 'Anonymous',
 };
 
+function readPositiveNumber(value, fallback) {
+  return typeof value === 'number' && value > 0 ? value : fallback;
+}
+
+function configureLayerImage(oImage, item, selectionStyle) {
+  const scaleX = readPositiveNumber(item.scaleX, 1);
+  const scaleY = readPositiveNumber(item.scaleY, 1);
+  const rawW = Math.max(1, oImage.width || 1) * scaleX;
+  const rawH = Math.max(1, oImage.height || 1) * scaleY;
+  const originX = item.originX || 'center';
+  const originY = item.originY || 'center';
+  const hasPos = typeof item.left === 'number' && typeof item.top === 'number';
+  const left = hasPos ? item.left : rawW / 2;
+  const top = hasPos ? item.top : rawH / 2;
+
+  oImage.set(selectionStyle);
+  oImage.set({
+    originX,
+    originY,
+    left,
+    top,
+    scaleX,
+    scaleY,
+    angle: typeof item.angle === 'number' ? item.angle : 0,
+    selectable: true,
+    evented: true,
+    crossOrigin: 'Anonymous',
+  });
+  oImage.layerName = item.name || oImage.layerName || 'Image';
+  if (item.isBaseLayer) {
+    oImage.isBaseLayer = true;
+  }
+  if (item.sourceAssetPath) {
+    oImage.sourceAssetPath = item.sourceAssetPath;
+  }
+
+  return {
+    rightEdge: originX === 'center' ? left + rawW / 2 : left + rawW,
+    bottomEdge: originY === 'center' ? top + rawH / 2 : top + rawH,
+  };
+}
+
 /**
  * ImageLoader components
  * @extends {Component}
@@ -92,6 +134,123 @@ class ImageLoader extends Component {
 
       return oImage;
     });
+  }
+
+  /**
+   * Load multiple images as independent, equal layers without fit-to-canvas downscaling
+   * @param {Array.<Object>} layerItems - List of layer descriptors ({ url, name?, left?, top?, scaleX?, scaleY?, angle?, originX?, originY?, isBaseLayer?, sourceAssetPath? })
+   * @param {Object} [options] - Optional settings ({ artboardWidth?, artboardHeight?, reset? })
+   * @returns {Promise.<Object>}
+   */
+  loadLayers(layerItems, options = {}) {
+    if (!Array.isArray(layerItems) || layerItems.length === 0) {
+      return Promise.reject(rejectMessages.invalidParameters);
+    }
+
+    const shouldReset = options.reset !== false;
+    const canvas = this.getCanvas();
+
+    return Promise.all(
+      layerItems.map((item, index) =>
+        this._loadImageInstance(item && item.url)
+          .then((oImage) => ({ status: 'fulfilled', item, index, oImage }))
+          ['catch']((error) => ({ status: 'rejected', item, index, error }))
+      )
+    ).then((results) => this._applyLoadedLayers(results, canvas, shouldReset, options));
+  }
+
+  /**
+   * Apply loaded fabric.Image instances onto canvas as equal layers
+   * @param {Array.<Object>} results - Settled load results
+   * @param {fabric.Canvas} canvas - Fabric canvas
+   * @param {boolean} shouldReset - Whether to clear existing objects and reset transform state
+   * @param {Object} options - Layout options
+   * @returns {Object}
+   * @private
+   */
+  _applyLoadedLayers(results, canvas, shouldReset, options) {
+    const loadedEntries = results.filter((entry) => entry.status === 'fulfilled');
+    const failedItems = results
+      .filter((entry) => entry.status === 'rejected')
+      .map((entry) => ({
+        index: entry.index,
+        url: entry.item ? entry.item.url : '',
+        name: entry.item ? entry.item.name : '',
+        error: entry.error,
+      }));
+
+    if (loadedEntries.length === 0) {
+      return Promise.reject(rejectMessages.loadingImageFailed);
+    }
+
+    if (shouldReset) {
+      this._resetForLayerBatch(canvas, loadedEntries[0].item.name || 'Image');
+    }
+
+    const selectionStyle = this.graphics.getScaledSelectionStyle();
+    let maxRight = 0;
+    let maxBottom = 0;
+    loadedEntries.forEach(({ item, oImage }) => {
+      const bounds = configureLayerImage(oImage, item, selectionStyle);
+      maxRight = Math.max(maxRight, bounds.rightEdge);
+      maxBottom = Math.max(maxBottom, bounds.bottomEdge);
+    });
+
+    const artboardWidth = Math.max(
+      1,
+      Math.round(readPositiveNumber(options.artboardWidth, maxRight))
+    );
+    const artboardHeight = Math.max(
+      1,
+      Math.round(readPositiveNumber(options.artboardHeight, maxBottom))
+    );
+
+    if (this.graphics.setArtboardDimension) {
+      this.graphics.setArtboardDimension({ width: artboardWidth, height: artboardHeight });
+    }
+    this.adjustCanvasDimension();
+
+    const createdObjects = loadedEntries.map(({ oImage }) => {
+      canvas.add(oImage);
+      this.graphics._addFabricObject(oImage);
+      this.graphics.createObjectProperties(oImage);
+
+      return oImage;
+    });
+    canvas.renderAll();
+
+    return {
+      loadedCount: createdObjects.length,
+      failedItems,
+      width: artboardWidth,
+      height: artboardHeight,
+      objects: createdObjects,
+    };
+  }
+
+  /**
+   * Reset canvas and flip/rotation state before batch layer import
+   * @param {fabric.Canvas} canvas - Fabric canvas
+   * @param {string} primaryName - Primary image name
+   * @private
+   */
+  _resetForLayerBatch(canvas, primaryName) {
+    this.graphics.removeAll(true);
+    canvas.backgroundImage = null;
+    this.setCanvasImage(primaryName, null);
+
+    const flipComp = this.graphics.getComponent
+      ? this.graphics.getComponent(componentNames.FLIP)
+      : null;
+    if (flipComp && flipComp.resetState) {
+      flipComp.resetState();
+    }
+    const rotComp = this.graphics.getComponent
+      ? this.graphics.getComponent(componentNames.ROTATION)
+      : null;
+    if (rotComp && rotComp.resetState) {
+      rotComp.resetState();
+    }
   }
 
   /**

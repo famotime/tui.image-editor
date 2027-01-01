@@ -366,6 +366,32 @@ declare namespace tuiImageEditor {
     public isEmptyUndoStack(): boolean;
     public loadImageFromFile(imgFile: File, imageName?: string): Promise<ICropResolveObject>;
     public loadImageFromURL(url: string, imageName?: string): Promise<ICropResolveObject>;
+    public loadImageLayers(
+      layerItems: Array<{
+        url: string;
+        name?: string;
+        left?: number;
+        top?: number;
+        scaleX?: number;
+        scaleY?: number;
+        angle?: number;
+        originX?: string;
+        originY?: string;
+        isBaseLayer?: boolean;
+        sourceAssetPath?: string;
+      }>,
+      options?: {
+        artboardWidth?: number;
+        artboardHeight?: number;
+        reset?: boolean;
+      }
+    ): Promise<{
+      loadedCount: number;
+      failedItems: Array<{ index: number; url: string; name: string; error: any }>;
+      width: number;
+      height: number;
+      objects: any[];
+    }>;
     public redo(iterationCount?: number): Promise<any>;
     public registerIcons(infos: IIconInfo): void;
     public removeActiveObject(): void;
