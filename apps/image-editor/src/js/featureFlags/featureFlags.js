@@ -16,21 +16,21 @@
 /** 默认左侧主工具栏菜单顺序 */
 export const DEFAULT_MENUS = [
   'resize',
-  'compress',
   'crop',
   'flip',
   'rotate',
   'stitch',
+  'compress',
   'draw',
   'eraser',
   'lasso',
   'shape',
   'icon',
   'text',
-  'mask',
-  'filter',
   'mosaic',
   'annotation',
+  'mask',
+  'filter',
 ];
 
 // ── 编辑此对象来控制功能可见性（仅显式设为 false 时禁用） ──
@@ -47,10 +47,10 @@ export const FEATURE_FLAGS = {
     eraser: true,
     lasso: true,
     shape: true,
-    icon: true,
+    icon: false,
     text: true,
-    mask: true,
-    filter: true,
+    mask: false,
+    filter: false,
     mosaic: true,
     annotation: true,
   },
