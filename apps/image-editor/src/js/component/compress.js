@@ -122,7 +122,10 @@ class Compress extends Component {
   start(options = {}) {
     const canvas = this.getCanvas();
     const canvasImage = this.getCanvasImage();
-    if (!canvas || !canvasImage) {
+    const artboard =
+      this.graphics && this.graphics.getArtboard ? this.graphics.getArtboard() : null;
+    const hasArtboard = Boolean(artboard && artboard.width > 0 && artboard.height > 0);
+    if (!canvas || (!canvasImage && !hasArtboard)) {
       return Promise.resolve(null);
     }
 
@@ -130,6 +133,7 @@ class Compress extends Component {
     this._format = options.format || DEFAULT_FORMAT;
     this._onStatsChange = options.onStatsChange || null;
     this._isStarted = true;
+    this._useArtboardSnapshot = this._shouldUseArtboardSnapshot(canvasImage, artboard);
 
     // Reset zoom before starting comparison for 1:1 view
     if (this.graphics && this.graphics.resetZoom) {
@@ -367,6 +371,62 @@ class Compress extends Component {
   }
 
   /**
+   * Determine whether compression should operate on the rendered artboard snapshot
+   * (e.g. after crop, rotate/flip, resize, or multi-layer composition)
+   * @param {?fabric.Object} canvasImage
+   * @param {?Object} artboard
+   * @returns {boolean}
+   * @private
+   */
+  _shouldUseArtboardSnapshot(canvasImage, artboard) {
+    if (!canvasImage) {
+      return true;
+    }
+    if (!artboard || !(artboard.width > 0) || !(artboard.height > 0)) {
+      return false;
+    }
+    if (canvasImage.angle || canvasImage.flipX || canvasImage.flipY) {
+      return true;
+    }
+    if (typeof canvasImage.getBoundingRect === 'function') {
+      const rect = canvasImage.getBoundingRect(true, true);
+      if (
+        rect.left < -0.5 ||
+        rect.top < -0.5 ||
+        rect.left + rect.width > artboard.width + 0.5 ||
+        rect.top + rect.height > artboard.height + 0.5 ||
+        Math.abs(rect.width - artboard.width) > 2 ||
+        Math.abs(rect.height - artboard.height) > 2
+      ) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  /**
+   * Resolve safe image MIME type, ignoring non-image types like application/octet-stream
+   * @param {string} candidate
+   * @param {string} fallback
+   * @returns {string}
+   * @private
+   */
+  _normalizeImageMime(candidate, fallback) {
+    if (typeof candidate === 'string') {
+      const clean = candidate.split(';')[0].trim().toLowerCase();
+      if (clean === 'image/jpeg' || clean === 'image/jpg') {
+        return 'image/jpeg';
+      }
+      if (clean === 'image/webp' || clean === 'image/png') {
+        return clean;
+      }
+    }
+
+    return fallback;
+  }
+
+  /**
    * Resolve original image info (url, size, mimeType)
    * @param {fabric.Image} canvasImage
    * @returns {Promise<{ url: string, size: number, mimeType: string }>}
@@ -376,21 +436,63 @@ class Compress extends Component {
   _resolveOriginalInfo(canvasImage) {
     // eslint-disable-next-line complexity
     return new Promise((resolve) => {
+      const { graphics } = this;
+      const imageName = this.getImageName() || '';
+      const rawStoredMime =
+        (canvasImage && canvasImage.__originalMimeType) ||
+        (graphics && graphics.__originalMimeType) ||
+        '';
+
+      if (this._useArtboardSnapshot && graphics && typeof graphics.toDataURL === 'function') {
+        const artboard = graphics.getArtboard ? graphics.getArtboard() : null;
+        const width = Math.max(1, Math.round((artboard && artboard.width) || 1));
+        const height = Math.max(1, Math.round((artboard && artboard.height) || 1));
+        const detectedMime = this._normalizeImageMime(
+          rawStoredMime,
+          this._detectMimeType('', imageName)
+        );
+        const snapFormat = detectedMime === 'image/jpeg' ? 'jpeg' : 'png';
+        const snapUrl = graphics.toDataURL({
+          left: 0,
+          top: 0,
+          width,
+          height,
+          format: snapFormat,
+          quality: snapFormat === 'jpeg' ? 0.92 : 1,
+        });
+        if (snapUrl) {
+          resolve({
+            url: snapUrl,
+            size: getByteLengthFromDataUrl(snapUrl),
+            mimeType: detectedMime,
+          });
+
+          return;
+        }
+      }
+
+      if (!canvasImage) {
+        resolve({ url: '', size: 0, mimeType: 'image/png' });
+
+        return;
+      }
+
       const el = canvasImage.getElement ? canvasImage.getElement() : null;
       const rawUrl = (el && el.src) || (canvasImage.toDataURL ? canvasImage.toDataURL() : '');
-      const { graphics } = this;
       const storedSize =
         canvasImage.__originalFileSize || (graphics && graphics.__originalFileSize) || 0;
-      const storedMime =
-        canvasImage.__originalMimeType || (graphics && graphics.__originalMimeType) || '';
-
-      const imageName = this.getImageName() || '';
-      let mimeType = storedMime || this._detectMimeType(rawUrl, imageName);
+      let mimeType = this._normalizeImageMime(
+        rawStoredMime,
+        this._detectMimeType(rawUrl, imageName)
+      );
 
       // 1. Data URL: direct byte size extraction
       if (rawUrl && rawUrl.startsWith('data:')) {
         const dataUrlSize = getByteLengthFromDataUrl(rawUrl);
-        const dataUrlMime = storedMime || this._extractMimeFromDataUrl(rawUrl) || mimeType;
+        const dataUrlMime = this._normalizeImageMime(
+          rawStoredMime || this._extractMimeFromDataUrl(rawUrl),
+          mimeType
+        );
         resolve({
           url: rawUrl,
           size: storedSize > 0 ? storedSize : dataUrlSize,
@@ -419,8 +521,8 @@ class Compress extends Component {
               throw new Error('fetch error');
             }
             const headerType = response.headers && response.headers.get('content-type');
-            if (headerType && !storedMime) {
-              mimeType = headerType;
+            if (headerType && !rawStoredMime) {
+              mimeType = this._normalizeImageMime(headerType, mimeType);
             }
 
             return response.blob();
@@ -430,7 +532,7 @@ class Compress extends Component {
               resolve({
                 url: rawUrl,
                 size: blob.size,
-                mimeType: blob.type || mimeType,
+                mimeType: this._normalizeImageMime(blob.type, mimeType),
               });
             } else {
               throw new Error('empty blob');
@@ -597,21 +699,29 @@ class Compress extends Component {
     // eslint-disable-next-line complexity
     return new Promise((resolve) => {
       const canvasImage = this.getCanvasImage();
-      if (!canvasImage) {
+      const artboard =
+        this.graphics && this.graphics.getArtboard ? this.graphics.getArtboard() : null;
+      if (!canvasImage && !this._useArtboardSnapshot) {
         resolve({ dataUrl: this._originalUrl, size: this._originalSize });
 
         return;
       }
-
-      const imgEl = canvasImage.getElement ? canvasImage.getElement() : null;
-      const width = Math.round(canvasImage.width || (imgEl ? imgEl.width : 300));
-      const height = Math.round(canvasImage.height || (imgEl ? imgEl.height : 200));
 
       if (typeof document === 'undefined') {
         resolve({ dataUrl: this._originalUrl, size: this._originalSize });
 
         return;
       }
+
+      const imgEl = canvasImage && canvasImage.getElement ? canvasImage.getElement() : null;
+      const width =
+        this._useArtboardSnapshot && artboard && artboard.width > 0
+          ? Math.round(artboard.width)
+          : Math.round((canvasImage && canvasImage.width) || (imgEl ? imgEl.width : 300));
+      const height =
+        this._useArtboardSnapshot && artboard && artboard.height > 0
+          ? Math.round(artboard.height)
+          : Math.round((canvasImage && canvasImage.height) || (imgEl ? imgEl.height : 200));
 
       const offscreen = document.createElement('canvas');
       offscreen.width = width;
@@ -633,7 +743,7 @@ class Compress extends Component {
       } else if (format === 'image/jpeg') {
         mimeType = 'image/jpeg';
       } else if (this._originalMimeType) {
-        mimeType = this._originalMimeType;
+        mimeType = this._normalizeImageMime(this._originalMimeType, 'image/jpeg');
       } else if (this._originalUrl && this._originalUrl.startsWith('data:image/png')) {
         mimeType = 'image/png';
       } else if (this._originalUrl && this._originalUrl.startsWith('data:image/webp')) {
@@ -648,61 +758,85 @@ class Compress extends Component {
         ctx.fillRect(0, 0, width, height);
       }
 
+      const finishDraw = (drawSource) => {
+        if (drawSource) {
+          try {
+            ctx.drawImage(drawSource, 0, 0, width, height);
+          } catch (e) {
+            if (e && e.name === 'SecurityError') {
+              resolve({
+                dataUrl: this._originalUrl,
+                size: this._originalSize,
+                securityError: true,
+              });
+
+              return;
+            }
+            resolve({ dataUrl: this._originalUrl, size: this._originalSize });
+
+            return;
+          }
+        }
+
+        // Apply color quantization for PNG lossy compression when quality < 100
+        if (mimeType === 'image/png' && quality < 100) {
+          this._quantizePngCanvas(ctx, width, height, quality);
+        }
+
+        const q = quality / 100;
+        let dataUrl = '';
+        try {
+          dataUrl = offscreen.toDataURL(mimeType, q);
+        } catch (e) {
+          if (e && e.name === 'SecurityError') {
+            resolve({ dataUrl: this._originalUrl, size: this._originalSize, securityError: true });
+
+            return;
+          }
+          dataUrl = this._originalUrl;
+        }
+
+        let size = getByteLengthFromDataUrl(dataUrl);
+
+        if (
+          mimeType === 'image/png' &&
+          this._originalSize > 0 &&
+          size > this._originalSize &&
+          quality >= 95
+        ) {
+          dataUrl = this._originalUrl;
+          size = this._originalSize;
+        }
+
+        resolve({ dataUrl, size });
+      };
+
+      if (this._useArtboardSnapshot && this._originalUrl && typeof Image !== 'undefined') {
+        const snapImg = new Image();
+        snapImg.onload = () => finishDraw(snapImg);
+        snapImg.onerror = () => resolve({ dataUrl: this._originalUrl, size: this._originalSize });
+        snapImg.src = this._originalUrl;
+
+        return;
+      }
+
       // Draw original image into offscreen canvas (preserving applied filters when present)
-      if (canvasImage.filters && canvasImage.filters.length && canvasImage.toCanvasElement) {
-        try {
-          ctx.drawImage(canvasImage.toCanvasElement(), 0, 0, width, height);
-        } catch (e) {
-          if (e && e.name === 'SecurityError') {
-            resolve({ dataUrl: this._originalUrl, size: this._originalSize, securityError: true });
-
-            return;
-          }
-        }
-      } else if (imgEl && (imgEl instanceof HTMLElement || imgEl.nodeType)) {
-        try {
-          ctx.drawImage(imgEl, 0, 0, width, height);
-        } catch (e) {
-          if (e && e.name === 'SecurityError') {
-            resolve({ dataUrl: this._originalUrl, size: this._originalSize, securityError: true });
-
-            return;
-          }
-        }
-      }
-
-      // Apply color quantization for PNG lossy compression when quality < 100
-      if (mimeType === 'image/png' && quality < 100) {
-        this._quantizePngCanvas(ctx, width, height, quality);
-      }
-
-      const q = quality / 100;
-      let dataUrl = '';
-      try {
-        dataUrl = offscreen.toDataURL(mimeType, q);
-      } catch (e) {
-        if (e && e.name === 'SecurityError') {
-          resolve({ dataUrl: this._originalUrl, size: this._originalSize, securityError: true });
-
-          return;
-        }
-        dataUrl = this._originalUrl;
-      }
-
-      let size = getByteLengthFromDataUrl(dataUrl);
-
-      // Guard against size inflation when quality is near original (>= 95)
       if (
-        mimeType === 'image/png' &&
-        this._originalSize > 0 &&
-        size > this._originalSize &&
-        quality >= 95
+        canvasImage &&
+        canvasImage.filters &&
+        canvasImage.filters.length &&
+        canvasImage.toCanvasElement
       ) {
-        dataUrl = this._originalUrl;
-        size = this._originalSize;
-      }
+        finishDraw(canvasImage.toCanvasElement());
 
-      resolve({ dataUrl, size });
+        return;
+      }
+      if (imgEl && (imgEl instanceof HTMLElement || imgEl.nodeType)) {
+        finishDraw(imgEl);
+
+        return;
+      }
+      finishDraw(null);
     });
   }
 
@@ -716,17 +850,32 @@ class Compress extends Component {
   _replaceBackgroundImage(url) {
     const canvas = this.getCanvas();
     const prevImage = this.getCanvasImage();
-    const prevProps = prevImage
-      ? {
-          scaleX: prevImage.scaleX,
-          scaleY: prevImage.scaleY,
-          left: prevImage.left,
-          top: prevImage.top,
-          angle: prevImage.angle,
-          originX: prevImage.originX,
-          originY: prevImage.originY,
-        }
-      : {};
+    const artboard =
+      this.graphics && this.graphics.getArtboard ? this.graphics.getArtboard() : null;
+    let prevProps = {};
+    if (this._useArtboardSnapshot && artboard && artboard.width > 0 && artboard.height > 0) {
+      prevProps = {
+        scaleX: 1,
+        scaleY: 1,
+        left: artboard.width / 2,
+        top: artboard.height / 2,
+        angle: 0,
+        flipX: false,
+        flipY: false,
+        originX: 'center',
+        originY: 'center',
+      };
+    } else if (prevImage) {
+      prevProps = {
+        scaleX: prevImage.scaleX,
+        scaleY: prevImage.scaleY,
+        left: prevImage.left,
+        top: prevImage.top,
+        angle: prevImage.angle,
+        originX: prevImage.originX,
+        originY: prevImage.originY,
+      };
+    }
 
     // eslint-disable-next-line complexity
     return new Promise((resolve) => {
